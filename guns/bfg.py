@@ -203,6 +203,6 @@ GUN = Gun(
     grips=dict(
         main=Grip(at=(X(27.6), 0, Z(33.0)), up=(-.08, 0, 1), ahead=(1, 0, 0), trigger=(X(29.8), 0, Z(31.2)), slip=(-1.5, 1.8)),
         support=Grip(at=(X(40.6), 0, Z(32.4)), slip=(-1.5, 1.5), **UNDER)),
-    muzzle=(X(61), 0, 0), loading='belt', trigger=((X(29.5), 0, Z(28.4)), 9), modes='auto', tics=10, spread=(.3, .1), kick=(4.0, 3.4),
+    muzzle=(X(61), 0, 0), trick='thump', loading='belt', trigger=((X(29.5), 0, Z(28.4)), 9), modes='auto', tics=10, spread=(.3, .1), kick=(4.0, 3.4),
     sight=(X(36), 0, Z(15.4)), flash=1.9, flash_kind='plasma', flash_colour=(70, 255, 80),
     sounds=dict(fire='doom:weapons/bfgf', up='doom:misc/w_pkup'))

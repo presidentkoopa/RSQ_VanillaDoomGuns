@@ -99,6 +99,7 @@ class Gun:
     sounds: dict = field(default_factory=dict)      # {event: a file, [files], or 'doom:weapons/shotgr' for one of the game's own}
     extra_glow: list = field(default_factory=list)  # quads (4 points each) that light up with the flash: vents, slots
     flash_kind: str = 'fire'        # fire | plasma: arcs and a ball of light
+    trick: str = ''                 # twirl (round the trigger finger) | ram (one rocket shoves in the rest) | thump (the lamps flicker). The others know their own
     likeness: float = 1.0           # how hard its darks and lights are pulled to the drawing's
     art: str = ''                   # the drawing it was made from: its darks and lights are matched to it
     picture: int = 2048
@@ -117,7 +118,8 @@ class Set:
 
 # the sound events, and Doom's own sound where a design gives none
 SOUNDS = dict(fire='weapons/shotgf', dry='weapons/sshoto', up='misc/w_pkup', magout='weapons/sshoto', magin='weapons/sshotc', magup='weapons/sshotl',
-              magslap='', magdrop='', rack='weapons/sshoto', close='weapons/sshotc', idle='weapons/sawidle', full='weapons/sawfull', hit='weapons/sawhit', select='weapons/sshoto', case='')
+              magslap='', magdrop='', rack='weapons/sshoto', close='weapons/sshotc', idle='weapons/sawidle', full='weapons/sawfull', hit='weapons/sawhit', select='weapons/sshoto', case='',
+              tick='kit:tick', clang='kit:clang', blow='kit:blow', cord='kit:cord')     # kit: made by forge2/kit/sounds/make.py
 BIG = 60000                         # triangles a gun may have
 
 
@@ -126,7 +128,7 @@ def needs(g):
     if isinstance(g, dict):
         g = SimpleNamespace(**g)
     if g.works in ('saw', 'fist'):
-        return dict(saw=['up', 'idle', 'full', 'hit'], fist=['up', 'hit'])[g.works]
+        return dict(saw=['up', 'idle', 'full', 'hit'] + ['rack'] * bool(g.rack), fist=['up', 'hit', 'clang'])[g.works]
     out = ['dry', 'up'] if g.missile and not g.sounds.get('fire') else ['fire', 'dry', 'up']      # a missile brings its own
     if g.loading != 'belt':
         out += ['magin', 'magup']
@@ -138,7 +140,17 @@ def needs(g):
         out += ['select']
     if g.port is not None:
         out += ['case']
+    if g.spin:
+        out += ['tick']
+    if g.trick in ('ram', 'thump'):
+        out += ['clang']
+    if smokes(g):
+        out += ['blow']
     return out
+
+
+def smokes(g):
+    return bool(g.flash) and g.flash_kind == 'fire' and not g.missile
 
 
 def _sha(*a):
@@ -420,7 +432,7 @@ def settings(s):
         ('Grab Ammo With', 'grab', 'int', 0, 'Grab', 'What your free hand uses to take hold of ammo, a magazine or the pump.', loads),
         ('Ammo From', 'pouch', 'int', 0, 'Pouch', 'Where your free hand finds fresh ammo: Anywhere away from the gun, or Low, down by your belt.', loads),
         ('Pumping', 'pump', 'int', 0, 'Pump', 'By Hand: after a shot, put your free hand on the pump and move it back and forward, no button needed. Automatic: the gun pumps itself.', [g for g in loads if g.works == 'pump']),
-        ('One-Hand Pump', 'flick', 'int', 2, 'One', 'Snap: jerk the gun down and up and it pumps itself. Toss: jerk it up, it hops and you catch it by the pump, then one more jerk works it.', [g for g in loads if g.works == 'pump']),
+        ('One-Hand Action', 'flick', 'int', 2, 'One', 'Snap: jerk a pump gun down and up to pump it. Snap a gun that breaks open down to open it, up to shut it. Toss: jerk a pump gun up, catch it by the pump, and jerk again.', [g for g in loads if g.works in ('pump', 'break')]),
         ('Shells Per Push', 'shells', 'int', 1, 'Num', 'How many shells or rockets go in with one push. Every one still comes out of your ammo.', [g for g in loads if g.loading == 'shells']),
         ('Reload Assist', 'assist', 'float', 1.5, (.5, 3, .1, 1), 'How forgiving reloading by hand is. Higher lets your hand be farther off and still count.', loads),
         ('Shooting',),
@@ -429,6 +441,7 @@ def settings(s):
         ('Muzzle Light', 'light', 'bool', 1, 'OnOff', 'A shot lights up the room.', True),
         ('Casings', 'casings', 'bool', 1, 'OnOff', 'Empty cases fly out and lie on the floor.', [g for g in s.guns if g.port]),
         ('Weapons',),
+        ('Tricks', 'tricks', 'bool', 1, 'OnOff', 'Something for your hands with every gun: twirl the pistol, yank the saw to start it, spin the barrels, blow the smoke away. None of it changes how hard a gun hits.', True),
         ('Instant Switch', 'switch', 'bool', 0, 'OnOff', 'Guns change at once, with no raising or lowering.', True),
         ('Start With All Guns', 'start', 'bool', int(s.start), 'OnOff', 'A new game starts with every gun of the set in your hands.', True),
     ]
@@ -626,6 +639,7 @@ class Pk3:
              'rackCm = %.2f; boltCm = %.2f;' % (g.rack, g.bolt or (g.rack if g.works == 'slide' else 0))]
         L += ['%s = %s;' % (k, vec(v)) for k, v in fit.items() if k != 'supportAt']
         L += ['perShot = %d; chargeTics = %d; wideDeg = %.3f; highDeg = %.3f; dice = %s;' % (g.use, g.charge, *g.scatter, 'true' if g.dice else 'false')]
+        L += ["trick = '%s'; smokes = %s; trigAt = %s;" % (g.trick or 'None', 'true' if smokes(g) else 'false', vec(np.array(g.grips['main'].trigger or (0, 0, 0), float) + self.shift))]
         if g.spin:
             L += ['spinRate = %.2f; spinAt = %s;' % (g.spin[1], vec(np.array(g.spin[0], float) + self.shift))]
         has = dict(hasSpin='spin' in surf, hasHeat=bool(g.charge_glow), hasMag='mag' in surf, hasBolt='bolt' in surf, hasRack='charge' in surf, hasTrig='trigger' in surf, hasSel='selector' in surf, hasGlass=bool(g.glass), hasOff='support' in st)
@@ -646,6 +660,9 @@ class Pk3:
             if isinstance(files, str) and files.startswith('doom:'):              # one of the game's own, by its SNDINFO name
                 self.snd.append('$alias %s %s' % (name, files[5:]))
                 continue
+            own = 'cord' if ev == 'rack' and g.works == 'saw' else ev
+            if not files and SOUNDS[own].startswith('kit:'):
+                files = os.path.join(KIT, 'sounds', SOUNDS[own][4:] + '.wav')
             files = [files] if isinstance(files, str) else list(files or [])
             if not files:
                 if SOUNDS[ev]:
@@ -666,7 +683,7 @@ class Pk3:
                 self.snd.append('$random %s { %s }' % (name, ' '.join(lumps)))
             if ev == 'fire':
                 self.snd += ['$limit %s 0' % name, '$pitchset %s 0.96 1.04' % name]
-            if ev == 'case':
+            if ev in ('case', 'tick'):
                 self.snd.append('$limit %s 5' % name)
 
     def finish(self, out):
@@ -674,7 +691,7 @@ class Pk3:
         w = lambda f, t: open(os.path.join(self.dir, f), 'w', newline='\n').write(t)
         names = [x.name for x in self.s.guns]
         stamp = lambda t: t.replace('@P@', P).replace('@p@', p).replace('@S@', SP).replace('@GUNS@', ', '.join('"%s_%s"' % (P, x) for x in names)).replace('@COUNT@', str(len(names)))
-        files = [(f, open(os.path.join(KIT, f)).read()) for f in ('menu.zs', 'hand.zs', 'gun.zs', 'melee.zs', 'extras.zs')] + self.zs
+        files = [(f, open(os.path.join(KIT, f)).read()) for f in ('menu.zs', 'hand.zs', 'gun.zs', 'tricks.zs', 'melee.zs', 'extras.zs')] + self.zs
         for f, t in files:
             w('zscript/%s_%s' % (p, f), stamp(t))
         w('zscript.txt', 'version "4.14"\n' + ''.join('#include "zscript/%s_%s"\n' % (p, f) for f, _ in files))

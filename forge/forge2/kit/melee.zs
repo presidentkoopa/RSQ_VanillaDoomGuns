@@ -35,7 +35,7 @@ class @P@_Blow play
 // anything the bar touches is cut, Doom's damage at Doom's speed.
 class @P@_SawKind : @P@_Gun abstract
 {
-	bool biting; int since;
+	bool biting, running, yanked; int since;
 	Default { +WEAPON.MELEEWEAPON }
 	override bool Swing(PlayerPawn p)
 	{
@@ -68,6 +68,17 @@ class @P@_SawKind : @P@_Gun abstract
 	override void Extra(PlayerPawn p)
 	{
 		bool on = (p.player.cmd.buttons & BT_ATTACK) && p.player.ReadyWeapon == self;
+		// it comes up cold: a yank on the cord starts it, or the trigger does
+		bool cord = hasRack && Fun(p);
+		if (!cord) running = true;
+		if (!running && (on || (pulled && !yanked)))
+		{
+			running = true;
+			if (!on) tricks++;
+			Say(p, "up"); @P@_At.Buzz(p, 0, 1.0, 12);
+		}
+		yanked = pulled;
+		if (!running) { shake = 0; turnWas = turn; p.A_StopSound(CHAN_5); return; }
 		if (++since > 6) biting = false;
 		Sound s = snd .. (!on ? "idle" : biting ? "hit" : "full");
 		if (!p.IsActorPlayingSound(CHAN_5, s)) p.A_StartSound(s, CHAN_5, CHANF_LOOPING, on ? 1 : 0.7);
@@ -76,7 +87,8 @@ class @P@_SawKind : @P@_Gun abstract
 		if (turn >= 400) { turn -= 400; turnWas -= 400; }
 		if (level.maptime % 3 == 0) @P@_At.Buzz(p, 0, on ? 0.35 : 0.07, 4);
 	}
-	override void PutAway(PlayerPawn p) { Super.PutAway(p); p.A_StopSound(CHAN_5); }
+	override void PutAway(PlayerPawn p) { Super.PutAway(p); p.A_StopSound(CHAN_5); running = false; }
+	override void AttachToOwner(Actor o) { Super.AttachToOwner(o); if (hasRack && PlayerPawn(o) && Fun(PlayerPawn(o))) UpSound = ""; }
 	override int SpinFrame() { return int(turn) % 4; }
 }
 
@@ -84,7 +96,7 @@ class @P@_SawKind : @P@_Gun abstract
 // The trigger throws Doom's own punch, for those who would rather not swing. Berserk is ten times as hard, as ever.
 class @P@_FistKind : @P@_Gun abstract
 {
-	Vector3 was[2]; int wait[2]; bool had[2];
+	Vector3 was[2]; int wait[2]; bool had[2]; double apart; int knock;
 	const FAST = 4.2;                                           // cm a tic (1.5 metres a second)
 	Default { +WEAPON.MELEEWEAPON +WEAPON.WIMPY_WEAPON +WEAPON.NOALERT }
 	int Hurt(PlayerPawn p, double hard)
@@ -124,5 +136,18 @@ class @P@_FistKind : @P@_Gun abstract
 			@P@_At.Buzz(p, h, 1.0, 5);
 			wait[h] = 11;
 		}
+		// knuckles on knuckles
+		if (knock > 0) knock--;
+		if (!had[0] || !had[1]) { apart = 0; return; }
+		Vector3 a = @P@_At.At(p, 0, muzzleAt), b = @P@_At.At(p, 1, (3.4, 0, 0.5)), d = b - a;
+		d.z *= @P@_At.PS();
+		double gap = d.Length() / max(0.01, @P@_At.CmToMap());
+		if (gap < 13 && apart - gap > 2.0 && knock == 0 && Fun(p))
+		{
+			knock = 12; wait[0] = max(wait[0], 6); wait[1] = max(wait[1], 6); tricks++;
+			Say(p, "clang"); Sparks(p, (a + b) / 2, 14);
+			@P@_At.Buzz(p, 0, 1.0, 4); @P@_At.Buzz(p, 1, 1.0, 4);
+		}
+		apart = gap;
 	}
 }

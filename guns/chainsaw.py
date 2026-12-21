@@ -85,7 +85,10 @@ def build(s):
         a = math.radians(i * 36)
         s.box(b, 'dark', X(.3) - .62, X(.3) - .4, -.14, .14, 1.35, 2.2, edge=.03)
         moved(s, dz=Z(16.6), turn=((1, 0, 0), i * 36))
-    s.rod(b, 'rubber', (X(.3) - .75, -1.7, Z(16.6)), (X(.3) - .75, 1.7, Z(16.6)), .48, 14, .15)
+    c = 'charge'                                        # its handle, and the cord behind it that comes out when it is pulled
+    s.rod(c, 'rubber', (X(.3) - 1.15, -2.3, Z(16.6)), (X(.3) - 1.15, 2.3, Z(16.6)), .62, 16, .18)
+    s.lathe(c, 'rubber', [(0, 0), (0, .5), (.8, .42), (1.0, .3), (1.0, 0)], (X(.3) - 1.0, 0, Z(16.6)), (1, 0, 0), 12, .05)
+    s.rod(c, 'tan', (X(.3) - .6, 0, Z(16.6)), (X(.3) + 23.5, 0, Z(16.6)), .17, 8, 0)
     # ---- the engine: black, finned, a bright muffler in front of it
     s.plate(b, 'black', P((11.2, 11), (13.2, 4.4), (20.2, 4.2), (21.2, 11), (22.3, 12), (22.3, 22.4), (19.6, 23.7), (15.9, 23.7), (13, 20.8), (12.8, 12)), HW - .55, soft=.6, seg=4, corner=(.4, .7, .7, .5, .3, .5, .6, .6, .5, .3), edge=.10)
     for i in range(6):
@@ -134,7 +137,7 @@ def build(s):
 
 GUN = Gun(
     name='Saw', tag='Chainsaw', pickup='A chainsaw!  Find some meat!', build=build, slot=1, order=2200, art=art('CSAWA0'), likeness=.35,
-    replaces='Chainsaw', loading='belt', ammo=('None',), works='saw', chain=dict(path=LOOP, pitch=PITCH),
+    replaces='Chainsaw', loading='belt', ammo=('None',), works='saw', rack=22, knob=(X(.3) - 1.2, 0, Z(16.6)), chain=dict(path=LOOP, pitch=PITCH),
     grips=dict(
         main=Grip(at=(X(6.6), 0, Z(6.9)), up=(.86, 0, .5), ahead=(.5, 0, -.86), trigger=(X(9.9), 0, Z(9.0)), slip=(-1.5, 1.8)),
         support=Grip(at=(X(25.6), 0, Z(.8)), up=(1, 0, 0), ahead=(0, -.8, -.6), hand='L', arm=(-.70, .55, .45), slip=(-2, 2))),

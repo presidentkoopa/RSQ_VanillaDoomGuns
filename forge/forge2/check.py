@@ -12,6 +12,7 @@ import os
 import pickle
 import re
 import sys
+from types import SimpleNamespace
 
 from . import gun as gunmod
 from .robot import GUN, IWAD, Robot, sheet
@@ -78,7 +79,7 @@ class Play:
         L('L', t, at_gun(add(m, w, 12))), L('L', t + 8, at_gun(m), 1), L('L', t + 16, at_gun(m), 1), L('L', t + 26, at_gun(add(m, w, 17)), 0)
         return t + 26
 
-    def load(self, t):
+    def load(self, t, hard=False):
         """From the belt to the gun. A magazine is pushed home; shells are touched to the port, `n` of them."""
         f, L = self.fit, self.r.hand
         hx, _, hz = f['heldAxis']
@@ -95,7 +96,7 @@ class Play:
             L('L', t + 16, top(add(f['wellAt'], w, 16)), 1), L('L', t + 24, top(f['wellAt']), 1), L('L', t + 28, at_gun(AWAY), 0)
             return t + 28
         for i in range(self.g['shells_at_once']):
-            L('L', t + 14 + i * 14, top(add(f['wellAt'], w, 16)), 1), L('L', t + 21 + i * 14, top(f['wellAt']), 1)
+            L('L', t + 14 + i * 14, top(add(f['wellAt'], w, 16)), 1), L('L', t + (17 if hard else 21) + i * 14, top(f['wellAt']), 1)
         e = t + 21 + (self.g['shells_at_once'] - 1) * 14
         L('L', e + 3, at_gun(AWAY), 0)
         return e + 4
@@ -319,6 +320,79 @@ def one_hand(made, n, g, fit):
             (s['four']['chamber'] == 1 and s['four']['toss'] == 0 and s['five']['chamber'] == 0, 'a jerk works it, it goes back in the grip, and it shoots')], log
 
 
+def playing(made, n, g, fit):
+    """The trick this gun has for your hands, and the smoke blown off its barrel."""
+    p = Play(made, n, g, fit)
+    G, R, L, out = p.r.gun, (lambda t, *a, **k: p.r.hand('R', t, p.r.gun(*a, **k))), (lambda t, q, *b: p.r.hand('L', t, q, *b)), []
+    p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
+    t = 40
+    p.say(t, 'was')
+    if g['works'] == 'fist':
+        what = 'fists knocked together ring'
+        L(44, (-.20, 1.42, -.34, 30, 0, 0)), R(44, .08), R(50, .08), L(50, (-.20, 1.42, -.34, 30, 0, 0))
+        R(54, -.08), L(54, (-.06, 1.42, -.34, 30, 0, 0)), R(62), L(62, (-.25, 1.42, -.34, 30, 0, 0))
+        t = 66
+    elif g['works'] == 'saw':
+        what, k = 'a yank on the cord starts it', fit['knobAt']
+        L(46, at_gun(k)), L(49, at_gun(k), 1), L(56, at_gun(add(k, (-28, 0, 0))), 1), L(60, at_gun(add(k, (-28, 0, 0))), 0), L(70, at_gun(AWAY))
+        t = 100
+    elif g['trick'] == 'twirl':
+        what = 'a flick, and it twirls round the finger'
+        R(46), R(50, pitch=115), R(58)
+        t = 76
+    elif g['trick'] == 'ram':
+        what = 'one rocket rammed in takes the rest with it'
+        p.shoot(42), p.shoot(66), p.shoot(90)
+        t = p.load(116, True)
+    elif g['trick'] == 'thump':
+        what, z = 'a thump, and the lamps flicker', fit['muzzleAt'][2]
+        L(46, at_gun((15, 45, z))), L(51, at_gun((15, 10, z))), L(60, at_gun((15, 45, z)))
+        t = 64
+    elif g['works'] == 'break':
+        what = 'snapped down it opens, snapped up it shuts'
+        p.shoot(42), p.shoot(48)
+        R(70), R(74, dy=-.25), R(86)
+        p.fit = swung(g, fit)
+        t = p.load(92)
+        p.fit = fit
+        R(t + 4), R(t + 8, dy=.22), R(t + 18)
+        t += 24
+    elif g['spin']:
+        c = [a - b + c for a, b, c in zip(g['spin'][0], g['muzzle'], fit['muzzleAt'])]
+        what = 'a palm across the barrels spins them'
+        L(46, at_gun(add(c, (0, 16, 13)))), L(50, at_gun(add(c, (0, -16, 13)))), L(60, at_gun(AWAY))
+        t = 64
+    elif g['loading'] == 'magazine':
+        what = 'snapped sideways, it throws its empty magazine'
+        p.shoot(42, g['clip'] * g['tics'] + 30)
+        t = 42 + g['clip'] * g['tics'] + 36
+        R(t), R(t + 4, dx=.26), R(t + 14)
+        t += 20
+    else:
+        what = ''
+    p.say(t, 'did')
+    if gunmod.smokes(SimpleNamespace(**g)):
+        if g['works'] == 'break':
+            p.r.do(t + 1, 'say -')
+        ahead = fit['muzzleAt'][0] / 100
+        p.shoot(t + 4), p.shoot(t + 12)
+        for i in range(8):                                    # its muzzle brought up slowly past the mouth
+            R(t + 24 + i * 9, -.12, -.25 + i * .07, .34 + ahead)
+        t += 100
+    p.say(t, 'end')
+    log = p.r.run('playing', t + 4, sound=True)
+    s = states(log)
+    if 'end' not in s:
+        return [(False, 'its trick could be played')], log
+    k = lambda w: s[w].get('tricks', 0)
+    need = 2 if g['works'] == 'break' else 1
+    if what:
+        out.append((k('did') - k('was') >= need, what))
+    if gunmod.smokes(SimpleNamespace(**g)):
+        out.append((k('end') - k('did') >= 1, 'the smoke is blown off its barrel'))
+    return out, log
+
+
 def button(made, n, g, fit):
     """The setting that does it all, then away and back."""
     p = Play(made, n, g, fit)
@@ -440,6 +514,7 @@ def main(out, workers=2):
     for n, g in guns.items():
         g['two'] = 'support' in made['report'][n]['hands']
         jobs += [(k, made, n, g, made['fits'][n]) for k in ('firing', 'reloading', 'button', 'aiming')]
+        jobs += [('playing', made, n, g, made['fits'][n])]
         jobs += [('one_hand', made, n, g, made['fits'][n])] * (g['works'] == 'pump')
         jobs += [('pictures', made, n, g, made['fits'][n], w) for w in (0, 1)]
     with mp.get_context('spawn').Pool(workers) as p:
