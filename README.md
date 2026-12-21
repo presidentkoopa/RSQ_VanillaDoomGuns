@@ -20,17 +20,25 @@ Traced from the game's own sprites, held in black fingerless gloves, reloaded by
 | Fists | Punch for real, either hand. A steel knuckle on the right |
 | Chainsaw | Cuts whatever the bar touches |
 | Pistol | Magazine in the grip, working slide |
-| Shotgun | Shells one at a time, pump it yourself |
+| Shotgun | Shells one at a time, and three ways to pump it (below) |
 | Super shotgun | Breaks open, throws the empties, takes two shells, snaps shut |
 | Chaingun | Ammo box underneath |
 | Rocket launcher | Rockets go in the back of the tube |
 | Plasma rifle | Swap the cell |
 | BFG 9000 | Never reloads. Hold on |
 
+### Pumping the shotgun
+
+- **Two hands.** After a shot, put your free hand on the pump and move it back and forward. No button, and a short pull does it.
+- **One hand.** Snap the gun down and up.
+- **The toss.** Snap it *up*: it hops out of your hand, you catch it by the pump, one hard jerk works it by its own weight, and it drops back into your grip.
+
+Or let it pump itself, in the options.
+
 ## Options
 
 Reload by hand, let the button do it, or turn reloading **off** for classic Doom. Also: reload gesture, what grabs ammo, where ammo comes from,
-shells per push, reload assist, bullet spread (steady, or Doom's), recoil, muzzle light, casings, instant switch.
+shells per push, pumping (by hand or by itself), one-hand pump, reload assist, bullet spread (steady, or Doom's), recoil, muzzle light, casings, instant switch.
 
 ## Where it stands (2026-12-21)
 
@@ -39,10 +47,9 @@ played it in the real QuestZDoom.
 
 | Gun | State |
 |---|---|
-| Plasma rifle, rocket launcher, BFG 9000 | Built, passed every test |
-| Shotgun | Built. Shoots, pumps and loads; last full test still to run |
-| Chaingun | Built, waiting for its test |
-| Super shotgun | Modelled, waiting for its test |
+| Plasma rifle, rocket launcher, BFG 9000, chaingun, super shotgun | Built, passed every test |
+| Shotgun | Passed every test with a new pump; final paint to come |
+| Support hands | New hold on every two-handed gun: palm under, forearm back to the elbow. Being painted and re-tested |
 | Pistol, chainsaw, fists | Drafts. They shoot, cut and punch; final paint and full test to come |
 
 ## Building it

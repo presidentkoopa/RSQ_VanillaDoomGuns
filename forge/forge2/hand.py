@@ -109,6 +109,16 @@ class _Iqm:
         return np.einsum('vk,vkij,vj->vi', w, S[self.bi], p)[:, :3]
 
 
+def wrist_to(R, arm):
+    """How a wrist bends to send the forearm along `arm`, inside what a wrist can do: degrees toward the little finger,
+    degrees toward the back of the hand, and how near it gets (the cosine of what is left over)."""
+    a = R.T @ _unit(np.asarray(arm, float))
+    down = float(np.clip(np.degrees(np.arcsin(np.clip(-a[2], -1, 1))), -15, 25))
+    back = float(np.clip(np.degrees(np.arctan2(-a[1], -a[0])), -10, 50))
+    d, b = np.radians(down), np.radians(back)
+    return down, back, float(np.array([-np.cos(d) * np.cos(b), -np.cos(d) * np.sin(b), -np.sin(d)]) @ a)
+
+
 class Hand:
     """The RIGHT hand. A left hand is the same thing solved against the weapon mirrored left to right."""
 
@@ -335,7 +345,11 @@ class Hand:
                 return
             seat, got, score = (R, t), {}, -0.8 * off
             if arm is not None:                                 # the forearm runs from the hand back along -x
-                score -= 18 * (1 - -R[:, 0] @ arm)
+                if grip.bends:
+                    down, back_, off_ = wrist_to(R, arm)
+                    score -= 30 * (1 - off_) + 1.5 * (back_ / 50) ** 2 + 1.5 * (down / 20) ** 2
+                else:
+                    score -= 18 * (1 - -R[:, 0] @ arm)
             for fn in four:
                 s, hit = self.close(fn, solid, seat)
                 if hit is None:

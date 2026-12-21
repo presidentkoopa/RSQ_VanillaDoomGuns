@@ -64,8 +64,12 @@ class Play:
         """Take the handle, slide or pump, pull it all the way and let it go home."""
         k, back, L = self.fit['knobAt'], self.g['rack'] * 1.15 + .6, self.r.hand
         pump = self.g['works'] == 'pump'
+        if pump:                                              # no button, pulled far too far, and only part of the way home
+            L('L', t, at_gun(k)), L('L', t + 3, at_gun(k)), L('L', t + 11, at_gun(add(k, (-12, 0, 0)))), L('L', t + 18, at_gun(add(k, (-6, 0, 0))))
+            L('L', t + 21, at_gun(add(k, (-6, 0, 0)))), L('L', t + 30, at_gun(AWAY))
+            return t + 30
         L('L', t, at_gun(k)), L('L', t + 3, at_gun(k), 1), L('L', t + 11, at_gun(add(k, (-back, 0, 0))), 1)
-        L('L', t + 19 if pump else t + 14, at_gun(k if pump else add(k, (-back, 0, 0))), 1 if pump else 0)
+        L('L', t + 14, at_gun(add(k, (-back, 0, 0))), 0)
         L('L', t + 21, at_gun(k), 0), L('L', t + 30, at_gun(AWAY))
         return t + 30
 
@@ -203,13 +207,13 @@ def breaking(made, n, g, fit):
     """Shoot, drop it open, two in from the belt, shut it, shoot."""
     p = Play(made, n, g, fit)
     p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
-    p.shoot(40)
-    p.say(48, 'fired')
-    p.shoot(104)
-    p.r.press(114, 'reload')
-    p.say(124, 'open')
+    p.shoot(40), p.shoot(46)                                   # the second is a safeguard: it cannot fire twice this fast
+    p.say(54, 'fired')
+    p.shoot(108), p.shoot(116)
+    p.r.press(122, 'reload')
+    p.say(132, 'open')
     p.fit = swung(g, fit)
-    t = p.load(128)
+    t = p.load(136)
     p.say(t + 2, 'home')
     p.fit = fit
     p.r.press(t + 6, 'reload')
@@ -288,6 +292,31 @@ def reloading(made, n, g, fit):
     used = k(s.get('racked', s['home'])) - k(s['again'])
     out.append((1 <= used <= (3 if fast else 1), 'and it shoots again'))
     return out, log
+
+
+def one_hand(made, n, g, fit):
+    """A pump worked with the gun hand alone: a snap down and up, and the toss."""
+    p = Play(made, n, g, fit)
+    G, R = p.r.gun, lambda t, dz: p.r.hand('R', t, G(dy=dz))
+    p.shoot(40)
+    p.say(56, 'one')
+    R(60, 0), R(64, -.25), R(68, 0)
+    p.say(92, 'two')
+    p.shoot(94)
+    p.say(108, 'three')
+    R(112, 0), R(115, .24), R(122, .20)
+    p.say(130, 'held')
+    R(136, .20), R(139, -.02), R(146, 0)
+    p.say(170, 'four')
+    p.shoot(174)
+    p.say(182, 'five')
+    log = p.r.run('one_hand', 186)
+    s = states(log)
+    if 'five' not in s:
+        return [(False, 'pumping it with one hand could be played')], log
+    return [(s['one']['chamber'] == 0 and s['two']['chamber'] == 1, 'one hand: a snap down and up pumps it'),
+            (s['three']['chamber'] == 0 and s['held']['toss'] == 1, 'tossed up, it is caught by the pump'),
+            (s['four']['chamber'] == 1 and s['four']['toss'] == 0 and s['five']['chamber'] == 0, 'a jerk works it, it goes back in the grip, and it shoots')], log
 
 
 def button(made, n, g, fit):
@@ -411,6 +440,7 @@ def main(out, workers=2):
     for n, g in guns.items():
         g['two'] = 'support' in made['report'][n]['hands']
         jobs += [(k, made, n, g, made['fits'][n]) for k in ('firing', 'reloading', 'button', 'aiming')]
+        jobs += [('one_hand', made, n, g, made['fits'][n])] * (g['works'] == 'pump')
         jobs += [('pictures', made, n, g, made['fits'][n], w) for w in (0, 1)]
     with mp.get_context('spawn').Pool(workers) as p:
         done = p.map(job, jobs, 1)

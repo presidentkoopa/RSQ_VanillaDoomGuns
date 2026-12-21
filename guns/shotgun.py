@@ -72,16 +72,24 @@ def build(s):
         moved(s, dz=Z(4), turn=((1, 0, 0), i * 30))
     across(s, b, 'steel', fillet([(-1.72, Z(4.9)), (1.72, Z(4.9)), (1.72, Z(1.0)), (-1.72, Z(1.0))], .8), X(53.2), X(54.3), .10)
     s.stain((.075, .055, .015), (X(61), 0, Z(1.2)), (4, 3, 1.2), .7, 1.4)
-    # ---- the pump: wood with grooves worn into it, a steel ring behind. It is wider than the receiver and slides over the front of it
+    # ---- the pump: a round grip of wood with seven deep rings, a lip at each end to pull and push on. Bare steel behind it: that is how far it goes
     c = 'charge'
-    s.plate(c, 'wood', P((34, 2.2), (52, 2.2), (52, 6.35), (34, 6.35)), 2.5, soft=1.35, seg=6, corner=(.5, .5, .9, .9), edge=.06)
-    for i in range(9):
-        s.plate(c, 'wood', P((36 + i * 1.75, 2.9), (37.1 + i * 1.75, 2.9), (37.1 + i * 1.75, 5.7), (36 + i * 1.75, 5.7)), 2.62, soft=1.4, seg=5, corner=.3, edge=.05)
-    s.lathe(c, 'steel', [(0, 1.0 * S), (0, 1.24 * S), (1.2, 1.24 * S), (1.2, 1.0 * S)], (X(33.3), 0, Z(4)), (1, 0, 0), 26, .06)
+    L, n = 12.5 * S, 7
+    prof = [(0, 0), (0, 2.62), (.25, 2.82), (1.25, 2.82), (1.6, 2.5)]
+    step = (L - 1.6 * 2) / n
+    for i in range(n):
+        a = 1.6 + i * step
+        prof += [(a + .06, 2.12), (a + .44, 2.12), (a + .52, 2.52), (a + .70, 2.66), (a + step - .20, 2.66), (a + step - .02, 2.52)]
+    prof += [(L - 1.5, 2.3), (L - 1.25, 2.72), (L - .35, 2.72), (L - .1, 2.5), (L, 1.9), (L, 0)]
+    w_ = s.lathe(c, 'wood', prof, (X(37.5), 0, Z(4)), (1, 0, 0), 36, .06)
+    s.cut(w_, s.tool(s.lathe, [(-1, 0), (-1, 1.12 * S), (L + 1, 1.12 * S), (L + 1, 0)], (X(37.5), 0, 0), (1, 0, 0), 30))
+    for x in (37.15, 50.0):
+        s.lathe(c, 'steel', [(0, 1.0 * S), (0, 1.3 * S), (.15, 1.36 * S), (.45, 1.36 * S), (.6, 1.3 * S), (.6, 1.0 * S)], (X(x), 0, Z(4)), (1, 0, 0), 26, .05)
     for y in (1, -1):
-        s.box(c, 'steel', X(31.2), X(34.4), y * 1.35 - .12, y * 1.35 + .12, Z(4.45), Z(3.7), edge=.05)
-        s.stain((.35, .17, .07), (X(43), y * 2.3, Z(3.0)), (13, 1.6, 1.2), .4, 1.2)
-        s.stain((.014, .009, .005), (X(43), y * 2, Z(6)), (16, 2.4, .9), .7, 1.4)
+        s.box(c, 'bright', X(30.4), X(37.6), y * 1.62 - .1, y * 1.62 + .1, Z(4.45), Z(3.75), edge=.05)
+        s.stain((.35, .17, .07), (X(44), y * 2.3, Z(3.4)), (11, 1.6, 1.4), .4, 1.2)
+        s.stain((.014, .009, .005), (X(44), y * 1.6, Z(5.6)), (13, 2.2, .8), .7, 1.4)
+    s.lathe(b, 'bright', [(0, 0), (0, 1.0 * S), (9.6, 1.0 * S), (9.6, 0)], (X(31.3), 0, Z(4)), (1, 0, 0), 26, 0)
     # ---- guard and trigger
     s.pipe(b, 'black', fillet(P((17.2, 5.9), (17.4, 7.4), (18.3, 8.3), (21.0, 8.2), (22.0, 7.2), (22.2, 5.9)), 1.0), .5, .42, edge=.08)
     s.pipe('trigger', 'steel', fillet(P((18.4, 5.9), (18.05, 6.8), (18.5, 7.75)), .8, 6), .3, .4, edge=.09)
@@ -101,11 +109,11 @@ GUN = Gun(
     replaces='Shotgun', give=8, ammo=('Shell',), dice=True, damage=5, pellets=7, scatter=(5.6, 0),
     grips=dict(
         main=Grip(at=(X(14.4), 0, Z(6.3)), up=(.85, 0, 1), ahead=(1, 0, 0), trigger=(X(18.6), 0, Z(7.25)), slip=(-1.5, 1.8)),
-        support=Grip(at=(X(43), 0, Z(4.3)), slip=(-1.5, 1.5), part='charge', **UNDER),
+        support=Grip(at=(X(43.7), 0, Z(4)), slip=(-1.5, 1.5), part='charge', **UNDER),
         mag=Grip(at=tuple(_t - _d * 3.6), up=tuple(_d), ahead=(0, -1, 0), hand='L', slip=(-1.5, 1.5), wrap=False)),
     muzzle=(X(63), 0, 0), port=(X(24.5), -HW - .2, Z(2.5)),
     loading='shells', clip=7, shells_at_once=2, well=(X(27), 0, Z(6.3)), mag_top=tuple(_t), mag_bottom=tuple(_t - _d * 7),
-    works='pump', rack=5.2 * S, bolt=2.6 * S, knob=(X(43), 0, Z(4.3)),
+    works='pump', rack=5.2 * S, bolt=2.6 * S, knob=(X(43.7), 0, Z(4)),
     wrist=dict(main=46), trigger=((X(18.4), 0, Z(5.9)), 12), modes='single', tics=37, spread=(1.1, .5), kick=(2.6, 3.4),
     sight=(X(22), 0, Z(-.05)), flash=1.25, flash_colour=(255, 160, 60), casing=dict(radius=1.06, length=7, neck=1, hull='red'),
     sounds=dict(fire='doom:weapons/shotgf', up='doom:misc/w_pkup'))

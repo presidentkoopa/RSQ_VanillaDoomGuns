@@ -12,7 +12,8 @@ class @P@_Gun : Weapon abstract
 	const L_OFF = 2316; const L_GLASS = 2317; const L_FLASH = 2318; const L_HEAT = 2319; const L_SPIN = 2320;
 	const IDLE = 0; const DROP = 1; const EMPTY = 2; const CARRY = 3; const INSERT = 4; const OUTHAND = 5; const BYSELF = 6;
 	const POUCH_MIN = 20.0; const ENTER_SIDE = 3.5; const ENTER_BELOW = 6.0; const ENTER_ANGLE = 35.0; const LEAVE_BELOW = 9.0;
-	const SEAT = 0.6; const GRAB = 7.0; const GRAB_PUMP = 11.0; const LEAVE_HANDLE = 12.0; const RACKED = 0.85; const SPRING = 4.0; const DROP_CM = 24.0;
+	const SEAT = 0.6; const GRAB = 7.0; const GRAB_PUMP = 11.0; const LEAVE_HANDLE = 12.0; const RACKED = 0.85; const SPRING = 4.0; const DROP_CM = 24.0; const PULL_CM = 5.5; const SNAP_CM = 3.2; const TOSS_CM = 4.0; const TOSS_DEG = 52.0; const AIR = 9.0;
+	const TOSS_UP = 1; const TOSS_HELD = 2; const TOSS_BACK = 3;
 	const PORT_NEAR = 5.0; const PORT_AWAY = 9.0;
 	const MAGAZINE = 0; const SHELLS = 1; const BELT = 2;    // loading
 	const HANDLE = 0; const SLIDE = 1; const PUMP = 2; const BREAKS = 3; // works
@@ -35,7 +36,9 @@ class @P@_Gun : Weapon abstract
 	int rounds; bool chamber, magIn, full, loaded, spent, locked;
 	int phase, clock;                // clock: the rounds in the magazine (or the shells) in the hand, or tics
 	double magOut, magWas, rack, rackWas, bolt, boltWas, kick, kickWas, grabAt;
-	bool racking, pulled, wasOff, wasRel, away, braced, exact, classic, wantLoad, opened, wasAlt;
+	bool racking, pulled, wasOff, wasRel, away, braced, exact, classic, wantLoad, opened, wasAlt, wasOn;
+	double snapY; int snap;          // a pump worked with one hand
+	int tossing, tossClock; double toss, tossWas;   // thrown up and caught by the pump: 0 in the grip, 1 hanging by it
 	double shake, turn, turnWas, turnBy, heat, heatWas, recoil, assist;
 	int cycle, building;
 	int flash, flashTurn;
@@ -73,7 +76,7 @@ class @P@_Gun : Weapon abstract
 	}
 	void Fill() { int n = Take(clipSize); magIn = true; chamber = works != BREAKS && n > 0; rounds = works == BREAKS ? n : max(0, n - 1); }
 	bool WantsAmmo() { return works == BREAKS ? rounds < clipSize : rounds < clipSize - 1 || !chamber; }
-	bool CanShoot() { return Direct() ? Any() && !spent && cycle == 0 && rack == 0 : works == BREAKS ? rounds >= max(1, perShot) && rack == 0 : chamber && rack < 0.5; }
+	bool CanShoot() { return tossing ? false : Direct() ? Any() && !spent && cycle == 0 && rack == 0 : works == BREAKS ? rounds >= max(1, perShot) && rack == 0 : chamber && rack < 0.5; }
 	// no loading at all: it shoots from what you carry, as Doom does
 	bool Direct() { return loading == BELT || classic; }
 	void SetDirect(bool on)
@@ -116,7 +119,7 @@ class @P@_Gun : Weapon abstract
 	void Tend(PlayerPawn p)
 	{
 		if (!p || !p.player) return;
-		magWas = magOut; rackWas = rack; boltWas = bolt; kickWas = kick;
+		magWas = magOut; rackWas = rack; boltWas = bolt; kickWas = kick; tossWas = toss;
 		kick *= 0.55; if (kick < 0.01) kick = 0;
 		if (flash > 0) flash--;
 		let fh = @P@_FreeHand(p.player.OffhandWeapon);
@@ -124,8 +127,7 @@ class @P@_Gun : Weapon abstract
 		int b = p.player.cmd.buttons;
 		int with = @P@_At.Opt(p, "grab", 0);                 // what takes hold of things: the trigger, the grip or Use
 		bool trig = with == 1 ? @P@_Game.Grip(p) : with == 2 ? (b & BT_USE) != 0 : (b & (BT_OFFHANDATTACK | BT_OFFHANDALTATTACK)) != 0;
-		bool off = trig || (works == PUMP && braced);        // a pump is worked by the hand that steadies it, trigger or not
-		bool press = off && !wasOff;
+		bool off = trig, press = off && !wasOff;
 		bool rel = b & BT_RELOAD, relPress = (rel && !wasRel) || wantLoad;
 		wantLoad = false;
 		wasOff = off; wasRel = rel;
@@ -147,6 +149,34 @@ class @P@_Gun : Weapon abstract
 		Vector3 hand = byHand ? @P@_At.InGun(p, @P@_At.At(p, 1, (-1.5, 0, -4.2))) : (0, 0, 0);
 		int look = trig && !braced ? 1 : 0;                  // the free hand: 0 open, 1 closed, 2 with a magazine or shells, 3 on the magazine, 4 on the gun
 
+		// a pump that is due needs no button: a hand on it, back and forward. Or one hand: snap the gun down and up
+		if (works == PUMP && !Direct())
+		{
+			bool due = pulled || spent || (!chamber && rounds > 0);
+			bool on = byHand && !tossing && @P@_At.Opt(p, "pump", 0) == 0 && due && kick < 0.3 && (phase == IDLE || phase == EMPTY) && (hand - (knobAt - (rack, 0, 0))).Length() < GRAB_PUMP * assist;
+			if (on && !racking && !wasOn) @P@_At.Buzz(p, 1, 0.3, 2);
+			if (on && !racking) press = true;
+			off = off || (racking && due) || on;
+			wasOn = on;
+			double y = (p.AttackPos.z - p.pos.z) * @P@_At.PS() / @P@_At.CmToMap(), v = y - snapY;
+			snapY = y;
+			if (snap > 0) snap--;
+			int one = @P@_At.Opt(p, "flick", 2);
+			bool free = due && !tossing && !racking && !on && one > 0 && rounds > 0 && rack == 0 && kick < 0.3 && (phase == IDLE || phase == EMPTY) && how == 0 && @P@_At.Good(p, 0);
+			if (tossing == TOSS_HELD && abs(v) > SNAP_CM && tossClock > 2 && tossClock < 100) tossClock = 100;     // the jerk that works it
+			if (v < -SNAP_CM) snap = 9;
+			else if (free && snap > 0 && v > SNAP_CM * 0.7)
+			{
+				snap = 0; phase = BYSELF; clock = 32;
+				@P@_At.Buzz(p, 0, 0.8, 3);
+			}
+			else if (free && snap == 0 && v > TOSS_CM && one > 1)
+			{
+				tossing = TOSS_UP; tossClock = 0;
+				@P@_At.Buzz(p, 0, 0.4, 2);
+			}
+		}
+
 		// THE HANDLE, SLIDE OR PUMP: worked at any time
 		if (byHand && press && !racking && hasRack && works != BREAKS && (phase == IDLE || phase == EMPTY) && !Direct() && (hand - (knobAt - (rack, 0, 0))).Length() < (works == PUMP ? GRAB_PUMP : GRAB) * assist)
 		{
@@ -159,13 +189,16 @@ class @P@_Gun : Weapon abstract
 			if (!off || !byHand || (hand.y - knobAt.y, hand.z - knobAt.z).Length() > LEAVE_HANDLE + (works == PUMP ? 6 : 0)) racking = false;
 			else
 			{
-				if (rack == 0) grabAt = max(grabAt, hand.x);     // a hand slid forward takes its hold from there
-				rack = clamp(grabAt - hand.x, 0, rackCm);
+				double far = works == PUMP ? min(rackCm, PULL_CM) : rackCm;                // a short pull works a long pump
+				if (rack == 0 || works == PUMP) grabAt = max(grabAt, hand.x);              // a hand slid forward takes its hold from there
+				if (works == PUMP) grabAt = clamp(grabAt, hand.x, hand.x + far);           // and one pulled too far does not owe the way back
+				rack = clamp((grabAt - hand.x) * rackCm / far, 0, rackCm);
 			}
 			if (rack > rackCm * RACKED && !pulled) { pulled = true; Say(p, "rack"); @P@_At.Buzz(p, 1, 0.8, 3); Eject(p); }
-			if (works == PUMP && rack < 0.4 && pulled) { pulled = false; Feed1(); Say(p, "close", 0.9); @P@_At.Buzz(p, 1, 0.8, 3); }
+			if (works == PUMP && rack < rackCm * 0.25 && pulled) { pulled = false; Feed1(); Say(p, "close", 0.9); @P@_At.Buzz(p, 1, 0.8, 3); }
 		}
 		else if (works == BREAKS) Hinge(p, byHand, press, relPress || ((b & BT_ALTATTACK) && !wasAlt), hand);
+		else if (tossing) InTheAir(p);
 		else if (classic && works == PUMP)
 		{
 			if (spent && cycle == 0 && kick == 0) cycle = 1;
@@ -189,7 +222,7 @@ class @P@_Gun : Weapon abstract
 		else if (works == BREAKS) LoadBreech(p, byHand, press && trig, relPress, trig, hand);
 		else if (loading == MAGAZINE) LoadMagazine(p, byHand, press, relPress, off, hand);
 		else if (loading == SHELLS) LoadShells(p, byHand, press && trig, relPress, trig, hand);
-		if (!classic && works == PUMP && phase != BYSELF && !byHand && (spent || !chamber) && rounds > 0 && kick == 0 && rack == 0 && !pulled) { phase = BYSELF; clock = 32; }
+		if (!classic && works == PUMP && phase != BYSELF && (!byHand || @P@_At.Opt(p, "pump", 0) == 1) && !racking && (spent || !chamber) && rounds > 0 && kick == 0 && rack == 0 && !pulled) { phase = BYSELF; clock = 32; }
 		look = phase == OUTHAND || phase == INSERT ? 3 : phase == CARRY ? 2 : braced ? 4 : look;
 		if (look == 4 && !hasOff) look = trig ? 1 : 0;
 		if (fh) fh.Show(p, look, self);
@@ -370,6 +403,32 @@ class @P@_Gun : Weapon abstract
 			}
 			RackItself(p);
 			break;
+		}
+	}
+	// THE TOSS: the gun hops out of the hand, the hand catches it by the pump, a jerk works it by its own weight, and it goes back into the grip
+	void InTheAir(PlayerPawn p)
+	{
+		tossClock++;
+		if (tossing == TOSS_UP)
+		{
+			toss = min(1.0, tossClock / AIR);
+			if (toss >= 1) { tossing = TOSS_HELD; tossClock = 0; Say(p, "magin", 0.6); @P@_At.Buzz(p, 0, 0.7, 3); }
+		}
+		else if (tossing == TOSS_HELD)
+		{
+			if (tossClock > 100)
+			{
+				int n = tossClock - 100;
+				rack = rackCm * (n <= 3 ? n / 3.0 : max(0, (7 - n) / 3.0));
+				if (n == 3) { pulled = true; Say(p, "rack"); @P@_At.Buzz(p, 0, 1.0, 3); Eject(p); }
+				if (n >= 7) { rack = 0; pulled = false; Feed1(); Say(p, "close", 0.9); @P@_At.Buzz(p, 0, 0.9, 3); tossing = TOSS_BACK; tossClock = 0; }
+			}
+			else if (tossClock > 70) { tossing = TOSS_BACK; tossClock = 0; }           // no jerk: it goes back as it was
+		}
+		else
+		{
+			toss = max(0, 1 - tossClock / AIR);
+			if (toss <= 0) { tossing = 0; @P@_At.Buzz(p, 0, 0.5, 2); }
 		}
 	}
 	void RackItself(PlayerPawn p)
@@ -564,6 +623,7 @@ class @P@_Gun : Weapon abstract
 	{
 		NoLayers(p);
 		if (phase == CARRY) GiveBack(clock);
+		tossing = 0; toss = 0; tossWas = 0; snap = 0; wasOn = false;
 		racking = false; rack = 0; magOut = 0; building = 0; heat = 0; turnBy = 0; cycle = 0; opened = false; spent = spent && !classic;
 		phase = magIn ? IDLE : EMPTY; clock = 0;
 	}
@@ -599,6 +659,15 @@ class @P@_Gun : Weapon abstract
 		if (layer == L_RACK) t.z += works == SLIDE && boltCm > 0 ? max(ra, bo / boltCm * rackCm) : ra;
 		if (layer == L_OFF && works == PUMP) t.z += ra;
 		if (layer == L_BOLT) t.z += bo;
+		double air = tossWas + (toss - tossWas) * f;
+		if (air > 0 && layer != L_HAND)
+		{
+			double e = air * air * (3 - 2 * air), a = TOSS_DEG * e + 30 * sin(180 * air), s = sin(a), c = cos(a);
+			Vector3 q = (Seen((-1.5, 0, -4.2)) - Seen(knobAt)) * e + (0, 15 * sin(180 * air), 0);
+			t += (0, q.y * c + q.z * s, q.z * c - q.y * s);
+			t.z -= ra * e;                                       // the hand has the pump, so it is the gun that moves
+			r.y += a;
+		}
 		if (layer == L_SPIN && SpinFrame() < 0)
 		{
 			// two turns about two different places, and the engine has room for one: turn about the axle, and make up the rest of the kick by moving
@@ -615,6 +684,7 @@ class @P@_Gun : Weapon abstract
 	override Vector3 ModifyBobPivotLayer3D(int layer, double f)
 	{
 		if (layer == L_SPIN && SpinFrame() < 0) return Axle();
+		if (layer != L_HAND && tossWas + (toss - tossWas) * f > 0) return Seen(knobAt);
 		if (works == BREAKS && rackWas + (rack - rackWas) * f > 0 && (layer == L_RACK || layer == L_MAG || layer == L_OFF)) return Seen(hingeAt);
 		return Pivot();
 	}
@@ -636,7 +706,7 @@ class @P@_F2State : Service
 		if (!w) return "";
 		if (request == "exact") { w.exact = true; return "exact shots"; }
 		if (request != "state") return "";
-		return String.Format("rounds %d chamber %d mag %d phase %d magOut %.1f rack %.1f bolt %.1f full %d spare %d braced %d kick %.2f locked %d direct %d turn %.0f heat %.2f", w.rounds, w.chamber, w.magIn, w.phase, w.magOut, w.rack, w.bolt, w.full, w.Spare(), w.braced, w.kick, w.locked, w.classic, w.turnBy, w.heat);
+		return String.Format("rounds %d chamber %d mag %d phase %d magOut %.1f rack %.1f bolt %.1f full %d spare %d braced %d kick %.2f locked %d direct %d turn %.0f heat %.2f toss %.2f", w.rounds, w.chamber, w.magIn, w.phase, w.magOut, w.rack, w.bolt, w.full, w.Spare(), w.braced, w.kick, w.locked, w.classic, w.turnBy, w.heat, w.toss);
 	}
 }
 class @P@_StillPuff : BulletPuff { Default { VSpeed 0; } }

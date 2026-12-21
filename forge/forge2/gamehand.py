@@ -27,9 +27,14 @@ WRIST = -9.0                # where the wrist bends
 def bend_wrist(p, down=0.0):
     """The forearm turned `down` degrees toward the little finger's side, blended over the wrist."""
     w = np.clip((-7.6 - p[:, 0]) / 3.2, 0, 1)
-    a = np.radians(down) * w * w * (3 - 2 * w)
+    w, back = w * w * (3 - 2 * w), 0.0
+    if isinstance(down, tuple):                             # and `back` degrees toward the back of the hand
+        down, back = down
+    a, b = np.radians(down) * w, np.radians(back) * w
     c, s, x = np.cos(a), np.sin(a), p[:, 0] - WRIST
-    return np.c_[WRIST + x * c - p[:, 2] * s, p[:, 1], p[:, 2] * c + x * s]
+    x, y, z = x * c - p[:, 2] * s, p[:, 1], p[:, 2] * c + x * s
+    c, s = np.cos(b), np.sin(b)
+    return np.c_[WRIST + x * c - y * s, y * c + x * s, z]
 
 
 # where a fingerless glove stops: the share of each finger's first two bones it covers

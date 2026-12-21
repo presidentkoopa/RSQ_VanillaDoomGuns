@@ -29,7 +29,7 @@ def build(s):
     for y in (1, -1):
         for i in range(7):                           # chequering
             for j in range(3):
-                px, q = 17.6 + i * .32 + j * .55, 8.6 - i * .62 + j * .30
+                px, q = 16.5 + i * .36 + j * .55, 8.6 - i * .62 + j * .30
                 s.plate(b, 'wood', P((px, q), (px + .22, q - .34), (px + .44, q), (px + .22, q + .34)), .08, y=y * 1.5, edge=.04)
         s.screw(b, 'brass', (X(8), y * 1.5, Z(6.2)), (0, y, 0), .42)
         s.stain(DARKWOOD, (X(1.8), y * 1.6, Z(9)), (3.4, 1.6, 9), .8, 1.3)

@@ -35,7 +35,7 @@ class MirrorGrid:
 
 def mirror_grip(p):
     f = lambda v: None if v is None else (v[0], -v[1], v[2])
-    return contract.Grip(f(p.at), f(p.up), f(p.ahead), f(p.trigger), 'R', p.part, p.slip, f(p.arm), p.wrap)
+    return contract.Grip(f(p.at), f(p.up), f(p.ahead), f(p.trigger), 'R', p.part, p.slip, f(p.arm), p.wrap, p.bends)
 
 
 class HandMesh:

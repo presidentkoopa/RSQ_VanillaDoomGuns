@@ -38,7 +38,7 @@ HOLD = np.array([1.05, 3.1, 0.0])
 _u = math.radians(50.339)
 _k, _f = np.array([math.cos(_u), 0, math.sin(_u)]), np.array([math.sin(_u), 0, -math.cos(_u)])
 HAND = np.array([_f, np.cross(_k, _f), _k]).T
-UNDER = dict(hand='L', up=(1, 0, 0), ahead=(0, -.55, .83), arm=(-.62, .28, -.73))      # a support hand under a forend
+UNDER = dict(hand='L', up=(1, 0, 0), ahead=(0, -.97, .25), arm=(-.76, .30, -.58), bends=True)      # a support hand: palm up under a forend, the forearm back to the elbow
 
 
 @dataclass
@@ -234,7 +234,10 @@ def hands(g, solids, st, work, gh, draft):
         if name == 'main' and g.trigger:
             i = closed['index']
             poses.append(dict(closed, index=tuple(min(handmod.STEPS, a + b) for a, b in zip(i, (2, 5, 4))) + tuple(i[3:])))
-        P = [gh.pose(c, g.wrist.get(name, dict(main=14, mag=10).get(name, 0))) for c in poses]
+        bend = g.wrist.get(name, dict(main=14, mag=10).get(name, 0))
+        if g.grips[name].bends:
+            bend = handmod.wrist_to(R, np.array(g.grips[name].arm, float) * (MIR if left else 1))[:2]
+        P = [gh.pose(c, bend) for c in poses]
         out = []
         for k, (n, _, _, uv, tr) in enumerate(P[0]):
             vs = np.array([(p[k][1] @ R.T + t) * (MIR if left else 1) for p in P])
@@ -243,6 +246,8 @@ def hands(g, solids, st, work, gh, draft):
         mesh.write_md3_tris(os.path.join(work, 'hand_%s.md3' % name), out, 'hand_%s.png' % name)
         pic = os.path.join(work, 'hand_%s.png' % name)
         key = _sha(repr(sorted((k, tuple(int(x) for x in v)) for k, v in closed.items())), np.round(R, 3).tobytes(), np.round(t, 2).tobytes(), gh.style, _shape([(p, v) for p, v, _ in solids if name != 'mag' or p == load]), str(draft))
+        if g.grips[name].bends:
+            key = _sha(key, repr(np.round(bend, 1).tolist()))
         if stage.done.get(name, (0,))[0] != key or not os.path.exists(pic) or (name == 'main' and not os.path.exists(os.path.join(work, 'cuff.png'))):
             sol = [((v * (MIR if left else 1) - t) @ R, tt) for p, v, tt in solids if (p == load if name == 'mag' else p not in ('shell', 'stand'))]
             jobs.append(bake.Job(P[0], sol, tuple(R.T @ np.array([0, 0, 1.0])), pic, os.path.join(work, 'cuff.png') if name == 'main' else ''))
@@ -414,6 +419,8 @@ def settings(s):
         ('Reload Gesture', 'gesture', 'int', 1, 'Ges', 'Point a gun at the floor and pull its trigger to reload it.', loads),
         ('Grab Ammo With', 'grab', 'int', 0, 'Grab', 'What your free hand uses to take hold of ammo, a magazine or the pump.', loads),
         ('Ammo From', 'pouch', 'int', 0, 'Pouch', 'Where your free hand finds fresh ammo: Anywhere away from the gun, or Low, down by your belt.', loads),
+        ('Pumping', 'pump', 'int', 0, 'Pump', 'By Hand: after a shot, put your free hand on the pump and move it back and forward, no button needed. Automatic: the gun pumps itself.', [g for g in loads if g.works == 'pump']),
+        ('One-Hand Pump', 'flick', 'int', 2, 'One', 'Snap: jerk the gun down and up and it pumps itself. Toss: jerk it up, it hops and you catch it by the pump, then one more jerk works it.', [g for g in loads if g.works == 'pump']),
         ('Shells Per Push', 'shells', 'int', 1, 'Num', 'How many shells or rockets go in with one push. Every one still comes out of your ammo.', [g for g in loads if g.loading == 'shells']),
         ('Reload Assist', 'assist', 'float', 1.5, (.5, 3, .1, 1), 'How forgiving reloading by hand is. Higher lets your hand be farther off and still count.', loads),
         ('Shooting',),
@@ -425,7 +432,7 @@ def settings(s):
         ('Instant Switch', 'switch', 'bool', 0, 'OnOff', 'Guns change at once, with no raising or lowering.', True),
         ('Start With All Guns', 'start', 'bool', int(s.start), 'OnOff', 'A new game starts with every gun of the set in your hands.', True),
     ]
-    VALUES = dict(Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off (Classic Doom)')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Grip'), (2, 'Use Key')),
+    VALUES = dict(One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off (Classic Doom)')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Grip'), (2, 'Use Key')),
                   Pouch=((0, 'Anywhere'), (1, 'Low')), Num=tuple((i, str(i)) for i in (1, 2, 3, 4)), Spr=((0, 'Steady'), (1, 'Doom')))
     cv, used, page, tips, head = [], set(), [], [], None
     for r in ROWS:

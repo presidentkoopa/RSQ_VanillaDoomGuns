@@ -41,6 +41,7 @@ class Grip:
     slip: tuple = (-1.0, 1.0)   # how far the hand may move along `up` to find its seat, cm
     arm: tuple = None           # the way the forearm should leave the hand (a support hand: back, out and down)
     wrap: bool = True           # the thumb has to end up on the far side (False: something that lies in the palm)
+    bends: bool = field(default=False, repr=False)      # the wrist may bend to send the forearm along `arm` (the detailed hand only)
 
 
 NEEDS = {
