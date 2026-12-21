@@ -1,0 +1,112 @@
+version "4.14"
+// FORGE 2'S TEST ROBOT. Never ships. Two scripted hands that follow a timeline (lump ROBOT, written by forge2/robot.py), and a few
+// things a test needs done: put this in that hand, give, spawn, say what is held.
+class F2Robot : EventHandler
+{
+	Array<int> kTic; Array<int> kHand; Array<double> kVal;       // keyframes: 8 numbers each: x y z pitch yaw roll trigger grip
+	Array<int> dTic; Array<String> dWhat;
+	Array<Actor> made;
+	Array<String> want;                                          // sounds listened for, said the first time each one plays
+	bool known;
+
+	void Learn()
+	{
+		known = true;
+		int l = Wads.CheckNumForName("ROBOT", 0);
+		if (l < 0) return;
+		Array<String> lines;
+		Wads.ReadLump(l).Split(lines, "\n");
+		for (int i = 0; i < lines.Size(); i++)
+		{
+			Array<String> w;
+			lines[i].Split(w, " ", TOK_SKIPEMPTY);
+			if (w.Size() < 3) continue;
+			if (w[0] == "do") { dTic.Push(w[1].ToInt()); String r = w[2]; for (int k = 3; k < w.Size(); k++) r = r .. " " .. w[k]; dWhat.Push(r); }
+			else if (w.Size() >= 11)
+			{
+				kTic.Push(w[1].ToInt()); kHand.Push(w[2] == "L" ? 1 : 0);
+				for (int k = 3; k < 11; k++) kVal.Push(w[k].ToDouble());
+			}
+		}
+	}
+
+	override void WorldTick()
+	{
+		if (!known) Learn();
+		let p = players[consoleplayer].mo;
+		if (!p) return;
+		int t = level.maptime;
+		for (int h = 0; h < 2; h++)
+		{
+			int a = -1, b = -1;
+			for (int i = 0; i < kTic.Size(); i++) if (kHand[i] == h) { if (kTic[i] <= t) a = i; else { b = i; break; } }
+			if (a < 0) a = b;
+			if (a < 0) continue;
+			double f = b >= 0 && kTic[b] > kTic[a] ? clamp(double(t - kTic[a]) / (kTic[b] - kTic[a]), 0, 1) : 0;
+			double v[8];
+			for (int k = 0; k < 8; k++) { double x = kVal[a * 8 + k], y = b >= 0 ? kVal[b * 8 + k] : x; v[k] = k >= 6 ? x : x + (y - x) * f; }
+			CVar.FindCVar(h ? "qzt_lhand" : "qzt_rhand").SetString(String.Format("%.4f %.4f %.4f %.2f %.2f %.2f", v[0], v[1], v[2], v[3], v[4], v[5]));
+			CVar.FindCVar(h ? "qzt_ltrigger" : "qzt_rtrigger").SetFloat(v[6]);
+			CVar.FindCVar(h ? "qzt_lgrip" : "qzt_rgrip").SetFloat(v[7]);
+		}
+		if (want.Size())
+		{
+			let it = ThinkerIterator.Create("Actor");
+			for (Actor a = Actor(it.Next()); a; a = Actor(it.Next()))
+				for (int i = want.Size() - 1; i >= 0; i--)
+				{
+					Sound q = want[i];
+					if (a.IsActorPlayingSound(0, q)) { Console.Printf("HEARD t%d %s from %s", t, want[i], a.GetClassName()); want.Delete(i); }
+				}
+		}
+		for (int i = 0; i < dTic.Size(); i++) if (dTic[i] == t) Act(PlayerPawn(p), dWhat[i]);
+	}
+
+	void Act(PlayerPawn p, String s)
+	{
+		Array<String> w;
+		s.Split(w, " ", TOK_SKIPEMPTY);
+		String c = w[0], n = w.Size() > 1 ? w[1] : "";
+		if (c == "give") { class<Inventory> k = n; if (k) p.GiveInventory(k, w.Size() > 2 ? w[2].ToInt() : 1); else Console.Printf("ROBOT no class %s", n); }
+		else if (c == "take") { class<Inventory> k = n; if (k) p.TakeInventory(k, w.Size() > 2 ? w[2].ToInt() : 9999); }
+		else if (c == "right" || c == "left")
+		{
+			class<Weapon> k = n;
+			if (!k) { Console.Printf("ROBOT no weapon %s", n); return; }
+			if (!p.FindInventory(k)) p.GiveInventory(k, 1);
+			let i = Weapon(p.FindInventory(k));
+			i.bOffhandWeapon = c == "left";
+			p.player.PendingWeapon = i;
+		}
+		else if (c == "spawn")                              // spawn Class ahead degrees up
+		{
+			class<Actor> k = n;
+			if (!k) { Console.Printf("ROBOT no actor %s", n); return; }
+			let a = Actor.Spawn(k, p.pos + (Actor.AngleToVector(p.angle + (w.Size() > 3 ? w[3].ToDouble() : 0), w.Size() > 2 ? w[2].ToDouble() : 128), w.Size() > 4 ? w[4].ToDouble() : 0), ALLOW_REPLACE);
+			if (a) { a.angle = p.angle + 180; made.Push(a); }
+		}
+		else if (c == "go") { p.SetOrigin((w[1].ToDouble(), w[2].ToDouble(), p.pos.z), false); p.SetOrigin((p.pos.xy, p.floorz), false); if (w.Size() > 3) p.angle = w[3].ToDouble(); }
+		else if (c == "marks")                              // where the shots landed: ahead, left and up of the gun hand, map units
+		{
+			let it = ThinkerIterator.Create("BulletPuff");
+			for (Actor a = Actor(it.Next()); a; a = Actor(it.Next()))
+			{
+				Vector3 d = a.pos - p.AttackPos;
+				double y = p.AttackAngle + 90;
+				Console.Printf("MARK t%d ahead %.1f left %.1f up %.1f", level.maptime, d.x * cos(y) + d.y * sin(y), d.y * cos(y) - d.x * sin(y), d.z);
+			}
+		}
+		else if (c == "ask") { let it = ServiceIterator.Find("F2State"); for (Service v = it.Next(); v; v = it.Next()) Console.Printf("ANSWER %s", v.GetString(n, "", 0, 0, p.player.ReadyWeapon)); }
+		else if (c == "listen") { for (int i = 1; i < w.Size(); i++) want.Push(w[i]); }
+		else if (c == "unheard") { for (int i = 0; i < want.Size(); i++) Console.Printf("NOT HEARD %s", want[i]); }
+		else if (c == "say")
+		{
+			int n = 0;
+			for (int i = 2300; i < 2330; i++) if (p.player.FindPSprite(i)) n++;       // a kit gun's own layers
+			Console.Printf("ROBOT t%d %s | main %s off %s layers %d hp %d at %.0f %.0f %.0f", level.maptime, s.Mid(3), p.player.ReadyWeapon ? p.player.ReadyWeapon.GetClassName() : 'none', p.player.OffhandWeapon ? p.player.OffhandWeapon.GetClassName() : 'none', n, p.Health, p.pos.x, p.pos.y, p.pos.z);
+			let it = ServiceIterator.Find("F2State");               // a gun made with the kit tells its rounds, phase and moving parts
+			for (Service v = it.Next(); v; v = it.Next()) { String g = v.GetString("state", "", 0, 0, p.player.ReadyWeapon); if (g != "") Console.Printf("GUN t%d %s", level.maptime, g); }
+			for (int i = 0; i < made.Size(); i++) Console.Printf("ROBOT   %s", made[i] ? String.Format("%s hp %d at %.0f %.0f %.0f", made[i].GetClassName(), made[i].Health, made[i].pos.x, made[i].pos.y, made[i].pos.z) : "gone");
+		}
+	}
+}

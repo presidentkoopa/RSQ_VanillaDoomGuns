@@ -1,0 +1,65 @@
+# RSQ Vanilla Doom Guns
+
+**The guns of Doom 2, rebuilt as real 3D VR weapons for stock [QuestZDoom 17.3](https://github.com/emawind84/QuestZDoom).**
+Traced from the game's own sprites, held in black fingerless gloves, reloaded by hand, and worn like they have been through hell.
+
+| | |
+|:---:|:---:|
+| ![Plasma rifle](pictures/plasma_rifle.jpg) | ![Chaingun](pictures/chaingun.jpg) |
+| ![Rocket launcher](pictures/rocket_launcher.jpg) | ![BFG 9000](pictures/bfg9000.jpg) |
+| ![Shotgun](pictures/shotgun.jpg) | ![Pistol](pictures/pistol.jpg) |
+
+## What they do
+
+- **Doom's own numbers.** Damage, speed, spread and ammo are the game's, and so are the sounds: they play from your `doom2.wad`.
+- **Metal that shines as you turn it.** Chipped edges, scratches, rust and grime, with lights that glow in the dark.
+- **Everything moves.** Barrels spin, the slide cycles, the saw's chain runs, the BFG's lamps come on as it builds up.
+
+| Gun | In your hands |
+|---|---|
+| Fists | Punch for real, either hand. A steel knuckle on the right |
+| Chainsaw | Cuts whatever the bar touches |
+| Pistol | Magazine in the grip, working slide |
+| Shotgun | Shells one at a time, pump it yourself |
+| Super shotgun | Breaks open, throws the empties, takes two shells, snaps shut |
+| Chaingun | Ammo box underneath |
+| Rocket launcher | Rockets go in the back of the tube |
+| Plasma rifle | Swap the cell |
+| BFG 9000 | Never reloads. Hold on |
+
+## Options
+
+Reload by hand, let the button do it, or turn reloading **off** for classic Doom. Also: reload gesture, what grabs ammo, where ammo comes from,
+shells per push, reload assist, bullet spread (steady, or Doom's), recoil, muzzle light, casings, instant switch.
+
+## Where it stands (2026-12-21)
+
+**Work in progress. There is no finished pk3 here yet, and nothing has been in a headset yet.** "Tested" means a robot with two scripted hands
+played it in the real QuestZDoom.
+
+| Gun | State |
+|---|---|
+| Plasma rifle, rocket launcher, BFG 9000 | Built, passed every test |
+| Shotgun | Built. Shoots, pumps and loads; last full test still to run |
+| Chaingun | Built, waiting for its test |
+| Super shotgun | Modelled, waiting for its test |
+| Pistol, chainsaw, fists | Drafts. They shoot, cut and punch; final paint and full test to come |
+
+## Building it
+
+```
+cd forge && bash setup.sh ~/forge2 && source ~/forge2/env.sh     # needs your own doom2.wad in ~/forge2
+$F2PY -m forge2.gun ../guns/set.py -o ../out
+```
+
+| Folder | What is in it |
+|---|---|
+| `guns/` | one file a gun: its shape, its hands, its numbers. `set.py` gathers them |
+| `forge/` | [Forge²](https://github.com/presidentkoopa/Forge2) with what this set added to it: the metal finish, wood grain, menu, spinning barrels, break-open guns, melee |
+
+## Credits
+
+- **Doom 2** and its guns: id Software. No picture or sound of the game is in this repository.
+- **Reference for the fine details:** MarcelusSK's *Enhanced classic weapons sprites* (ModDB). None of its pictures are in here.
+- **Hands:** RS Avatar's, posed and painted by Forge². **Forge²:** MIT, see `LICENSE`.
+- Directed by PresidentKoopa. Modelled and coded by Claude.

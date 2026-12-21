@@ -1,0 +1,6 @@
+nosave noarchive string qzt_rhand = "";
+nosave noarchive string qzt_lhand = "";
+nosave noarchive float qzt_rtrigger = -1.0;
+nosave noarchive float qzt_ltrigger = -1.0;
+nosave noarchive float qzt_rgrip = -1.0;
+nosave noarchive float qzt_lgrip = -1.0;

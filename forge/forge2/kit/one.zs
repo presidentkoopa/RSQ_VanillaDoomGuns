@@ -1,0 +1,83 @@
+// Written by forge2/gun.py from the design: do not edit. Controller frame, cm: x along the aim, y left, z up.
+class @P@_@N@ : @P@_@BASE@@REPLACES@
+{
+	Default
+	{
+		Tag "@TAG@";
+		Inventory.PickupMessage "@PICKUP@";
+		Inventory.PickupSound "@p@/@n@/up";
+		Weapon.UpSound "@p@/@n@/up";
+		Weapon.SlotNumber @SLOT@;
+		Weapon.SelectionOrder @ORDER@;
+@AMMO@		Obituary "@OBIT@";
+	}
+	override void Fit()
+	{
+@FIT@
+	}
+	States
+	{
+	Spawn:
+		@G@P A -1;
+		Stop;
+	Select:
+		@G@G A 1 A_Up();
+		Loop;
+	Deselect:
+		@G@G A 0 { invoker.PutAway(PlayerPawn(self)); }
+	Lower:
+		@G@G A 1 A_Down();
+		Loop;
+	Ready:
+		@G@G A 1 A_GunReady();
+		Loop;
+	Fire:
+		TNT1 A 0 A_JumpIf(invoker.chargeTics == 0, "Shoot");
+	Build:
+		@G@G A 1 { A_Build(); A_Tend(); }
+		Loop;
+	Shoot:
+		@G@G A 1 { A_Shoot(); A_Tend(); }
+		@G@G @REST@ 1 A_Tend();
+		TNT1 A 0 { if (invoker.full) A_ReFire(); }           // still held: on to Hold, which fires again
+		TNT1 A 0 A_JumpIf(invoker.full, "Ready");             // let go
+		Goto Wait1;
+	Hold:
+		TNT1 A 0 A_JumpIf(invoker.full, "Fire");
+	Wait1:                                                // one shot a pull
+		@G@G A 1 A_Tend();
+		TNT1 A 0 A_ReFire();
+		Goto Ready;
+	Dry:
+		@G@G AAAA 1 A_Tend();
+	DryHold:
+		@G@G A 1 A_Tend();
+		TNT1 A 0 A_JumpIf(player.cmd.buttons & BT_ATTACK, "DryHold");
+		Goto Ready;
+	AltFire:
+		@G@G A 1 { A_Selector(); A_Tend(); }
+	AltWait:
+		@G@G A 1 A_Tend();
+		TNT1 A 0 A_JumpIf(player.cmd.buttons & BT_ALTATTACK, "AltWait");
+		Goto Ready;
+	Reload:                                               // the button is read in Tend
+		@G@G A 1 A_Tend();
+		Goto Ready;
+	PartHand:     @G@H A -1; Stop;
+	PartMag:      @G@M A -1; Stop;
+	PartBolt:     @G@B A -1; Stop;
+	PartRack:     @G@C A -1; Stop;
+	PartTrigger:  @G@T A -1; Stop;
+	PartSelector: @G@S A -1; Stop;
+	PartOff:      @G@O A -1; Stop;
+	PartGlass:    @G@L A -1 Bright; Stop;
+	PartFlash:    @G@F A -1 Bright; Stop;
+	PartHeat:     @G@Q A -1 Bright; Stop;
+	PartSpin:     @G@R A -1; Stop;
+	Names:
+		@G@K A 0; @G@J A 0; @G@H B 0; @G@T B 0; @G@S B 0; @G@O B 0; @G@F BC 0; @G@R BCD 0;
+		Stop;
+	}
+}
+class @P@_@N@Mag : @P@_DroppedMag { Default { BounceSound "@p@/@n@/magdrop"; } States { Spawn: @G@D A 0; Goto Super::Spawn; } }
+class @P@_@N@Casing : @P@_Casing { Default { BounceSound "@p@/@n@/case"; } States { Spawn: @G@E A 0; Goto Super::Spawn; } }

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.blend1
+*.blend2
+examples/**/*.blend
+examples/detailed_hand/seat.pkl
