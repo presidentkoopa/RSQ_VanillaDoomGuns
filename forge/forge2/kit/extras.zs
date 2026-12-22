@@ -101,9 +101,16 @@ class @P@_FreeHand : Weapon
 	}
 	// the engine asks the off hand's weapon where the layers of the hand on the gun are, because that hand is not the gun's own: they kick with it
 	ui int asked; ui double askedAt;                             // the engine asks the second question wrongly: gun.zs, ModifyBobLayer3D
+	ui @P@_LayerGuest guest; ui bool guestAsked;
 	override Vector3, Vector3 ModifyBobLayer3D(Vector3 t, Vector3 r, int layer, double f)
 	{
 		asked = layer; askedAt = f;
+		if (layer >= @P@_LayerGuest.FROM && layer != PSP_OFFHANDWEAPON)                        // a guest's layer (below): RSQ Avatar's arms
+		{
+			if (!guestAsked) { guestAsked = true; guest = @P@_LayerGuest.Find(); }
+			if (guest && guest.Has(layer)) [t, r] = guest.Place(self, layer, f);
+			return t, r;
+		}
 		let g = owner && owner.player ? @P@_Gun(owner.player.ReadyWeapon) : null;
 		if (g && (layer == @P@_Gun.L_HAND || layer == @P@_Gun.L_OFF)) { [t, r] = g.ModifyBobLayer3D(t, r, layer, f); }
 		return t, r;
@@ -123,6 +130,27 @@ class @P@_FreeHand : Weapon
 	Fire: AltFire: Goto Ready;
 	Held: TNT1 A -1; Stop;
 	Names: @S@XF B 0; @S@XG ABCDEFGH 0; Stop;
+	}
+}
+
+// A GUEST ON THESE HANDS. The engine asks the weapon in the OTHER hand, every frame, where a layer goes that is not the ready gun's
+// (hw_weapon.cpp, GetWeaponPosition3D), and that weapon is always one of this set's: the free hand, or the second of a pair. So a pack that wants
+// layers of its own drawn with these guns, moved every frame as they are, makes a class of this one, and the set finds it by itself. RSQ Avatar's
+// arms are such layers: without this they stand in the world, move 35 times a second, and the guns are drawn over them.
+// The set starts without any guest too.
+class @P@_LayerGuest ui
+{
+	const FROM = 3000;                                          // this set's own layers are all below it, but for the other hand's own (PSP_OFFHANDWEAPON)
+	virtual bool Has(int layer) { return false; }
+	virtual Vector3, Vector3 Place(Weapon w, int layer, double f) { return (0, 0, 0), (0, 0, 0); }
+	static @P@_LayerGuest Find()
+	{
+		for (int i = 0; i < AllClasses.Size(); i++)
+		{
+			let c = (class<@P@_LayerGuest>)(AllClasses[i]);
+			if (c && c != "@P@_LayerGuest") return @P@_LayerGuest(new(c));
+		}
+		return null;
 	}
 }
 

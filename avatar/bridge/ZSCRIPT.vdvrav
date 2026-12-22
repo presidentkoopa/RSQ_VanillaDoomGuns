@@ -1,0 +1,2 @@
+version "4.14"
+#include "zscript/vdvr_avatar.zs"   // the arms drawn with the guns (avatar/bridge)

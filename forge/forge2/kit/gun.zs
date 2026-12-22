@@ -822,8 +822,17 @@ class @P@_Gun : Weapon abstract
 	// where the layer and the fraction should be, so `layer` is always 0 there. It asks where a layer is and then, at once, what it turns about: so
 	// the first answer keeps the layer for the second. Right on an engine that does it right, too.
 	ui int asked; ui double askedAt;
+	ui @P@_LayerGuest guest; ui bool guestAsked;              // another pack's layers on these hands (extras.zs: RSQ Avatar's arms)
+	ui @P@_LayerGuest AskGuest() { if (!guestAsked) { guestAsked = true; guest = @P@_LayerGuest.Find(); } return guest; }
 	override Vector3, Vector3 ModifyBobLayer3D(Vector3 t, Vector3 r, int layer, double f)
 	{
+		if (layer >= @P@_LayerGuest.FROM && layer != PSP_OFFHANDWEAPON)                        // not one of this set's: the engine asks the gun in the OTHER hand about every layer that is not the ready gun's
+		{
+			asked = layer; askedAt = f;
+			let gs = AskGuest();
+			if (gs && gs.Has(layer)) [t, r] = gs.Place(self, layer, f);
+			return t, r;
+		}
 		if (layer >= L_HAND) layer -= side * 30;
 		asked = layer; askedAt = f;
 		double k = kickWas + (kick - kickWas) * f, bo = boltWas + (bolt - boltWas) * f, ra = rackWas + (rack - rackWas) * f;
@@ -887,6 +896,7 @@ class @P@_Gun : Weapon abstract
 	override Vector3 ModifyBobPivotLayer3D(int layer, double f)
 	{
 		layer = asked; f = askedAt;                              // (above)
+		if (layer >= @P@_LayerGuest.FROM && layer != PSP_OFFHANDWEAPON) return BobPivot3D;     // a guest's layer turns about the plain place, whatever the gun is doing
 		double ra = rackWas + (rack - rackWas) * f;
 		if (Rolls(layer) || (layer == L_SPIN && SpinFrame() < 0)) return Axle();
 		if (twirl != 0 && layer != L_HAND) return Pin(trigAt);
