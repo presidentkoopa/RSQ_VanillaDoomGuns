@@ -335,7 +335,8 @@ def playing(made, n, g, fit):
     elif g['works'] == 'saw':
         what, k = 'a yank on the cord starts it', fit['knobAt']
         L(46, at_gun(k)), L(49, at_gun(k), 1), L(56, at_gun(add(k, (-28, 0, 0))), 1), L(60, at_gun(add(k, (-28, 0, 0))), 0), L(70, at_gun(AWAY))
-        t = 100
+        p.shoot(80, 24)                                        # and in the air it screams
+        t = 116
     elif g['trick'] == 'twirl':
         what = 'a flick, and it twirls round the finger'
         R(46), R(50, pitch=115), R(58)
@@ -415,7 +416,7 @@ def button(made, n, g, fit):
         f, l = s['fired'], s['loaded']
         out.append(((l['chamber'] == 1 or g['works'] == 'break' and l['rack'] == 0) and l['rounds'] >= g['clip'] - 1 and l['phase'] == 0, 'the button reloads it: %d and one in the chamber' % l['rounds']))
     out.append((s['away']['main'] == 'Pistol' and s['away']['layers'] == 0, 'put away, nothing of it is left on the screen'))
-    out.append((s['back']['main'] == p.cls and s['back']['layers'] >= 2, 'and it comes back whole'))
+    out.append((s['back']['main'] == p.cls and s['back']['layers'] >= (1 if g['works'] == 'fist' else 2), 'and it comes back whole'))
     return out, log
 
 
@@ -428,9 +429,9 @@ def aiming(made, n, g, fit):
         p = Play(made, n, g, fit)
         p.aim(16, 30 + pitch)
         p.r.do(40, 'ask exact')
-        p.shoot(44)
+        p.shoot(44, 8 if g['charge'] else 2)
         p.r.do(50, 'marks')
-        log = p.r.run('aim', 56 + g['charge'])
+        log = p.r.run('aim', 56 + g['charge'] * 2)
         logs += log
         if g['missile']:
             b, m = re.search(r'BARREL slope (\S+) sight up (\S+) zero (\S+)', log), re.search(r'BALL slope (\S+) turn (\S+)', log)

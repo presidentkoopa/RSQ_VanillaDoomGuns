@@ -57,15 +57,13 @@ shells per push, pumping (by hand or by itself), one-hand action, tricks, reload
 **Work in progress. There is no finished pk3 here yet, and nothing has been in a headset yet.** "Tested" means a robot with two scripted hands
 played it in the real QuestZDoom.
 
-| Gun | State |
+| | State |
 |---|---|
-| Plasma rifle, rocket launcher, BFG 9000, chaingun, super shotgun | Built, passed every test |
-| Shotgun | Built. Passed every test with its new pump, as a draft |
-| Pistol, chainsaw, fists | Built. They shoot, cut and punch; full test to come |
-| Tricks | All written. Shotgun, pistol, chainsaw and fists tested; the others to come |
-| Support hands | New hold on every two-handed gun: palm under, forearm back to the elbow |
+| All nine guns | Built, in full paint |
+| Robot test of the whole set | Eight guns pass. The rocket launcher has one thing left: its hard-ram trick goes off on a gentle load too |
+| The tricks | Every one works in the robot's hands |
 
-Next: the whole set as one pk3, tested together.
+Next: that fix, then the first pk3.
 
 ## Building it
 

@@ -180,7 +180,8 @@ class @P@_Gun : Weapon abstract
 		}
 
 		// THE HANDLE, SLIDE OR PUMP: worked at any time
-		if (byHand && press && !racking && hasRack && works != BREAKS && (phase == IDLE || phase == EMPTY) && (!Direct() || loading == BELT) && (hand - (knobAt - (rack, 0, 0))).Length() < (works == PUMP ? GRAB_PUMP : GRAB) * assist)
+		bool nearMag = loading == MAGAZINE && magIn && (hand - magGrabAt).Length() < (hand - (knobAt - (rack, 0, 0))).Length();      // a pistol's slide is a hand's width from its magazine
+		if (byHand && press && !racking && !nearMag && hasRack && works != BREAKS && (phase == IDLE || phase == EMPTY) && (!Direct() || loading == BELT) && (hand - (knobAt - (rack, 0, 0))).Length() < (works == PUMP ? GRAB_PUMP : GRAB) * assist)
 		{
 			racking = true; pulled = false; grabAt = hand.x + rack; press = false;
 			@P@_At.Buzz(p, 1, 0.3, 2);
