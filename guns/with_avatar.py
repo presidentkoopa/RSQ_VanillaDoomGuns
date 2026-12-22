@@ -10,6 +10,6 @@ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         n=i.filename
         if '/' not in n:
             if n.lower() in('readme.md',):n='docs/RSQ_Avatar_README.md'
-            else:n=n.rsplit('.',1)[0]+'.rsqav' if n.lower()!='language.rstips' else n
+            elif n.lower().endswith('.txt'):n=n[:-4]+'.rsqav'          # one that already has an ending of its own (GLDEFS.rsqavshine) keeps it
         assert n.lower() not in have,n
         z.writestr(n,a.read(i));have.add(n.lower())
