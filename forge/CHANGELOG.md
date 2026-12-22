@@ -6,6 +6,29 @@ What this was, and everything done to it since. Newest first.
 
 Directed by presidentkoopa, coded by Claude.
 
+- **Gun grips: faster, and a bad one says so** (22 December). For every lane making guns:
+  - Seating a hand takes 1 to 5 s where it took 17 to 66 (`forge2/fast`, C, built by itself; without a compiler it runs as before).
+    The answers are the same to the last digit, so no gun changes.
+  - Each hand is judged (`forge2/grips.py`): palm on it, thumb round it and with room, fingers round it, trigger reached, nothing sunk,
+    forearm. "5 of 5 fingers" passed a fist beside the grip. A bad one prints `BAD GRIP` and why, and fails `forge2.check`. The build
+    goes on; `Gun(strict=True)` stops it.
+  - `Set(letters='BG')`: two sets loaded together whose prefixes start with the same two letters drew each other's guns. Give one of
+    them its own. A set that says nothing keeps the letters it had. `gun.other_letters('RSVP')` offers a pair.
+  - `tests/run_grips.py`: five good grips, four bad ones, and the C against the Python.
+
+- **A worn finish, True Bullets, and guns measured against Doom's own** (the Vanilla Doom set).
+  - `Set(materials='worn')`: `forge2/patina.py` gives a gun a life, worked out from where it is held, where it burns and where its screws
+    are. `docs/MATERIALS.md`.
+  - True Bullets, from BD22 VR: a shot can fly instead of landing at once. One loop flies every round, with no actor for each, and the
+    engine draws its glow (`kit/bullets.zs`).
+  - The options page is laid out as BD22 VR Weapons', with a Test and Debug page, a default on every row and an icon.
+  - Doom 1: a set brings its own reload sounds there, and no super shotgun.
+  - `tests/run_doom.py` shoots Doom's own guns and a set's on the same range and compares rate, damage, pellets and spread.
+- **Material maps.** `Shop.finish(maps=True | 'keep')` writes normal, roughness, metal, ao, specular and glow beside the picture;
+  `maps=True` makes the picture base colour alone. Grain per material in centimetres (`smooth.GRAIN`), what is metal (`smooth.METAL`,
+  `ON_METAL`), a lamp in `view.draw`, and `--materials shine` for a gun set with its own small shader. Off unless asked for.
+  New materials: leather, paper, cloth. `docs/MATERIALS.md`.
+
 ### Hands on things that are not guns
 - `python -m forge2.hold out props.py`: five kinds of hold (pinch, bail, wrap, palm, edge) on any object, each with a check written
   as code, and two hands on one object. Proved on stand-ins: a lamp, a book, a key, a matchbox, an orb, a candle.

@@ -55,7 +55,7 @@ def build(s):
     # ---- what swings: the green lump, two barrels with a rib, the forend
     lump = s.plate(c, 'black', P((26.1, 1.0), (31.0, 1.0), (31.85, 1.7), (31.85, 4.15), (26.1, 4.15)), 2.9, soft=.4, seg=4, corner=(.15, .5, .5, .2, .15), edge=.08)
     for y in (1, -1):
-        s.plate(c, 'moss', P((26.6, 1.55), (30.9, 1.55), (31.2, 2.1), (31.2, 3.7), (26.6, 3.7)), .12, y=y * 2.88, corner=.35, edge=.06)
+        s.plate(c, 'dark', P((26.6, 1.55), (30.9, 1.55), (31.2, 2.1), (31.2, 3.7), (26.6, 3.7)), .12, y=y * 2.88, corner=.35, edge=.06)
         for px, q in ((27.1, 2.0), (30.7, 3.3)):
             s.screw(c, 'steel', (X(px), y * 2.98, Z(q)), (0, y, 0), .26)
         s.stain(SOOT, (X(28.6), y * 2.9, Z(3.8)), (6, 1, 1.0), .7, 1.6)
@@ -101,9 +101,10 @@ GUN = Gun(
         main=Grip(at=(X(18.6), 0, Z(6.0)), up=(.65, 0, 1), ahead=(1, 0, 0), trigger=(X(22.8), 0, Z(6.7)), thumb=(.75, 0, -.65), slip=(-1.5, 1.8)),
         support=Grip(at=(X(41), 0, Z(3.5)), slip=(-1.5, 1.5), part='charge', **UNDER),
         mag=Grip(at=(X(26) + 1.2, 0, 0), up=(1, 0, 0), ahead=(0, -.5, .86), hand='L', slip=(-1.5, 1.5), wrap=False)),
+    life=dict(blood=[((X(50), 1.5, Z(1)), (12, 6, 5), .34, .7), ((X(4), 0, Z(9)), (7, 4, 8), .22, .1)]),
     muzzle=(X(54.2), 0, 0), port=(X(25.2), 0, 1.5),
     loading='shells', clip=2, shells_at_once=2, well=(X(26), 0, 0), mag_top=(X(26) + 5.0, 0, 0), mag_bottom=(X(26) - 2.0, 0, 0),
     works='break', rack=44, hinge=(X(31.1), 0, Z(4.6)), knob=(X(41), 0, Z(3.6)),
-    wrist=dict(main=42), trigger=((X(22.75), 0, Z(4.9)), 12), modes='single', tics=57, spread=(1.1, .5), kick=(4.2, 5.2),
+    wrist=dict(main=42), trigger=((X(22.75), 0, Z(4.9)), 12), modes='single', tics=51, spread=(1.1, .5), kick=(4.2, 5.2),
     sight=(X(30), 0, Z(-.15)), flash=1.7, flash_colour=(255, 160, 60), casing=dict(radius=1.08, length=7, neck=1, hull='red'),
     sounds=dict(fire='doom:weapons/sshotf', up='doom:misc/w_pkup'))

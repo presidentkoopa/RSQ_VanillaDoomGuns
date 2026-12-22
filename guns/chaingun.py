@@ -20,6 +20,9 @@ HW = 3.5
 DISC, RING, BAR = 5.95 * S, 3.62 * S, 1.36 * S        # radius of the discs, of the circle of barrels, of a barrel
 
 
+BARZ = -DISC - 4.0                                    # the bar the other hand holds
+
+
 def framed(s, pts, half, mat_in, y0, soft=.45, corner=.7, lip=1.0):
     """A cast block whose two sides have a sunk panel in a raised steel rim, as every block of this gun is drawn."""
     b = 'body'
@@ -82,6 +85,13 @@ def build(s):
         s.lathe(b, 'dark', [(-.1, .34), (.12, .34), (.18, .22), (.18, 0)], np.array([X(28) + 4.3, 0, 0]) + u * (DISC - .28), u, 10, .03)
     s.stain(SOOT, (X(31), 0, Z(10.5)), (5, 12, 4.5), .8, 1.6)
     s.stain(RUST, (X(33.4), 0, Z(9)), (1.6, 12, 6), .6, 1.6)
+    # ---- a carrying bar under the drum. The drawing has none: the drum is too fat for a hand to close on, and this is what a hand can hold
+    s.lathe(b, 'black', [(0, 0), (0, 1.25), (.3, 1.5), (10.6, 1.5), (10.9, 1.25), (10.9, 0)], (X(26.5), 0, BARZ), (1, 0, 0), 28, .05)
+    for i in range(9):
+        s.lathe(b, 'rubber', [(0, 1.4), (0, 1.62), (.55, 1.62), (.55, 1.4)], (X(26.5) + 1.55 + i * .93, 0, BARZ), (1, 0, 0), 28, .04)
+    for x0, x1, top in ((-.5, 1.1, Z(12.2)), (9.9, 11.4, -DISC + .5)):
+        s.plate(b, 'steel', [(X(26.5) + x0, BARZ - 1.75), (X(26.5) + x1, BARZ - 1.75), (X(26.5) + x1, top), (X(26.5) + x0, top)], 1.0, soft=.3, seg=4, corner=(.6, .6, .1, .1), edge=.08)
+        s.screw(b, 'dark', (X(26.5) + (x0 + x1) / 2, 0, BARZ - 1.75), (0, 0, -1), .34)
     # ---- the barrels: six round an axle, two discs together, one near the muzzles. All of this turns
     t = 'spin'
     s.lathe(t, 'dark', [(0, 1.7), (26.5, 1.7), (27.4, 1.2), (27.4, 0)], (X(33.6), 0, 0), (1, 0, 0), 20, .06)
@@ -127,8 +137,9 @@ GUN = Gun(
     replaces='Chaingun', give=20, ammo=('Clip',), dice=True, damage=5, scatter=(5.6, 0),
     grips=dict(
         main=Grip(at=(X(6.35), 0, Z(13.15)), up=(.05, 0, 1), ahead=(1, 0, 0), trigger=(X(8.95), 0, Z(11.05)), slip=(-1.5, 1.8)),
-        support=Grip(at=(X(30.7), 0, Z(9.4)), slip=(-1.5, 1.5), **UNDER),
+        support=Grip(at=(X(26.5) + 5.45, 0, BARZ), slip=(-1.5, 1.5), **UNDER),
         mag=Grip(at=(X(21.3), 0, Z(13.6)), up=(0, 0, 1), ahead=(1, 0, 0), hand='L', slip=(-2.5, 1.5))),
+    life=dict(blood=[((X(20), 3, Z(5)), (8, 4, 6), .14, .2)], no_heat=[], no_soot=[((X(54.2), 0, 0), (9, 12, 12), .8), ((X(27.2), -HW, Z(6)), (4, 2, 3), .5)]),
     muzzle=(X(54.2), 0, RING), port=(X(27.2), -HW + .3, Z(6)),
     loading='magazine', clip=100, well=(X(21.3), 0, Z(12.6)), mag_top=(X(21.3), 0, Z(7.4)), mag_bottom=(X(21.3), 0, Z(16)),
     trigger=((X(8.75), 0, Z(9.1)), 10), modes='auto', tics=4, spread=(1.1, .45), kick=(.7, .5),

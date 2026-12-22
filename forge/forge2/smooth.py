@@ -26,13 +26,13 @@ MATS = {
     'steel':   ((.10, .105, .115), .75, .62, (.42, .43, .45), .7, .18),
     'dark':    ((.022, .024, .028), .55, .55, (.27, .28, .30), .85, .14),
     'black':   ((.0075, .008, .010), .50, .62, (.24, .25, .27), .80, .16),
-    'bright':  ((.27, .28, .30), .95, .86, (.50, .51, .53), .07, .05),        # polished: it shines, it does not chip
+    'bright':  ((.36, .37, .39), .85, .80, (.60, .61, .63), .3, .10),
     'pale':    ((.30, .31, .32), .50, .55, (.11, .11, .12), .62, .14),         # white paint: what shows through it is darker
     'brass':   ((.42, .27, .085), .8, .75, (.6, .42, .16), .3, .10),
     'ink':     ((.008, .008, .009), .05, .1, (.02, .02, .02), .0, .0),
     'white':   ((.55, .55, .52), .1, .2, (.6, .6, .6), .2, .1),
     'glow':    ((.10, .85, .12), .0, .0, (.10, .85, .12), .0, .0),
-    'wood':    ((.170, .066, .022), .34, .58, (.25, .125, .055), .40, .16),
+    'wood':    ((.165, .068, .024), .22, .45, (.30, .15, .065), .45, .34),
     'tan':     ((.330, .235, .150), .25, .40, (.56, .44, .32), .55, .16),
     'moss':    ((.105, .115, .060), .25, .40, (.34, .34, .24), .50, .20),
     'silver':  ((.50, .51, .53), .60, .70, (.75, .76, .78), .08, .06),
@@ -42,7 +42,20 @@ MATS = {
     'blue':    ((.05, .10, .55), .3, .6, (.2, .3, .8), .1, .0),
     'lamp':    ((.95, .03, .02), .0, .0, (.95, .03, .02), .0, .0),
     'red':     ((.60, .02, .02), .1, .2, (.6, .1, .1), .1, .0),
+    'leather': ((.150, .060, .028), .10, .25, (.26, .13, .07), .40, .16),
+    'paper':   ((.560, .540, .470), .02, .05, (.60, .58, .52), .10, .06),
+    'cloth':   ((.110, .120, .095), .03, .05, (.19, .20, .17), .30, .10),
 }
+# What a material is, for the maps of forge2/materials.py. A material missing from these is not metal and has no grain.
+METAL = {'steel', 'dark', 'bright', 'brass'}        # bare metal
+ON_METAL = {'olive'}                                # a coat over metal: the metal shows where it is worn through
+# the surface's own relief: its kind (materials.GRAINS), how big one grain is in cm, how deep in cm. Brushed and wood run along x.
+GRAIN = {
+    'steel': ('brushed', .03, .0006), 'dark': ('brushed', .03, .0006), 'bright': ('brushed', .02, .0003), 'brass': ('brushed', .03, .0005),
+    'wood': ('wood', .12, .005), 'polymer': ('pebble', .05, .003), 'rubber': ('pebble', .08, .006), 'olive': ('pebble', .04, .0012),
+    'leather': ('pebble', .09, .009), 'cloth': ('weave', .10, .010),
+}
+LAST = {}                                           # what the last paint with maps knew of each texel: tests read it
 
 LOOSE = ('mag', 'shell', 'stand')             # parts that leave the gun
 TURNS = ('spin',)                    # parts that turn all the way round: no side of them is the top
@@ -171,6 +184,7 @@ class Shop:
         self.sc = bpy.context.scene
         self.items = []                     # (part, material, object)
         self.stains = []
+        self.screws = []
 
     def stain(self, colour, at, size, much=1.0, ragged=1.0):
         """Rust, grime or old paint soaked into whatever lies within `size` (cm each way) of `at`. colour: linear. ragged: how torn its edge is."""
@@ -327,6 +341,7 @@ class Shop:
         """A cap screw with a hexagonal socket."""
         a = np.array(normal, float) / np.linalg.norm(normal)
         at = np.array(at, float)
+        self.screws.append((part, at, a))
         self.lathe(part, mat, [(-.05, r), (deep, r), (deep, r * .55), (deep - .07, r * .5), (deep - .07, 0)] if slot else [(-.05, r), (deep, r), (deep * 1.35, r * .55), (deep * 1.4, 0)], at, a, 12, .02)
 
     def cut(self, ob, tool):
@@ -355,8 +370,12 @@ class Shop:
         return out
 
     # ---- the finished thing
-    def finish(self, picture, size=2048, samples=28, wear=1.0):
-        """Bevel, join, unwrap, paint. Returns {part: (verts, normals, uv, triangles)} and saves the picture."""
+    def finish(self, picture, size=2048, samples=40, wear=1.0, maps=False, keep=None):
+        """Bevel, join, unwrap, paint. Returns {part: (verts, normals, uv, triangles)} and saves the picture.
+        maps  False   the picture alone, with its light painted in, as always
+              True    the picture is the base colour alone, and forge2/materials.py writes the maps beside it
+              'keep'  the picture as always, and the maps beside it
+              'worn'  no picture yet: the surface is measured into the file `keep`, for patina.paint to give it a life (forge2/patina.py)"""
         bpy = self.bpy
         import bmesh
         keys = list(MATS)
@@ -397,7 +416,13 @@ class Shop:
         bpy.ops.uv.average_islands_scale()
         bpy.ops.uv.pack_islands(margin=2.2 / size, rotate=True)
         bpy.ops.object.mode_set(mode='OBJECT')
-        self._paint(ob, picture, size, samples, keys, wear, [i for i, p in enumerate(parts) if p in LOOSE], [i for i, p in enumerate(parts) if p in TURNS])
+        if maps == 'worn':
+            from . import patina
+            R = patina.raw(self, ob, size, samples, [i for i, p in enumerate(parts) if p in LOOSE], [i for i, p in enumerate(parts) if p in TURNS])
+            R['keys'] = np.array(keys)
+            np.savez(keep, **R)
+        else:
+            self._paint(ob, picture, size, samples, keys, wear, maps)
         # back out, one surface a part, corners shared where they can be
         nt = len(me.polygons)
         g = lambda c, a, n, t=np.float32: (lambda x: (c.foreach_get(a, x), x.reshape(-1, n) if n > 1 else x)[1])(np.empty(len(c) * n, t))
@@ -417,7 +442,7 @@ class Shop:
             out[p] = (co[lv[s]].astype(float), nr[s].astype(float), u, inv.ravel().reshape(-1, 3))
         return out
 
-    def _paint(self, ob, picture, size, samples, keys, wear, loose=(), turns=()):
+    def _paint(self, ob, picture, size, samples, keys, wear, maps=False):
         bpy, sc = self.bpy, self.sc
         from PIL import Image
         from scipy import ndimage as nd
@@ -462,21 +487,6 @@ class Shop:
             bpy.data.images.remove(im)
             return a.reshape(k, k, 4)[::-1, :, :3]
 
-        # a magazine comes out of the gun and is seen whole: while light and dirt are baked it stands well away from the well it goes in
-        n = len(me.vertices)
-        home, away = np.empty(n * 3, np.float32), np.zeros(n, bool)
-        me.vertices.foreach_get('co', home)
-        pid, lv = np.empty(len(me.polygons), np.int32), np.empty(len(me.loops), np.int32)
-        me.attributes['part'].data.foreach_get('value', pid)
-        me.loops.foreach_get('vertex_index', lv)
-        away[lv.reshape(-1, 3)[np.isin(pid, list(loose))].ravel()] = True
-
-        def stand(apart):
-            c = home.reshape(-1, 3).copy()
-            c[away, 1] += 400 * apart
-            me.vertices.foreach_set('co', c.ravel())
-            me.update()
-
         # which material, and where the edges are: an edge is where a wide rounded normal leaves the true one
         L(em.outputs[0], out.inputs[0])
         at = nt.nodes.new('ShaderNodeAttribute')
@@ -497,9 +507,7 @@ class Shop:
         L(dot.outputs['Value'], inside.inputs[1])
         L(ao.outputs['AO'], inside.inputs[2])
         L(inside.outputs[0], em.inputs[0])
-        stand(1)
-        info = bake('EMIT', size, 6)
-        stand(0)
+        info = bake('EMIT', size, 10)
         tc = nt.nodes.new('ShaderNodeTexCoord')
         ns = []
         com = nt.nodes.new('ShaderNodeCombineXYZ')
@@ -510,71 +518,13 @@ class Shop:
             L(n.outputs[0], com.inputs[i])
         L(com.outputs[0], em.inputs[0])
         noise = bake('EMIT', size, 1)
-        wide = nt.nodes.new('ShaderNodeBevel')
-        wide.samples = 6
-        wide.inputs[0].default_value = .42
-        dot2 = nt.nodes.new('ShaderNodeVectorMath')
-        dot2.operation = 'DOT_PRODUCT'
-        L(wide.outputs[0], dot2.inputs[0])
-        L(geo.outputs['True Normal'], dot2.inputs[1])
-        ao2 = nt.nodes.new('ShaderNodeAmbientOcclusion')
-        ao2.samples = 8
-        ao2.inputs['Distance'].default_value = 3.0
-        more = nt.nodes.new('ShaderNodeCombineXYZ')
-        L(dot2.outputs['Value'], more.inputs[0])
-        L(ao2.outputs['AO'], more.inputs[1])
-        L(more.outputs[0], em.inputs[0])
-        stand(1)
-        deep = bake('EMIT', size, 4)
-        stand(0)
-        com = nt.nodes.new('ShaderNodeCombineXYZ')
-        for i, (rot, sca) in enumerate((((.1, .12, .05), (.16, 3.2, 3.2)), ((.3, .9, .2), (.22, 4.5, 4.5)), ((0, 0, 0), (62, 62, 62)))):
-            mp = nt.nodes.new('ShaderNodeMapping')
-            mp.inputs['Rotation'].default_value, mp.inputs['Scale'].default_value = rot, sca
-            n = nt.nodes.new('ShaderNodeTexNoise')
-            n.inputs['Scale'].default_value, n.inputs['Detail'].default_value = 1.0, 1.0
-            L(tc.outputs['Object'], mp.inputs[0])
-            L(mp.outputs[0], n.inputs[0])
-            L(n.outputs[0], com.inputs[i])
-        L(com.outputs[0], em.inputs[0])
-        marks = bake('EMIT', size, 1)
-        woody = None
-        if any(i[1] == 'wood' for i in self.items):
-            com = nt.nodes.new('ShaderNodeCombineXYZ')
-            for i, (sca, det) in enumerate((((.030, .42, .42), 2.0), ((.35, 9.0, 9.0), 1.0))):
-                mp = nt.nodes.new('ShaderNodeMapping')
-                mp.inputs['Rotation'].default_value, mp.inputs['Scale'].default_value = (.2, .05, .03), sca
-                n = nt.nodes.new('ShaderNodeTexNoise')
-                n.inputs['Scale'].default_value, n.inputs['Detail'].default_value, n.inputs['Distortion'].default_value = 1.0, det, .35
-                L(tc.outputs['Object'], mp.inputs[0])
-                L(mp.outputs[0], n.inputs[0])
-                L(n.outputs[0], com.inputs[i])
-            L(com.outputs[0], em.inputs[0])
-            woody = bake('EMIT', size, 1)
-        if self.stains:
-            L(geo.outputs['Position'], em.inputs[0])
-            where = bake('EMIT', size, 1)
         L(bs.outputs[0], out.inputs[0])
-        stand(1)
         light = bake('DIFFUSE', size // 2, samples, pass_filter={'DIRECT', 'INDIRECT'})[..., 0]
-        stand(0)
         light = np.clip(nd.zoom(nd.gaussian_filter(light, .8), 2, order=1), 0, 1.8)
-        if turns:                                                     # the same again under an even sky, for what goes round
-            p_ = nt.nodes.new('ShaderNodeAttribute')
-            p_.attribute_name = 'part'
-            L(p_.outputs['Fac'], em.inputs[0])
-            L(em.outputs[0], out.inputs[0])
-            goes = np.isin(np.round(bake('EMIT', size, 1)[..., 0]).astype(int), list(turns))
-            L(bs.outputs[0], out.inputs[0])
-            mr.inputs[3].default_value = mr.inputs[4].default_value = 1.0
-            even = bake('DIFFUSE', size // 2, max(16, samples // 2), pass_filter={'DIRECT', 'INDIRECT'})[..., 0]
-            light = np.where(goes, np.clip(nd.zoom(nd.gaussian_filter(even, .8), 2, order=1), 0, 1.8), light)
         nrm = bake('NORMAL', size // 2, 1, normal_space='OBJECT') * 2 - 1
         nrm = np.stack([nd.zoom(nrm[..., i], 2, order=1) for i in range(3)], -1)
         nrm /= np.maximum(np.linalg.norm(nrm, axis=-1, keepdims=True), 1e-6)
 
-        if turns:
-            nrm[goes, 2], nrm[goes, 1] = .35, .55
         mid = np.clip(np.round(info[..., 0]).astype(int), 0, len(keys) - 1)
         T = [np.array([MATS[k][j] for k in keys], np.float32) for j in range(6)]
         alb, ref, sharp, bare, ease, mott = (t[mid] for t in T)
@@ -586,45 +536,9 @@ class Shop:
         rub = np.clip(edge * (ease * (.75 + 2.6 * big + 1.3 * midn)) * wear, 0, 1)
         rub = nd.gaussian_filter(rub, .6)[..., None]
         c = alb * (1 + mott * (2.4 * big + 1.6 * midn + 1.0 * fine))[..., None]
-        rusty = np.zeros_like(ref)
-        for col, at_, sz, much, rag in self.stains:
-            r = np.sqrt((((where - at_) / sz) ** 2).sum(-1))
-            k = np.clip((1 - r + rag * (3.0 * midn + 1.6 * big + 1.2 * fine)) * 2.6, 0, 1) * (r < 1.8) * much
-            k = nd.gaussian_filter(k.astype(np.float32), .5)
-            c = c * (1 - k[..., None]) + col * (1 + 1.6 * fine + 1.2 * midn)[..., None] * k[..., None]
-            ref, rusty = ref * (1 - .8 * k), np.maximum(rusty, k)
-        wood = np.isin(mid, [keys.index('wood')])
-        if woody is not None:                                              # grain runs along the gun: broad figure, dark lines in it, short pores
-            wave = woody[..., 0] * 11 + .25 * midn
-            fig = .5 + .5 * np.sin(2 * np.pi * wave)
-            vein = np.clip(1 - np.abs(np.sin(np.pi * (wave * 1.7 + .3))) * 5, 0, 1)
-            pore = np.clip((woody[..., 1] - .57) * 8, 0, 1)
-            grain = (.70 + .46 * fig ** 1.5) * (1 - .40 * vein) * (1 - .40 * pore)
-            red = 1 + .22 * (fig - .5)
-            c = np.where(wood[..., None], c * grain[..., None] * np.stack([red, np.ones_like(red), 1 / red], -1), c)
-            ref = np.where(wood, ref * (.75 + .5 * fig), ref)
         c = c * (1 - .72 * dirt[..., None] * np.array([.9, .95, 1.0]))
         c = c * (1 - rub) + bare * rub
         ref = ref + (.65 - ref) * rub[..., 0] * (ref < .65)
-        # chips: paint knocked off to bright metal along the edges and, rarely, on a flat; a dark lip where the coat ends
-        far = nd.gaussian_filter(np.clip((.99 - deep[..., 0]) * 5, 0, 1), .7)
-        chip = np.clip((far * 1.15 + 2.7 * midn + 1.5 * fine + 1.3 * big - .92) * 5.5, 0, 1) * np.clip(ease * 1.5, 0, 1) * min(1.0, wear)
-        # scratches: thin lines that run mostly along the gun, only where it gets handled
-        line = lambda n, w: np.clip(1.3 - np.abs(n - .5) / w, 0, 1)
-        gx = np.hypot(*np.gradient(marks[..., 0])) + 1e-5
-        gy = np.hypot(*np.gradient(marks[..., 1])) + 1e-5
-        scr = np.maximum(line(marks[..., 0], .9 * gx) * np.clip(9 * big + 4 * midn - .95, 0, 1), .8 * line(marks[..., 1], .8 * gy) * np.clip(4 * midn - 9 * big - 1.0, 0, 1))
-        scr = scr * np.clip(ease * 1.3, 0, 1) * np.clip(1.2 - 3 * np.maximum(gx, gy), 0, 1) * wear
-        lip_ = np.clip(nd.gaussian_filter(chip, 1.6) - chip, 0, 1)
-        c = c * (1 - .55 * lip_[..., None])
-        got = np.clip(chip + .42 * scr, 0, 1)[..., None]
-        c = c * (1 - got) + bare * (.92 + .5 * fine[..., None]) * got
-        ref = ref * (1 - got[..., 0]) + .85 * got[..., 0]
-        sharp = sharp * (1 - got[..., 0]) + .6 * got[..., 0]
-        # grime settles in deep corners, brown and dull
-        grime = np.clip((1 - deep[..., 1]) * 1.5 + 1.8 * midn + .8 * big - .35, 0, 1)[..., None] * .55
-        c = c * (1 - grime) + np.array([.030, .024, .016]) * (1 + fine[..., None]) * grime
-        ref = ref * (1 - .8 * grime[..., 0])
         # the studio the steel reflects: sky over a dark horizon, a long soft light on each side of the top
         z, y = nrm[..., 2], nrm[..., 1]
         sm = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
@@ -637,18 +551,43 @@ class Shop:
         occ = np.clip(light, 0, 1.2) ** 1.2
         roll = (.50 + .80 * sm(-.75, .95, z))[..., None]             # what faces up is lit, what faces down falls away
         img = c * light[..., None] * np.clip(light, .15, 1.6)[..., None] ** .45 * roll * 2.05 * (1 - .45 * ref[..., None]) + F * env[..., None] * occ[..., None] * (.6 + .4 * c / np.maximum(c.max(-1, keepdims=True), 1e-4)) * (1 + 1.2 * fine[..., None] * (1 - sharp[..., None]))
-        lit = np.isin(mid, [keys.index('glow'), keys.index('lamp')])
-        up = np.clip(nrm @ np.array([0, 0, 1.0]), -1, 1)[..., None]      # glass with a light behind it: hot in the middle, a sky along its top
-        face = np.clip(np.abs(nrm[..., 1:2]), 0, 1)
-        img[lit] = (alb * (.10 + 1.0 * face ** 2.5) + np.array([.9, .16, .08]) * .32 * sm(.985, 1.0, face) + .8 * sm(.40, .52, up) * sm(.74, .62, up))[lit]
-        # what the finish shader reads: how much it reflects, how sharp, how much light it makes itself; and the relief of chips and scratches
-        base = os.path.splitext(picture)[0]
-        gleam = np.clip(ref * (1 + .7 * fine), 0, 1) * np.clip(light, 0, 1) ** .7
-        Image.fromarray((np.clip(np.stack([gleam, sharp * (1 - .7 * rusty), nd.gaussian_filter(lit.astype(np.float32), .6)], -1), 0, 1) * 255 + .5).astype(np.uint8)).save(base + '_fx.png')
-        h = -1.5 * nd.gaussian_filter(chip, .7) - .8 * nd.gaussian_filter(scr, .5) + (.55 * (marks[..., 2] - .5) + .5 * fine) * (1 - got[..., 0]) + rusty * (1.6 * fine + 1.2 * (marks[..., 2] - .5))
-        dy, dx = np.gradient(h.astype(np.float32))
-        nm = np.stack([-dx * 1.1, dy * 1.1, np.ones_like(dx)], -1)
-        nm /= np.linalg.norm(nm, axis=-1, keepdims=True)
-        Image.fromarray(((nm * .5 + .5) * 255 + .5).astype(np.uint8)).save(base + '_n.png')
+        g_ = mid == keys.index('glow')
+        img[g_] = alb[g_]
         a = srgb(img)
-        Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(picture)
+        if maps is not True:
+            Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(picture)
+        if not maps:
+            return
+        # ---- what the surface is, beside what it looks like
+        from . import materials
+        covered = noise.max(-1) > 0
+        uv = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers[0].data.foreach_get('uv', uv)
+        u = uv.reshape(-1, 3, 2)                                  # every face is a triangle by now
+        e1, e2 = u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]
+        on_picture = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum() / 2
+        texel = math.sqrt(sum(f.area for f in me.polygons) / max(on_picture, 1e-9)) / size      # cm of the thing under one texel
+        used = {keys[i] for i in np.unique(mid[covered])}
+        mp, vor, noi = (nt.nodes.new(t) for t in ('ShaderNodeMapping', 'ShaderNodeTexVoronoi', 'ShaderNodeTexNoise'))
+        vor.feature = 'F1'
+        vor.inputs['Scale'].default_value = noi.inputs['Scale'].default_value = 1
+        L(tc.outputs['Object'], mp.inputs['Vector'])
+        L(mp.outputs[0], vor.inputs['Vector'])
+        L(mp.outputs[0], noi.inputs['Vector'])
+        L(em.outputs[0], out.inputs[0])
+        pats = {}
+        for kind, grain in sorted({GRAIN[k][:2] for k in used if k in GRAIN and GRAIN[k][0] != 'weave'}):
+            if kind in ('pebble', 'hammered'):                    # cells: how far the nearest one's middle is
+                mp.inputs['Scale'].default_value = (1 / grain,) * 3
+                L(vor.outputs['Distance'], em.inputs[0])
+            else:                                                 # streaks along x, a grain wide
+                mp.inputs['Scale'].default_value = (1 / (grain * (60 if kind == 'brushed' else 30)), 1 / grain, 1 / grain)
+                noi.inputs['Detail'].default_value = 1 if kind == 'brushed' else 3
+                L(noi.outputs[0], em.inputs[0])
+            pats[(kind, grain)] = bake('EMIT', size, 1)[..., 0]
+        got = materials.maps(keys, MATS, METAL, ON_METAL, GRAIN, mid, covered, rub[..., 0], dirt, info[..., 2], pats, texel)
+        if maps is True:                                          # the base colour alone: no light, shadow or reflection in it
+            c[g_] = alb[g_]
+            Image.fromarray((np.clip(srgb(c), 0, 1) * 255 + .5).astype(np.uint8)).save(picture)
+        materials.save(picture, got)
+        LAST.update(mid=mid, covered=covered, rub=rub[..., 0], texel=texel, keys=keys)

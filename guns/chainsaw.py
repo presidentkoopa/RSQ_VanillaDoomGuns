@@ -141,5 +141,6 @@ GUN = Gun(
     grips=dict(
         main=Grip(at=(X(6.6), 0, Z(6.9)), up=(.86, 0, .5), ahead=(.5, 0, -.86), trigger=(X(9.9), 0, Z(9.0)), slip=(-1.5, 1.8)),
         support=Grip(at=(X(25.6), 0, Z(.8)), up=(1, 0, 0), ahead=(0, -.8, -.6), hand='L', arm=(-.70, .55, .45), slip=(-2, 2))),
+    life=dict(blood=[((X(48), 0, 0), (17, 4, 5), .75, .75), ((X(24), 2, Z(13)), (7, 6, 7), .30, .35)], oil=[((X(38), 0, Z(19.5)), (24, 2, 2), .7), ((X(25), 0, Z(17)), (4, 4, 5), .7)], chips=.12),
     wrist=dict(main=48), muzzle=(X2 + R, 0, 0), well=(X(26), 0, 0), trigger=((X(9.4), 0, Z(7.4)), 9), modes='auto', tics=4, kick=(.5, .3), flash=0,
     sounds=dict(up='doom:weapons/sawup', idle='doom:weapons/sawidle', full='doom:weapons/sawfull', hit='doom:weapons/sawhit'))

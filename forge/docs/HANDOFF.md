@@ -2,6 +2,10 @@
 
 Written 2026-12-21. Read this, then [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
+**The work order now is [TURNED_TO_11.md](TURNED_TO_11.md)**: the owner's list of 2026-12-21, in order, each item with its pass mark.
+
+Sets: [VANILLA_DOOM.md](VANILLA_DOOM.md) is the one being made. [VENTUROUS.md](VENTUROUS.md) is surveyed and not started.
+
 Forge² builds VR weapons with moving parts and closes hands on them. The code folder is `forge2`; the name is written Forge².
 
 ## What works
@@ -11,6 +15,8 @@ Forge² builds VR weapons with moving parts and closes hands on them. The code f
   rifle on the front page is one.
 - **Hands** (`hand.py`, `gamehand.py`, `bake.py`): found from the gun's own shape, bare with a studded bracer or in a black fingerless glove,
   painted with the gun's own shadow on them.
+- **Material maps** (`materials.py`, [MATERIALS.md](MATERIALS.md)): normal, roughness, metal, ao, glow beside a painted picture, grain per
+  material in centimetres, a lit preview, and a shine shader for gun sets. Off unless asked for. Proven in the rig, not in a headset.
 - **Hands on guns you already have** (`fit.py`).
 - **One command** (`gun.py`, `kit/`, `check.py`): a design to a tested pk3. See [the recipe](RECIPE.md).
 - **The test robot** (`robot.py`): two scripted hands in the real QuestZDoom 17.3 on this machine. They shoot, reload, listen for sounds,
@@ -110,8 +116,9 @@ Vanilla+ hands until `fit.py` was fixed to swap them.
 **Decided on the way.** A second note the same day said UZDXREMA already closes hands at run time with Quake VR's grasp
 solve, and asked whether Forge² should use it. It does not: the live solver here is Forge²'s own, because VRealms asked
 for one, it uses the same hand and closing rule as the holds, it keeps GPL code out of an MIT repo, and the Quake VR
-library could not be run or checked from where this was written. The rest of that note (a faster `seat_on`, failing a gun
-build whose thumb has nowhere to go, the four seat scripts) is not done.
+library could not be run or checked from where this was written. The rest of that note: a faster `seat_on` and
+refusing a grip whose thumb has nowhere to go are **done 2026-12-22** (`forge2/fast`, `forge2/grips.py`). The library is in UZDXREMA
+(`libraries/quakevr_hands`) and can be run from here: that reason was wrong. Trying it on this hand is in `TURNED_TO_11.md`.
 
 **Found on the way, not changed:**
 

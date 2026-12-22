@@ -13,6 +13,7 @@ import struct
 import numpy as np
 from scipy.spatial import cKDTree
 
+from . import fast
 from .contract import turn
 from .grid import CELL, Grid
 
@@ -123,6 +124,8 @@ def wrist_to(R, arm):
 
 class Hand:
     """The RIGHT hand. A left hand is the same thing solved against the weapon mirrored left to right."""
+    CELL, fast, _reach = CELL, None, None
+
 
     def __init__(self, path, open_frame=1, fist_frame=319):
         q = _Iqm(path)
@@ -298,6 +301,8 @@ class Hand:
 
     def close(self, fn, solid, seat, cross=None):
         """Close one finger on whatever `solid(points)` says is there. Returns (steps, segments that touched)."""
+        if self.fast is not None and self.fast.solid == solid:
+            return self.fast.close(fn, seat, cross, STEPS)
         R0, t0 = seat
         at, stop, hit = [0, 0, 0], [False] * 3, set()
         more = () if cross is None else (cross,)
@@ -344,8 +349,24 @@ class Hand:
 
     def seat_on(self, grid, grip, say=lambda *_: None):
         """Find where the hand sits on a grip and close it. Tries a range of turns and offsets and keeps the best."""
+        self.seen = {}
+        try:
+            return self._seat_on(grid, grip, say)
+        finally:
+            self.fast = None
+
+    def _quick(self, solid):
+        """The C loops for this weapon and the skin in use now, if there are any (forge2/fast). The same answers, sooner."""
+        self.fast = fast.Fast(self, solid, SOFT) if fast.Fast.can(solid) else None
+
+    def _inside(self, p, R, t, solid):
+        """How many of these points, turned and moved, are in the weapon."""
+        return self.fast.count(p, R, t) if self.fast is not None and self.fast.solid == solid else int(solid(p @ R.T + t).sum())
+
+    def _seat_on(self, grid, grip, say):
         solid = grid.solid_at
         self.skin = self.some_skin
+        self._quick(solid)
         K = _unit(np.asarray(grip.up, float))
         F = np.asarray(grip.ahead, float)
         F = _unit(F - K * (F @ K))
@@ -367,7 +388,7 @@ class Hand:
             want = np.asarray(grip.at, float) + K * up
             for off in np.arange(-0.5, 5.0, CELL):              # come in until the palm just clears
                 t = want - R @ hold - R[:, 1] * off
-                if solid(palm @ R.T + t).sum() <= PALM_SOFT * len(palm):
+                if self._inside(palm, R, t, solid) <= PALM_SOFT * len(palm):
                     break
             else:
                 return
@@ -395,6 +416,7 @@ class Hand:
             got['thumb'], plus = self._thumb(solid, seat, got, want, far)
             if best is None or score + plus > best[0]:
                 best = (score + plus, seat, got, yaw, back, up, tilt)
+                self.seen = dict(score=float(score + plus), thumb=plus > -25.0)      # what grips.judge asks about
 
         pool = []
         lean = (0,) if arm is None else (-60, -45, -30, -15, 0, 15, 30, 45, 60)     # a support hand lies across the barrel
@@ -414,6 +436,7 @@ class Hand:
                 s, plus = self.rest_thumb(solid, q[1], q[2], grip.at, grip.rest, True)
                 if s is not None and (best is None or q[0] + THUMB_WORTH * plus > best[0]):
                     best = (q[0] + THUMB_WORTH * plus, q[1], dict(q[2], thumb=s), *q[3:])
+                    self.seen = dict(score=float(best[0]), thumb=True)
             pool.clear()
 
         if grip.rest is not None:
@@ -430,6 +453,7 @@ class Hand:
             raise ValueError('no way to seat the hand on this grip')
         score, seat, got, yaw, _, _, _ = best
         self.skin = self.all_skin
+        self._quick(solid)
         for fn in got:
             if fn == 'thumb' and grip.rest is not None:
                 continue
@@ -496,9 +520,9 @@ class Hand:
                         score += 7 * float(np.clip((mid - np.asarray(middle, float)) @ seat[0][:, 1] / 1.2, -1, 1))
                         if score + 4 <= best[1]:
                             continue
-                        q = [p @ r.T + u for p, (r, u) in zip(skin, B)]
-                        if any(inside(p).sum() > max(2, k * len(p)) for p, k in zip(q, (.15, .07, .045))):      # flesh gives most at its root
+                        if any(self._inside(p, seat[0] @ r, seat[0] @ u + seat[1], solid) > max(2, k * len(p)) for p, (r, u), k in zip(skin, B, (.105, .07, .045))):      # flesh gives most at its root
                             continue
+                        q = [p @ r.T + u for p, (r, u) in zip(skin, B)]
                         for p, worth in ((q[2], 4.0), (q[1], 1.6)):
                             n = max(inside(p + d).mean() for d in near)
                             score += worth * min(1, n / .12)
@@ -517,15 +541,21 @@ class Hand:
 
     def _to_trigger(self, solid, seat, trig):
         """The index finger's own rule: its pad on the trigger, through nothing."""
-        full = {fn: (0, 0, 0) for fn, _ in FINGERS}
-        far = []
-        for up in range(len(LIFT)):
-            for a in range(0, STEPS + 1, 3):
-                for b in range(0, STEPS + 1, 3):
-                    full['index'] = c = (a, b, min(STEPS, int(b * 0.7)), up)
-                    d = np.linalg.norm(self.pad('index', full, seat) - trig)
-                    far.append((d + 0.004 * LIFT[up], d, c))
-        for _, d, c in sorted(far)[:60]:                        # the nearest one that goes through nothing
+        if self._reach is None:                                 # every way the finger can lie, and where its pad is then, in the hand
+            full, c, at = {fn: (0, 0, 0) for fn, _ in FINGERS}, [], []
+            keep, self.skin = self.skin, self.some_skin
+            for up in range(len(LIFT)):
+                for a in range(0, STEPS + 1, 3):
+                    for b in range(0, STEPS + 1, 3):
+                        full['index'] = q = (a, b, min(STEPS, int(b * 0.7)), up)
+                        c.append(q)
+                        at.append(self.pad('index', full, (np.eye(3), np.zeros(3))))
+            self.skin = keep
+            self._reach = c, np.array(at)
+        c, at = self._reach
+        d = np.linalg.norm(at @ seat[0].T + seat[1] - trig, axis=1)
+        far = sorted((float(v + 0.004 * LIFT[q[3]]), float(v), q) for v, q in zip(d, c))
+        for _, d, c in far[:60]:                                # the nearest one that goes through nothing
             if self._clear('index', c, solid, seat):
                 return c, d
         return (0, 0, 0, 0), 9.0
@@ -535,7 +565,7 @@ class Hand:
         for j in range(3):
             p = self.skin[(fn, j)]
             R, t = P[(fn, j)]
-            if solid((p @ R.T + t) @ seat[0].T + seat[1]).sum() > max(2, SOFT * 1.5 * len(p)):
+            if self._inside(p, seat[0] @ R, seat[0] @ t + seat[1], solid) > max(2, SOFT * 1.5 * len(p)):
                 return False
         return True
 

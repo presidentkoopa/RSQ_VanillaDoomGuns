@@ -206,6 +206,7 @@ GUN = Gun(
         main=Grip(at=(X(5.95), 0, Z(12.7)), up=(.05, 0, 1), ahead=(1, 0, 0), trigger=(X(8.6), 0, Z(10.6)), slip=(-1.5, 1.8)),
         support=Grip(at=(X(33.5), 0, Z(9)), slip=(-1.5, 1.5), **UNDER),
         mag=Grip(at=(X(18.2), 0, Z(11.6)), up=(0, 0, 1), ahead=(1, 0, 0), hand='L', slip=(-2.5, 1.5))),
+    life=dict(blood=[((X(48), 2, Z(8)), (9, 5, 6), .16, .3)]),
     muzzle=(X(54), 0, Z(4.5)), extra_glow=GLOW, flash_kind='plasma', likeness=.9,
     loading='magazine', clip=40, well=(X(18), 0, Z(11.3)), mag_top=(X(18), 0, Z(6.6)), mag_bottom=(X(18), 0, Z(14)),
     trigger=((X(8.35), 0, Z(8.7)), 10), modes='auto',

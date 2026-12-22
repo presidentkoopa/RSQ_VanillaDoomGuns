@@ -53,8 +53,6 @@ def build(s):
     for y in (1, -1):
         for px, q, r in ((18.9, 2.9, .3), (19.6, 4.9, .3), (28.4, 4.6, .32), (21.2, 4.4, .26)):
             s.screw(b, 'steel', (X(px), y * (HW - .02), Z(q)), (0, y, 0), r)
-        s.stain(MOSS, (X(22.3), y * HW, Z(2.9)), (4, 1, 2.2), .8, 1.7)
-        s.stain(MOSS, (X(25.5), y * HW, Z(4.0)), (5, 1, 1.4), .8, 1.7)
         s.stain(RUST, (X(30), y * HW, Z(5.9)), (3, 1, .7), .85, 1.5)
     # sight: a ramp with a groove, and a brass bead at the muzzle
     r_ = s.plate(b, 'dark', P((21.0, 1.1), (21.0, 0), (22.8, 0), (23.9, .8), (24.2, 1.1)), .85, corner=(.05, .25, .3, .3, .05), edge=.07)
@@ -104,6 +102,20 @@ def build(s):
     return s
 
 
+# ---- what it has been through (forge2/patina.py): where hands go, where it is oiled, where it burns, what it hit
+_S = [(X(px), y * (HW + .08), Z(q)) for y in (1, -1) for px, q in ((18.9, 2.9), (19.6, 4.9), (28.4, 4.6), (21.2, 4.4))]
+LIFE = dict(
+    no_touch=[((X(14.6), 0, Z(5.2)), (7, 5, 5), 1.0), ((X(43.7), 0, Z(4)), (9, 5, 4), .9), ((X(18.6), 0, Z(7)), (3, 3, 3), .9), ((X(28), 0, Z(6)), (5, 2.6, 2.4), .7), ((X(6), 0, Z(4)), (9, 4, 2.5), .5)],
+    no_oil=[((X(24.5), -HW, Z(2.5)), (4.5, 2.5, 2.2), 1.0), ((X(34.5), 0, Z(4)), (7, 3, 2.4), 1.0), ((X(27), 0, Z(6.1)), (6, 2, 1.6), .8), ((X(18.6), 0, Z(6.3)), (3.5, 2, 1.6), .7), ((X(53.8), 0, Z(3)), (2, 3, 5), .5)],
+    no_soot=[((X(63), 0, 0), (7, 3, 3), 1.0), ((X(25), -HW, Z(2.2)), (4, 1.2, 2.6), .55)],
+    no_heat=[((X(63), 0, 0), (-1, 0, 0), 11.0)],
+    no_rust=[((X(30.6), 0, Z(5.8)), (3, 4, 2), .7), ((X(54.5), 0, Z(4)), (5, 4, 5), .8), ((X(40), 0, Z(.2)), (16, 3, 1.6), .55), ((X(18), 0, Z(1.6)), (4, 4, 1.8), .5)],
+    seeds=_S + [(X(53.7), y * 1.72, Z(2.6)) for y in (1, -1)] + [(X(24.4), -HW - .05, Z(3.0)), (X(30.7), HW + .1, Z(2.4)), (X(30.7), -HW - .1, Z(3.0))],
+    blood=[((X(57), .6, Z(1)), (13, 5, 6), .42, .8), ((X(43), 1.5, Z(3)), (9, 5, 6), .16, .4), ((X(2), 0, Z(8)), (6, 4, 7), .28, .15)],
+    tallies=[((X(9.6), 1.4, Z(6.6)), 13, 1)],
+    dents=34, wood_dents=34, fine=750, cuts=70, gouges=6, rusty=-.05,
+    worst=((X(45), 0, Z(0)), (34, 6, 6)))
+
 _t, _d = np.array([X(28.6), 0, Z(5.5)]), np.array([.88, 0, .475])
 GUN = Gun(
     name='Shotgun', tag='Shotgun', pickup='You got the shotgun!', build=build, slot=3, order=1300, art=art('SHOTA0'), likeness=.6,
@@ -116,5 +128,5 @@ GUN = Gun(
     loading='shells', clip=7, shells_at_once=2, well=(X(27), 0, Z(6.3)), mag_top=tuple(_t), mag_bottom=tuple(_t - _d * 7),
     works='pump', rack=5.2 * S, bolt=2.6 * S, knob=(X(43.7), 0, Z(4)),
     wrist=dict(main=46), trigger=((X(18.4), 0, Z(5.9)), 12), modes='single', tics=37, spread=(1.1, .5), kick=(2.6, 3.4),
-    sight=(X(22), 0, Z(-.05)), flash=1.25, flash_colour=(255, 160, 60), casing=dict(radius=1.06, length=7, neck=1, hull='red'),
+    life=LIFE, sight=(X(22), 0, Z(-.05)), flash=1.25, flash_colour=(255, 160, 60), casing=dict(radius=1.06, length=7, neck=1, hull='red'),
     sounds=dict(fire='doom:weapons/shotgf', up='doom:misc/w_pkup'))

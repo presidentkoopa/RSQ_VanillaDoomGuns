@@ -48,5 +48,6 @@ def build(s):
 GUN = Gun(
     name='Fist', tag='Fists', pickup='', build=build, slot=1, order=3700, replaces='Fist', loading='belt', ammo=('None',), works='fist',
     grips=dict(main=Grip(at=(0, 0, 0), up=tuple(U), ahead=tuple(A), slip=(-.6, .6))),
+    life=dict(blood=[(tuple(A * 3.2 + U * 1.3), (3, 3, 3), .5, .5)]),
     muzzle=tuple(A * 3.6), modes='auto', tics=17, kick=(9, 0), flash=0, picture=1024, wrist=dict(main=4),
     sounds=dict(up='doom:misc/w_pkup', hit='doom:*fist'))

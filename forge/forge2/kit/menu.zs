@@ -1,3 +1,23 @@
+// The set's row in the Options menu, and in the short one QuestZDoom shows when Simple Options is on (which older engines have not got).
+class OptionMenuItem@P@_Link : OptionMenuItemSubmenu
+{
+	OptionMenuItem@P@_Link Init(OptionMenuDescriptor desc, String label, Name command)
+	{
+		if (desc && desc.mMenuName == 'OptionsMenu')
+		{
+			let simple = OptionMenuDescriptor(MenuDescriptor.GetDescriptor('OptionsMenuSimple'));
+			if (simple)
+			{
+				int at = simple.mItems.Size();
+				for (int i = 0; i < simple.mItems.Size(); i++) { Name a = simple.mItems[i].GetAction(); if (a == 'OptionsMenuFull') { at = i; break; } }
+				simple.mItems.Insert(at, new("OptionMenuItemSubmenu").Init(label, command));
+			}
+		}
+		Super.Init(label, command);
+		return self;
+	}
+}
+
 // The RSQ series' tooltip panel (RSQ_UBQSeries tools/rsmenu/rsmenu_template.zs), this set's own copy.
 class @P@_TipMenu : OptionMenu
 {

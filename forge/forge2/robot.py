@@ -40,6 +40,16 @@ def range_map():
     return struct.pack('<4sii', b'PWAD', len(lumps), 12 + len(body)) + body + d
 
 
+def doom2(iwad):
+    """Its levels are called MAP01, and it knows a super shotgun."""
+    import struct
+    with open(iwad, 'rb') as f:
+        _, n, at = struct.unpack('<4sii', f.read(12))
+        f.seek(at)
+        d = f.read(16 * n)
+    return b'MAP01' in (d[i * 16 + 8:i * 16 + 16].rstrip(b'\0') for i in range(n))
+
+
 class Robot:
     def __init__(self, iwad, files, rig=RIG):
         self.iwad, self.files, self.rig, self.keys, self.does, self.presses = iwad, list(files), rig, [], [], []
@@ -88,7 +98,7 @@ class Robot:
             chain += (['wait %d' % (t - now)] if t > now else []) + [c]
             now = max(now, t)
         script = '%s; screenblocks 12; crosshair 0; %s%s' % (start, 'i_timescale %g; ' % slow if pictures else 'qz_hz 72; ', '; '.join(chain))
-        cmd = ['timeout', str(secs), os.path.join(self.rig, 'qz'), '-iwad', self.iwad, '-config', ini, '-file', *self.files, pk, *([] if sound else ['-nosound']), '-warp', '1', '-skill', '3',
+        cmd = ['timeout', str(secs), os.path.join(self.rig, 'qz'), '-iwad', self.iwad, '-config', ini, '-file', *self.files, pk, *([] if sound else ['-nosound']), *(['-warp', '1'] if doom2(self.iwad) else ['+map', 'map01']), '-skill', '3',
                '+logfile', log, '+' + script]
         out = subprocess.run(cmd, cwd=self.rig, env=env, capture_output=True, text=True, errors='replace')
         text = open(log, errors='replace').read() if os.path.exists(log) else out.stdout

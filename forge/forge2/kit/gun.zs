@@ -20,7 +20,7 @@ class @P@_Gun : Weapon abstract
 	const SINGLE = 1; const FULLAUTO = 2; const SELECTOR = 3;// modes
 
 	// ---- what the design says (Fit)
-	String code, snd, feeds;         // its sprites' first three letters; its sounds' path; the ammo it may use, first found wins
+	String code, snd, feeds, doom2s;         // its sprites' first three letters; its sounds' path; the ammo it may use, first found wins
 	int loading, works, modes, clipSize, shotDamage, pellets, grabs;
 	double spreadOne, spreadTwo, zeroCm, kickCm, kickDeg, rackCm, boltCm;
 	Vector3 muzzleAt, portAt, wellAt, magTopAt, magGrabAt, magWay, knobAt, sightAt, heldTopAt, heldAxis;
@@ -113,7 +113,10 @@ class @P@_Gun : Weapon abstract
 		a.ClearCounters(); a.bIgnoreSkill = true; a.Amount = n;
 		if (!a.CallTryPickup(owner)) a.Destroy();
 	}
-	void Say(PlayerPawn p, String what, double vol = 1) { Sound s = snd .. what; p.A_StartSound(s, CHAN_AUTO, 0, vol); }
+	void Say(PlayerPawn p, String what, double vol = 1) { Sound s = Heard(what); p.A_StartSound(s, CHAN_AUTO, 0, vol); }
+	// the first Doom has no super shotgun and none of its sounds: there the set's own are heard
+	static clearscope bool Doom1() { return Wads.CheckNumForName("DSDBOPN", Wads.ns_sounds) < 0; }
+	clearscope String Heard(String what) { return snd .. what .. (doom2s.IndexOf("," .. what .. ",") >= 0 && Doom1() ? "_1" : ""); }
 
 	// ---- every tic in the hand
 	void Tend(PlayerPawn p)
@@ -231,6 +234,31 @@ class @P@_Gun : Weapon abstract
 		if (fh) fh.Show(p, look, self);
 		Extra(p);
 		Layers(p, look);
+		if (@P@_At.Opt(p, "steps", 0)) Steps();
+		if (both && @P@_At.Opt(p, "zones", 0)) Zones(p);
+	}
+	// for finding problems (Test and Debug)
+	String stepWas;
+	void Steps()
+	{
+		static const String NAMES[] = { "in the gun", "dropping", "out", "in the hand", "going in", "pulled by the hand", "by itself" };
+		String now = String.Format("%s: %s, rounds %d, chamber %d%s%s", GetTag(), NAMES[clamp(phase, 0, 6)], rounds, chamber, racking ? ", hand on the slide" : "", spent ? ", spent" : "");
+		if (now != stepWas) Console.Printf("%s", now);
+		stepWas = now;
+	}
+	void Zones(PlayerPawn p)
+	{
+		if (hasRack) Ring(p, knobAt - (rack, 0, 0), works == PUMP || works == BREAKS ? GRAB_PUMP : GRAB, 0x40FF60);
+		if (loading == MAGAZINE && magIn) Ring(p, magGrabAt, GRAB, 0x50A0FF);
+		if (loading != BELT) Ring(p, works == BREAKS ? Swung(wellAt) : wellAt, loading == SHELLS ? PORT_NEAR : ENTER_SIDE, 0xFFC446);
+	}
+	void Ring(PlayerPawn p, Vector3 at, double cm, Color c)
+	{
+		for (int i = 0; i < 24; i++)
+		{
+			Vector3 q = @P@_At.At(p, 0, at + (0, cos(i * 15), sin(i * 15)) * (cm * assist)) - p.pos;
+			p.A_SpawnParticle(c, SPF_FULLBRIGHT, 1, 0.5, 0, q.x, q.y, q.z);
+		}
 	}
 
 	// A GUN THAT BREAKS OPEN. The reload button, alt fire or a trigger pulled at the floor drops the barrels; the empties fly out; shells go in
@@ -404,7 +432,7 @@ class @P@_Gun : Weapon abstract
 			{
 				int put = min(clock, clipSize - rounds, clamp(@P@_At.Opt(p, "shells", 1), 1, 4));
 				away = false; rounds += put; clock -= put;
-				justIn = 5;
+				justIn = 3;
 				if (!hasRack) Feed1();
 				Say(p, "magin"); @P@_At.Buzz(p, 1, 0.8, 3); @P@_At.Buzz(p, 0, 0.3, 2);
 				if (clock <= 0) { clock = 0; phase = IDLE; }
@@ -491,6 +519,8 @@ class @P@_Gun : Weapon abstract
 		if (!c) return;
 		c.vel = p.vel + @P@_At.Way(p, 0, (frandom(-1.6, -0.6), -frandom(3.0, 4.4), frandom(1.8, 2.8)));
 		c.angle = p.angle + frandom(-20, 20); c.pitch = frandom(-30, 30);
+		double big = @P@_At.OptF(p, "casing_size", 1);
+		c.Scale *= big;
 	}
 
 	// ---- one shot
@@ -500,7 +530,7 @@ class @P@_Gun : Weapon abstract
 		let w = invoker;
 		if (w.Swing(p)) return;
 		// pointed at the floor, the trigger asks for a reload
-		if (@P@_At.Opt(p, "gesture", 1) == 1 && !w.Direct() && w.phase == IDLE && !w.racking && w.WantsAmmo() && !w.opened && w.Any() && @P@_At.Good(p, 0) && p.AttackPitch < -60)
+		if (@P@_At.Opt(p, "gesture", 1) == 1 && !w.Direct() && w.phase == IDLE && !w.racking && w.WantsAmmo() && !w.opened && w.Any() && @P@_At.Good(p, 0) && p.AttackPitch < -@P@_At.OptF(p, "down", 60))
 		{
 			w.wantLoad = true; w.building = 0;
 			player.SetPsprite(PSP_WEAPON, w.FindState("DryHold"));
@@ -519,7 +549,7 @@ class @P@_Gun : Weapon abstract
 			else if (w.magIn && w.rounds > 0 && (w.loading == SHELLS || w.phase != CARRY)) { w.chamber = true; w.rounds--; }
 			else if (w.hasRack) w.locked = true;                // the last one: it stays open
 		}
-		Sound s = w.snd .. "fire";
+		Sound s = w.Heard("fire");
 		if (w.chargeTics == 0) A_StartSound(s, CHAN_WEAPON, CHANF_OVERLAP);
 		// a shot leaves the hand, not the sight above it, so the sight is zeroed: the two meet zeroCm ahead
 		// (the engine turns these angles with the hand, roll and all)
@@ -530,6 +560,8 @@ class @P@_Gun : Weapon abstract
 		// Doom's own scatter: always for a shotgun's pellets, for the rest only if asked (and never on the first shot, as in Doom)
 		bool doom = w.wideDeg > 0 && !w.exact && (w.pellets > 1 || (@P@_At.Opt(p, "spread", 0) == 1 && !first));
 		if (w.wideDeg > 0 && w.pellets == 1 && first) wide = 0;
+		let air = @P@_Game(EventHandler.Find("@P@_Game"));
+		if (air) { air.taking = !w.exact && @P@_At.Opt(p, "bullets", 0) ? p : null; air.pellets = w.pellets; }
 		for (int i = 0; i < w.pellets; i++)
 		{
 			double turn = frandom(0, 360), far = wide * sqrt(frandom(0, 1));
@@ -547,6 +579,7 @@ class @P@_Gun : Weapon abstract
 			}
 			else A_FireBullets(sx, up + sy, -1, w.shotDamage, puff, (w.dice ? 0 : FBF_NORANDOM) | FBF_EXPLICITANGLE | FBF_NORANDOMPUFFZ);   // -1: one bullet, and the first of a burst is aimed too
 		}
+		if (air) air.taking = null;
 		if (w.exact)
 		{
 			Vector3 m = @P@_At.At(p, 0, w.muzzleAt), q = @P@_At.At(p, 0, w.muzzleAt + (1000, 0, 0)) - m, e = @P@_At.At(p, 0, w.sightAt) - p.AttackPos;
@@ -569,12 +602,12 @@ class @P@_Gun : Weapon abstract
 		if (w.building == 0)
 		{
 			if (!w.CanShoot()) { player.SetPsprite(PSP_WEAPON, w.FindState("Shoot")); return; }
-			Sound s = w.snd .. "fire";
+			Sound s = w.Heard("fire");
 			A_StartSound(s, CHAN_WEAPON, CHANF_OVERLAP);
 		}
 		w.building++;
 		if (w.building % 5 == 0) @P@_At.Buzz(PlayerPawn(self), 0, 0.15 + 0.5 * w.building / max(1, w.chargeTics), 5);
-		if (w.building >= w.chargeTics) player.SetPsprite(PSP_WEAPON, w.FindState("Shoot"));
+		if (w.building > w.chargeTics) player.SetPsprite(PSP_WEAPON, w.FindState("Shoot"));
 	}
 	action void A_Up() { A_Raise(@P@_At.Opt(PlayerPawn(self), "switch", 0) ? 200 : 18); A_Tend(); }
 	action void A_Down() { A_Lower(@P@_At.Opt(PlayerPawn(self), "switch", 0) ? 200 : 18); }

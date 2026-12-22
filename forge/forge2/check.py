@@ -492,7 +492,8 @@ def static(made, n, g):
     for h, q in r['hands'].items():
         on = q['pad'] is not None and q['pad'] < .85             # the finger on the trigger is holding it too
         out.append((q['touch'] + on >= (3 if h == 'mag' else 4), '%s hand: %d of 5 fingers touch it%s' % (h, q['touch'], ', and one the trigger' if on else '')))
-        if q['pad'] is not None:
+        out += [(ok, '%s hand: %s' % (h, w)) for ok, w in q.get('judged', [])]
+        if q['pad'] is not None and not q.get('judged'):
             out.append((q['pad'] < .85, 'the index finger is %.1f mm from the trigger' % (q['pad'] * 10)))
     return out
 

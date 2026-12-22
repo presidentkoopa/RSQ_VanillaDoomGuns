@@ -133,7 +133,8 @@ GUN = Gun(
     grips=dict(
         main=Grip(at=(X(15.6), 0, Z(14.2)), up=(.3, 0, 1), ahead=(1, 0, 0), trigger=(X(18.8), 0, Z(13)), slip=(-1.5, 1.8)),
         support=Grip(at=(X(40.5), 0, Z(9.4)), slip=(-1.5, 1.5), **UNDER),
-        mag=Grip(at=(X(0) + 8.4, 0, 0), up=(1, 0, 0), ahead=(0, -.6, .8), hand='L', slip=(-2, 2))),
+        mag=Grip(at=(X(0) + 11.2, 0, 0), up=(1, 0, 0), ahead=(0, -.6, .8), hand='L', slip=(-2, 2))),
+    life=dict(blood=[((X(18), 4, Z(5)), (9, 4, 6), .10, .1)], soot=[((X(0), 0, 0), (3, 6, 6), .7)]),
     muzzle=(X(61), 0, 0),
     trick='ram', loading='shells', clip=5, shells_at_once=1, well=(X(0) + 1, 0, 0), mag_top=(X(0) + 22.3, 0, 0), mag_bottom=(X(0), 0, 0),
     trigger=((X(18.55), 0, Z(10.8)), 9), modes='auto', tics=20, spread=(.4, .1), kick=(3.2, 3.6),

@@ -3,10 +3,10 @@ extend class @P@_Gun
 {
 	Name trick; bool smokes; Vector3 trigAt;                    // from the design
 	Vector3 mainWas, freeWas, mainGo, freeGo;                   // how each hand moved this tic: cm, level with the room, seen from the player
-	double pitWas, nod, twirl, twirlWas, twirlBy, nearWas, shove, shoveWas;    // shove: how hard the free hand pushes into the gun, two tics running (one could be a dropped frame)
+	double pitWas, nod, twirl, twirlWas, twirlBy, nearWas, shove, drives[4];    // shove: how far the free hand has driven into the gun in the last four tics (a hand's place can come late, and then all at once)
 	bool tracked, byPalm; int fumes, atLips, lamp, opens, tricks, justIn;
 	Vector3 fling;
-	const FLICK = 15.0; const THROW_CM = 4.5; const RAM_CM = 4.5; const THUMP_CM = 3.0;
+	const FLICK = 15.0; const THROW_CM = 4.5; const RAM_CM = 12.5; const THUMP_CM = 3.0;
 
 	bool Fun(PlayerPawn p) { return @P@_At.Opt(p, "tricks", 1) != 0; }
 	Vector3 Rel(PlayerPawn p, Vector3 at) { Vector3 d = at - p.pos; d.z *= @P@_At.PS(); return d / max(0.01, @P@_At.CmToMap()); }
@@ -30,7 +30,8 @@ extend class @P@_Gun
 		Vector3 at, fw, lf, up;
 		[at, fw, lf, up] = @P@_At.Axes(p, 0);
 		double push = (freeGo - mainGo) dot @P@_At.Way(p, 0, -magWay);
-		shove = min(push, shoveWas); shoveWas = push;
+		drives[level.maptime & 3] = max(0, push);
+		shove = drives[0] + drives[1] + drives[2] + drives[3];
 
 		// a flick of the wrist, and it goes round the trigger finger
 		if (trick == 'twirl')

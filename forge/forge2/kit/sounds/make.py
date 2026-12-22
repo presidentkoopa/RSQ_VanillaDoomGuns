@@ -34,3 +34,13 @@ ph = np.cumsum(38 + 75 * np.sin(np.pi * np.clip(T / .36, 0, 1))) / SR
 save('cord', band(noise(T), 500, 3800) * (.18 + np.exp(-(ph % 1) * 7)) * np.sin(np.pi * np.clip(T / .42, 0, 1)) ** .5)
 T = t(.55)                                                      # a breath
 save('blow', band(noise(T), 350, 2100) * np.clip(T / .06, 0, 1) * np.exp(-np.maximum(0, T - .18) * 8))
+
+# what the first Doom has no sounds for: a gun opened, a gun shut, a round pushed in
+clack = lambda T, at, f, a: np.where(T > at, a * (ring(np.maximum(T - at, 0), [(f, 1, 55), (f * 1.71, .7, 75), (f * 2.63, .5, 100), (f * 4.1, .3, 140)]) + 1.3 * band(noise(T), 700, 5500) * np.exp(-np.maximum(T - at, 0) * 110)), 0)
+slide = lambda T, a, b, k: k * band(noise(T), 900, 4200) * np.clip((T - a) / .02, 0, 1) * np.clip((b - T) / .03, 0, 1)
+T = t(.30)
+save('open', clack(T, .0, 620, 1) + slide(T, .02, .13, .35) + clack(T, .13, 430, 1.1))
+T = t(.26)
+save('shut', slide(T, .0, .08, .3) + clack(T, .07, 360, 1.5) + clack(T, .10, 910, .6))
+T = t(.20)
+save('load', slide(T, .0, .10, .4) + clack(T, .09, 1150, .7))

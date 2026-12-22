@@ -112,6 +112,7 @@ class @P@_Game : EventHandler
 	override void NetworkProcess(ConsoleEvent e) { if (e.Name ~== "@p@_grip" && e.Player >= 0 && e.Player < MAXPLAYERS) grips[e.Player] = e.Args[0]; }
 	override void WorldTick()
 	{
+		Fly();
 		for (int i = 0; i < MAXPLAYERS; i++)
 		{
 			let p = playeringame[i] ? players[i].mo : null;
@@ -123,7 +124,7 @@ class @P@_Game : EventHandler
 			if (since[i] == 5 && (!cv || cv.GetBool()))
 			{
 				static const String GUNS[] = { @GUNS@ };
-				for (int k = 0; k < @COUNT@; k++) { Name n = GUNS[k]; class<Inventory> c = n; if (c && !p.FindInventory(c)) p.GiveInventory(c, 1); }
+				for (int k = 0; k < @COUNT@; k++) { Name n = GUNS[k]; class<Inventory> c = n; if (c && !p.FindInventory(c) && !(@P@_Gun.Doom1() && Actor.GetReplacement("SuperShotgun") == c)) p.GiveInventory(c, 1); }
 				WeaponSlots.SetupWeaponSlots(p);
 			}
 			let pl = players[i];
