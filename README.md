@@ -93,12 +93,14 @@ Every word on it is in [`guns/menu.json`](guns/menu.json).
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_Test_10.pk3`](pk3/Vanilla_Doom_VR_Test_10.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
+[`pk3/Vanilla_Doom_VR_0.99.pk3`](pk3/Vanilla_Doom_VR_0.99.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
 A new game starts as Doom's does: a pistol, 50 bullets and your fists.
 
 ## Where it stands (2026-12-22)
 
-**Tenth test build.** The rocket's explosion is cut right down: a white crack, a ball of fire about the size of what it kills, a little smoke. Rockets, plasma and the BFG ball
+**Version 0.99**, cleared by presidentkoopa. It is Test 10 with its number changed, and RSQ Avatar inside. The older test builds are kept in `pk3/`.
+
+What the last test build changed: the rocket's explosion is cut right down: a white crack, a ball of fire about the size of what it kills, a little smoke. Rockets, plasma and the BFG ball
 light the room. One rocket takes a quarter of the drawing it did; the numbers and what comes next are in [`EFFECTS_COST.md`](forge/docs/EFFECTS_COST.md), and what ten builds taught us is in
 [`LEARNED_IN_HIS_HANDS.md`](forge/docs/LEARNED_IN_HIS_HANDS.md).
 
@@ -161,7 +163,7 @@ Before that: the second build was the first to be worn in a headset (PC, Virtual
 
 The robot now also plays a new game with nothing given to it, and measures every moving part from the side. Test 2 fails both.
 
-Not known yet, because only a headset can tell: Test 10's new blast and light, and the frame rate at Max.
+Not measured yet: the frame rate at Max.
 
 ## Building it
 
