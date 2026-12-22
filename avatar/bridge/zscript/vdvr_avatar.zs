@@ -13,3 +13,15 @@ class VDVR_AvatarArms : VDVR_LayerGuest
 		return t, r;
 	}
 }
+
+// THE OTHER HAND, WHEN THE GUN HAS IT. With the grip held near a gun, or working its pump, slide or magazine, this set draws the other hand ON the
+// gun (VDVR_Gun, offLook 3 and up). The Avatar must not put the body's own hand at the controller beside it when the gun is steadied. Where that
+// hand's wrist is on each gun is not in the pack yet, so the arm stays on your real hand (the Avatar's handler.zs, a wrist source's 4).
+class VDVR_AvatarHands : RSQAV_WristSource
+{
+	override int, Vector3 Wrist(PlayerInfo p, int role)
+	{
+		let g = role == 1 ? VDVR_Gun(p.ReadyWeapon) : null;
+		return g && g.offLook >= 3 ? 4 : 0, (0, 0, 0);
+	}
+}

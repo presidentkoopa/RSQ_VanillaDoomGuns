@@ -3,7 +3,7 @@
     python3 avatar/arms_pack.py <the pack as it is> <the new pack> <RSQ_UBQSeries/Avatar> "<the menu's title>"
 
 What changes, and nothing else: the two kit files that take a guest's layers (forge/forge2/kit gun.zs, extras.zs: the same change, stamped), RSQ Avatar's own.zs
-(ArmPieces says yes to this set), the bridge (avatar/bridge), the second pistol's wrist lines in RSQAVHND, and the menu's title.
+(ArmPieces says yes to this set) and handler.zs (no second hand on a steadied gun), the bridge (avatar/bridge), the second pistol's wrist lines in RSQAVHND, and the menu's title.
 The kit files are patched, not written again: the pack's own must be what the kit was before the change, or this stops."""
 import os, subprocess, sys, zipfile, tempfile, re
 HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(HERE)
@@ -20,7 +20,7 @@ for kit, lump in (('gun.zs', 'zscript/vdvr_gun.zs'), ('extras.zs', 'zscript/vdvr
         p = subprocess.run(['patch', '--no-backup-if-mismatch', '-F0', c], input=stamp(diff), capture_output=True, text=True)
         assert p.returncode == 0, p.stdout + p.stderr
         new[lump] = open(c).read().encode()
-new['zscript/rsqav/own.zs'] = open(os.path.join(av, 'zscript/rsqav/own.zs'), 'rb').read()
+for f in ("own.zs", "handler.zs"): new["zscript/rsqav/" + f] = open(os.path.join(av, "zscript/rsqav", f), "rb").read()
 h = z.read('RSQAVHND.txt').decode()
 if 'VDVR_PistolTwin' not in h:           # the second pistol is in the other hand: the same wrist as the first one's, which the avatar mirrors
     add = [l.replace('VDVR_Pistol ', 'VDVR_PistolTwin ').replace(' mainglove ', ' offglove ').replace(' main ', ' off ') for l in h.splitlines() if l.startswith('VDVR_Pistol ')]
