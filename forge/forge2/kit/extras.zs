@@ -126,15 +126,60 @@ class @P@_FreeHand : Weapon
 	}
 }
 
-class @P@_DroppedMag : Actor
+// WHAT FALLS OUT OF A GUN lies ON the floor: its middle is `thick` cm above it (half as thick as it is). It lay in it to the waist.
+class @P@_Dropped : Actor
 {
-	Default { Radius 4; Height 4; Mass 10; +MISSILE +NOBLOCKMAP +DROPOFF +THRUACTORS +NOTELEPORT BounceType "Doom"; BounceFactor 0.35; WallBounceFactor 0.4; Gravity 0.7; }
-	States { Spawn: "####" A 1 { pitch += 19; } Loop; Death: "####" A 0 { pitch = 90; A_StartSound(BounceSound); } "####" A 350; "####" A 1 A_FadeOut(0.05); Wait; }
+	double thick;
+	Default { +MISSILE +NOBLOCKMAP +DROPOFF +THRUACTORS +NOTELEPORT BounceType "Doom"; }
+	void Settle() { pitch = 0; roll = 0; vel = (0, 0, 0); bNoInteraction = true; OnTop(); A_StartSound(BounceSound); }
+	void OnTop() { SetZ(floorz + thick * 0.36 * Scale.y + 0.2); }          // (nothing moves it from here: left to the engine, it is put back into the floor)
 }
-class @P@_Casing : Actor
+// A magazine. With "ammo stays in" (a setting) it keeps its rounds: it glows by how many, green when full to red for the last one, and nothing when
+// it is empty. Take it by hand, or walk back over it.
+class @P@_DroppedMag : @P@_Dropped
 {
-	Default { Radius 1; Height 1; Mass 1; +MISSILE +NOBLOCKMAP +DROPOFF +THRUACTORS +NOTELEPORT BounceType "Doom"; BounceFactor 0.45; WallBounceFactor 0.5; Gravity 0.6; }
-	States { Spawn: "####" A 1 { pitch += 47; angle += 31; } Loop; Death: "####" A 0 { pitch = 0; } "####" A 210; "####" A 1 A_FadeOut(0.05); Wait; }
+	int left, full, lying; class<Ammo> kind; bool been;
+	Default { Radius 4; Height 4; Mass 10; BounceFactor 0.35; WallBounceFactor 0.4; Gravity 0.7; }
+	static Color Tint(double f) { f = clamp(f, 0, 1); return Color(int(255 * min(1, 2 - 2 * f)), int(255 * min(1, 2 * f)), 20); }
+	state Lie()
+	{
+		if (lying == 0) Settle(); else OnTop();
+		lying += 4;
+		if (left <= 0) return lying > 350 ? ResolveState("Gone") : ResolveState(null);
+		let me = players[consoleplayer].mo;
+		if (me && (me.pos - pos).Length() < 1400)
+		{
+			Color c = Tint(full > 1 ? (left - 1) / double(full - 1) : 1);
+			let g = @P@_Game(EventHandler.Find("@P@_Game"));
+			if (g && g.fx) { g.Puff(@P@_Game.GW, pos + (0, 0, 3.2), (0, 0, 0), 11, 0, 9, 0.35, @P@_Game.LIT | @P@_Game.ADD, c); g.Puff(@P@_Game.GW, pos + (0, 0, 1.2), (0, 0, 0), 5.5, 0, 9, 0.85, @P@_Game.LIT | @P@_Game.ADD, c); }
+			else { A_SpawnParticle(c, SPF_FULLBRIGHT, 9, 14, 0, 0, 0, 1.5, 0, 0, 0, 0, 0, 0, 0.35, 0.02); A_SpawnParticle(c, SPF_FULLBRIGHT, 9, 5, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0.8, 0.05); }
+		}
+		for (int i = 0; i < MAXPLAYERS; i++)
+		{
+			let p = playeringame[i] ? players[i].mo : null;
+			if (!p || p.Health <= 0) continue;
+			double far = (p.pos.xy - pos.xy).Length();
+			if (far > 48) { if (p == target) been = true; continue; }      // the one who dropped it has to have left it first
+			if (far > 26 || abs(p.pos.z - pos.z) > 40 || (p == target && !been)) continue;
+			Pocket(p);
+			break;
+		}
+		return ResolveState(null);
+	}
+	void Pocket(PlayerPawn p)
+	{
+		let a = kind ? Ammo(p.FindInventory(kind)) : null;
+		int n = a ? min(left, max(0, a.MaxAmount - a.Amount)) : 0;
+		if (n <= 0) return;
+		a.Amount += n; left -= n; lying = 4;
+		p.A_StartSound("misc/i_pkup", CHAN_ITEM); if (p.player) p.player.bonuscount = 6;
+	}
+	States { Spawn: "####" A 1 { pitch += 19; } Loop; Death: "####" A 1; Rest: "####" A 4 { return Lie(); } Loop; Gone: "####" A 1 A_FadeOut(0.05); Wait; }
+}
+class @P@_Casing : @P@_Dropped
+{
+	Default { Radius 1; Height 1; Mass 1; BounceFactor 0.45; WallBounceFactor 0.5; Gravity 0.6; }
+	States { Spawn: "####" A 1 { pitch += 47; angle += 31; } Loop; Death: "####" A 1; "####" A 0 { Settle(); } "####" A 210; "####" A 1 A_FadeOut(0.05); Wait; }
 }
 class @P@_FlashLight : Actor
 {

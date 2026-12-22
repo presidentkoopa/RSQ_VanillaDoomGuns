@@ -118,6 +118,22 @@
      ]
     },
     {
+     "id": "magkeep",
+     "label": "Dropped Magazines",
+     "tip": "Ammo Stays In: pick it back up to get it. Green glow is full, red is almost empty.",
+     "default": 0,
+     "choices": [
+      {
+       "v": 0,
+       "label": "Ammo Comes Back"
+      },
+      {
+       "v": 1,
+       "label": "Ammo Stays In"
+      }
+     ]
+    },
+    {
      "id": "gesture",
      "label": "Aim Down to Reload",
      "tip": "Point the gun at the floor and pull the trigger.",

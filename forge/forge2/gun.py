@@ -171,7 +171,7 @@ def needs(g):
     if isinstance(g, dict):
         g = SimpleNamespace(**g)
     if g.works in ('saw', 'fist'):
-        return dict(saw=['up', 'idle', 'full'] + ['rack'] * bool(g.rack), fist=['up', 'hit', 'clang'])[g.works]
+        return dict(saw=['up', 'idle', 'full'] + ['rack'] * bool(g.rack), fist=['hit', 'clang'])[g.works]
     out = ['dry', 'up'] if g.missile and not g.sounds.get('fire') else ['fire', 'dry', 'up']      # a missile brings its own
     if g.loading != 'belt':
         out += ['magin', 'magup']
@@ -570,6 +570,7 @@ def settings(s):
         ('Reload Gesture', 'gesture', 'int', 1, 'Ges', 'The move that reloads a gun: point it down and pull its trigger.', loads),
         ('Grab Ammo With', 'grab', 'int', 0, 'Grab', 'Which button your free hand uses to take hold of ammo, a magazine or the pump. The trigger always works.', loads),
         ('Magazine From', 'pouch', 'int', 0, 'Pouch', 'Where your free hand can take fresh ammo: Anywhere away from the gun, or Low, down by your belt.', loads),
+        ('Dropped Magazines', 'magkeep', 'int', 0, 'Keep', 'Ammo Comes Back: what was left in a dropped magazine goes back in your pocket. Ammo Stays In: pick it up again.', [g for g in loads if g.loading == 'magazine']),
         ('Shells Per Insert', 'shells', 'int', 1, 'Num', 'How many shells or rockets one push loads, so a gun fills in fewer pushes. Every one still comes from your ammo.', [g for g in loads if g.loading == 'shells']),
         ('Shotgun Pump', 'pump', 'int', 0, 'Pump', 'By Hand: after a shot, put your free hand on the pump and move it back and forward, no button needed. Automatic: the gun pumps itself.', by('pump')),
         ('One-Hand Action', 'flick', 'int', 2, 'One', 'Snap: jerk a pump gun down and up to pump it, or snap a gun that breaks open down to open it and up to shut it. Toss: jerk a pump gun up, catch it by the pump, and jerk again.', by('pump', 'break')),
@@ -599,7 +600,7 @@ def settings(s):
         ('Show Capture Zones', 'zones', 'bool', 0, 'OnOff', 'Draws rings where your free hand has to go: green on the pump or slide, blue on the magazine, gold where ammo goes in.', loads),
         ('Print Reload Steps', 'steps', 'bool', 0, 'OnOff', 'Prints each reload step to the console.', loads),
     ]
-    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Begin=((0, 'Pistol'), (3, 'Two Pistols'), (1, 'Pistol and Shotgun'), (2, 'Every Gun')), Rate=((0, 'Doom'), (1, 'Unlocked')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
+    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Begin=((0, 'Pistol'), (3, 'Two Pistols'), (1, 'Pistol and Shotgun'), (2, 'Every Gun')), Keep=((0, 'Ammo Comes Back'), (1, 'Ammo Stays In')), Rate=((0, 'Doom'), (1, 'Unlocked')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
                   Pouch=((0, 'Anywhere'), (1, 'Low')), Num=tuple((i, str(i)) for i in (1, 2, 3, 4)), Spr=((0, 'Steady'), (1, 'Doom')), OnOff=((0, 'Off'), (1, 'On')))
     cv, used, tips = [], set(), []
     tuning = 'Test and Debug'
@@ -691,7 +692,7 @@ class Pk3:
         for d in (self.M, os.path.join(folder, 'sprites'), os.path.join(folder, 'zscript'), os.path.join(folder, 'sounds')):
             os.makedirs(d)
         self.md, self.zs, self.snd, self.used, self.fell_back, self.fits, self.gl = ['// Written by forge2/gun.py: do not edit.'], [], [], set(), [], {}, []
-        self.counts = {}
+        self.counts, self.lie = {}, {}
         self.right, self.left = {}, {}                         # the one hand's grips: name -> (poses, seat, how the wrist bends)
 
     def put(self, name, frames, n, uv, tr, tex):
@@ -930,7 +931,10 @@ class Pk3:
             ax = (top - bottom) / np.linalg.norm(top - bottom)
             fit.update(heldTopAt=A @ (top * q) + b, heldAxis=A @ (ax * q), magTopAt=sh(top), wellAt=sh(g.well), magWay=-ax, magGrabAt=sh(g.mag_grab or g.grips['mag'].at))
             if load == 'mag':
-                self.put(n + '_mag_fly', [v - (top + bottom) / 2], nr, uv, tr, tex)
+                flat = np.array([ax, np.cross((0, 1, 0), ax), (0, 1, 0)])      # as it lies: long way along, on its side
+                fly = (v - (top + bottom) / 2) @ flat.T
+                self.lie[n] = float(-fly[:, 2].min())
+                self.put(n + '_mag_fly', [fly], nr @ flat.T, uv, tr, tex)
                 self.show(cls + 'Mag', code + 'D', 'A', [(n + '_mag_fly', [tex])], pack.FLYING)
         if self.sg:
             self.suit(g, n, code, cls, ss, (A, b) if 'mag' in st else None, shift, fit)
@@ -1002,7 +1006,7 @@ class Pk3:
               'flashColor = Color(%d, %d, %d);' % tuple(g.flash_colour)]
         t = open(os.path.join(KIT, 'one.zs')).read()
         for a, b in (('@FIT@', '\n'.join('\t\t' + x for x in L)), ('@N@', g.name), ('@n@', n), ('@TAG@', g.tag), ('@PICKUP@', g.pickup or 'You got the %s!' % g.tag), ('@SLOT@', str(g.slot)),
-                     ('@ORDER@', str(g.order)), ('@OBIT@', "%%o was cut down by %%k's %s." % g.tag), ('@G@', code), ('@UP@', '' if g.works == 'fist' else '%s/%s/%sup' % (self.p, n, 'x/' if '%s/up' % n in self.fx()['sounds'] else '')), ('@REST@', 'A' * max(1, g.tics - 1)), ('@BASE@', dict(saw='SawKind', fist='FistKind').get(g.works, 'Gun')), ('@REPLACES@', ' replaces ' + g.replaces if g.replaces else ''),
+                     ('@ORDER@', str(g.order)), ('@OBIT@', "%%o was cut down by %%k's %s." % g.tag), ('@G@', code), ('@MAGLIE@', '%.2f' % self.lie.get(n, 1)), ('@CASELIE@', '%.2f' % (g.casing or {}).get('radius', .48)), ('@UP@', '' if g.works == 'fist' else '%s/%s/%sup' % (self.p, n, 'x/' if '%s/up' % n in self.fx()['sounds'] else '')), ('@REST@', 'A' * max(1, g.tics - 1)), ('@BASE@', dict(saw='SawKind', fist='FistKind').get(g.works, 'Gun')), ('@REPLACES@', ' replaces ' + g.replaces if g.replaces else ''),
                      ('@AMMO@', '\t\tWeapon.AmmoType "%s";\n\t\tWeapon.AmmoGive %d;\n' % (g.ammo[0], g.give) if g.give else '')):
             t = t.replace(a, b)
         self.zs.append((n + '.zs', t))

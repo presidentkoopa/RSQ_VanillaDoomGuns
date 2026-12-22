@@ -381,6 +381,17 @@ class @P@_Gun : Weapon abstract
 	double Most(double part) { return clamp(1 - (1 - part) * assist, 0.15, 1); }       // how much of a push or a pull has to be done
 	void LoadMagazine(PlayerPawn p, bool byHand, bool press, bool relPress, bool off, Vector3 hand)
 	{
+		if (byHand && press && (phase == IDLE || phase == EMPTY) && Keeps(p))       // picked up off the floor: into the hand, or the pocket if the gun has one in it
+		{
+			let m = Found(p);
+			if (m)
+			{
+				Say(p, "magup", 0.8); @P@_At.Buzz(p, 1 - side, 0.6, 3);
+				if (phase == EMPTY) { clock = m.left; m.Destroy(); phase = CARRY; }
+				else m.Pocket(p);
+				return;
+			}
+		}
 		switch (phase)
 		{
 		case IDLE:
@@ -389,11 +400,11 @@ class @P@_Gun : Weapon abstract
 			break;
 		case DROP:                                           // the button: it slides out by itself
 			magOut += DROP_CM / 4;
-			if (magOut >= DROP_CM || !magIn) { Spill(p, 0); MagGone(p); }
+			if (magOut >= DROP_CM || !magIn) { Spill(p, 0, rounds); MagGone(p); }
 			break;
 		case OUTHAND:                                        // pulled out by the hand on it
 			magOut = clamp(grabAt - Up(hand), 0, 40);
-			if (!off) { phase = IDLE; if (magOut > 3) { Spill(p, 0); MagGone(p); } else magOut = 0; }
+			if (!off) { phase = IDLE; if (magOut > 3) { Spill(p, 0, rounds); MagGone(p); } else magOut = 0; }
 			else if (magOut > LEAVE_BELOW) { magIn = false; magOut = 0; phase = CARRY; clock = rounds; rounds = 0; }
 			break;
 		case EMPTY:
@@ -407,7 +418,7 @@ class @P@_Gun : Weapon abstract
 		case CARRY:
 		{
 			if (!byHand) { GiveBack(clock); phase = BYSELF; clock = 6; break; }
-			if (!off) { GiveBack(clock); Spill(p, 1); phase = EMPTY; break; }
+			if (!off) { if (!Keeps(p)) GiveBack(clock); Spill(p, 1, clock); phase = EMPTY; break; }
 			Vector3 top = InMe(p, @P@_At.At(p, 1 - side, heldTopAt)), d = top - wellAt;
 			double deep = Up(d);
 			Vector3 beside = d + magWay * deep, ax = @P@_At.Way(p, 1 - side, heldAxis), gu = @P@_At.Way(p, side, -magWay);
@@ -423,14 +434,14 @@ class @P@_Gun : Weapon abstract
 		}
 		case INSERT:
 			magOut = grabAt - Up(hand);
-			if (!off) { if (magOut < 3) { Home(p); break; } Spill(p, 0); MagGone(p); break; }
+			if (!off) { if (magOut < 3) { Home(p); break; } Spill(p, 0, rounds); MagGone(p); break; }
 			// home well before his controllers meet: at 60% of the way in, less with more assist
 			if (magOut < max(SEAT, ((wellAt - magTopAt) dot magWay) * (1 - Most(SEATFRAC)))) { Home(p); break; }
 			if (magOut > (wellAt - magTopAt) dot magWay + CAPTURE * assist * LEAVE_MUL) { clock = rounds; rounds = 0; magIn = false; magOut = 0; phase = CARRY; }
 			break;
 		case BYSELF:                                         // something in the other hand, or the setting: it reloads itself
 			clock++;
-			if (clock <= 4 && magIn) { magOut += DROP_CM / 4; if (clock == 4) { Spill(p, 0); MagGone(p); phase = BYSELF; } }
+			if (clock <= 4 && magIn) { magOut += DROP_CM / 4; if (clock == 4) { Spill(p, 0, rounds); MagGone(p); phase = BYSELF; } }
 			else if (clock == 24) { rounds = Take(clipSize); magIn = rounds > 0; magOut = magWas = DROP_CM; if (!magIn) phase = EMPTY; }
 			else if (clock > 24 && clock <= 30) magOut = max(0, magOut - DROP_CM / 6);
 			if (clock == 30) Say(p, "magin");
@@ -527,7 +538,7 @@ class @P@_Gun : Weapon abstract
 		if (clock <= 37) { rack = min(rackCm, rack + rackCm / 4); if (clock == 37) { pulled = true; Say(p, "rack"); Eject(p); } }
 		else phase = IDLE;                                   // let go: it springs back and feeds
 	}
-	void MagGone(PlayerPawn p) { GiveBack(rounds); rounds = 0; magIn = false; magOut = 0; phase = EMPTY; }
+	void MagGone(PlayerPawn p) { if (!Keeps(p)) GiveBack(rounds); rounds = 0; magIn = false; magOut = 0; phase = EMPTY; }
 	void Home(PlayerPawn p)
 	{
 		magOut = 0; phase = IDLE;
@@ -554,12 +565,26 @@ class @P@_Gun : Weapon abstract
 		if (spent) { spent = false; Brass(p); }
 		else if (chamber) { chamber = false; GiveBack(1); Brass(p); }
 	}
-	void Spill(PlayerPawn p, int hand)
+	// a magazine keeps what is in it, if he wants it so
+	bool Keeps(PlayerPawn p) { return loading == MAGAZINE && @P@_At.Opt(p, "magkeep", 0) != 0 && !Endless(); }
+	// one of ours with rounds in it, on the floor under the free hand
+	@P@_DroppedMag Found(PlayerPawn p)
+	{
+		Vector3 h = @P@_At.At(p, 1 - side, (-1.5, 0, -4.2)); class<Actor> c = magKind;
+		@P@_DroppedMag best = null; double near = 24 * assist * @P@_At.CmToMap();
+		let it = ThinkerIterator.Create("@P@_DroppedMag");
+		for (let m = @P@_DroppedMag(it.Next()); m; m = @P@_DroppedMag(it.Next()))
+			if (m.left > 0 && m.GetClass() == c && (m.pos - h).Length() < near) { near = (m.pos - h).Length(); best = m; }
+		return best;
+	}
+	void Spill(PlayerPawn p, int hand, int n)
 	{
 		if ((hand == 0 && !magIn) || !hasMag) return;
 		class<Actor> c = magKind;
 		if (!c) return;
 		let m = Actor.Spawn(c, hand ? @P@_At.At(p, 1 - side, heldTopAt - heldAxis * 9) : @P@_At.At(p, side, magGrabAt + magWay * magOut), NO_REPLACE);
+		let dm = @P@_DroppedMag(m);
+		if (dm) { dm.left = Keeps(p) ? n : 0; dm.full = clipSize; dm.kind = feed; dm.target = p; }
 		if (m) { m.angle = p.angle; m.vel = p.vel + (frandom(-0.4, 0.4), frandom(-0.4, 0.4), -1.0) + fling; }
 		fling = (0, 0, 0);
 	}

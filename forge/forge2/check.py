@@ -600,7 +600,9 @@ def moving(made, n, g, fit):
         whole = min(np.sort(nd.sum(m, *(lambda q: (q[0], range(1, q[1] + 1)))(nd.label(nd.binary_dilation(m, iterations=2)))))[-1] / max(1, m.sum()) for m in work)
         rows = [(whole > .93, 'while it works it stays in one piece (%.0f%% of it holds together, from the side)' % (100 * min(1, whole)))]
         if g['spin']:
-            tall = lambda m: np.ptp(np.where(m.any(1))[0])
+            def tall(m):                                       # the gun alone, not the smoke of its own shot
+                q, k = nd.label(nd.binary_dilation(m, iterations=2))
+                return np.ptp(np.where((q == 1 + int(np.argmax(nd.sum(m, q, range(1, k + 1))))).any(1))[0])
             r = max(tall(m) for m in work) / tall(rest)
             rows.append((r < 1.07, 'its barrels turn on their own axle: the gun stands %.0f%% as tall turning as still' % (100 * r)))
         return rows, log

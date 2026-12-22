@@ -80,5 +80,5 @@ class @P@_@N@ : @P@_@BASE@@REPLACES@
 		Stop;
 	}
 }
-class @P@_@N@Mag : @P@_DroppedMag { Default { BounceSound "@p@/@n@/magdrop"; } States { Spawn: @G@D A 0; Goto Super::Spawn; } }
-class @P@_@N@Casing : @P@_Casing { Default { BounceSound "@p@/@n@/case"; } States { Spawn: @G@E A 0; Goto Super::Spawn; } }
+class @P@_@N@Mag : @P@_DroppedMag { Default { BounceSound "@p@/@n@/magdrop"; } override void BeginPlay() { Super.BeginPlay(); thick = @MAGLIE@; } States { Spawn: @G@D A 0; Goto Super::Spawn; } }
+class @P@_@N@Casing : @P@_Casing { Default { BounceSound "@p@/@n@/case"; } override void BeginPlay() { Super.BeginPlay(); thick = @CASELIE@; } States { Spawn: @G@E A 0; Goto Super::Spawn; } }

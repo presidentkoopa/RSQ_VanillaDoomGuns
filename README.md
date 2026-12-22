@@ -94,13 +94,19 @@ Every word on it is in [`guns/menu.json`](guns/menu.json).
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_Test_6.pk3`](pk3/Vanilla_Doom_VR_Test_6.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
+[`pk3/Vanilla_Doom_VR_Test_7.pk3`](pk3/Vanilla_Doom_VR_Test_7.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
 This is a test build, so a new game hands you every gun, loaded, and all the ammo you can carry. For a real game set **Start With** to *Pistol*, as Doom does,
 or *Pistol and Shotgun*. The finished set will start with the pistol.
 
 ## Where it stands (2026-12-22)
 
-**Sixth test build.** What he found playing Test 5:
+**Seventh test build.** New since Test 6:
+
+- **Magazines and empty shells lie on the floor**, not half in it.
+- **Dropped Magazines** (options): *Ammo Comes Back*, or *Ammo Stays In*. Then a dropped magazine glows by what is left in it, green for full down to red for the
+  last round, and nothing when it is empty. Pick it up by hand, or walk back over it.
+
+Test 6 was for this:
 
 | What was wrong in Test 5 | Test 6 |
 |---|---|
@@ -146,7 +152,7 @@ Before that: the second build was the first to be worn in a headset (PC, Virtual
 
 The robot now also plays a new game with nothing given to it, and measures every moving part from the side. Test 2 fails both.
 
-Not known yet, because only a headset can tell: Test 6 itself, how the new sounds feel, and the frame rate at Max.
+Not known yet, because only a headset can tell: Test 7 itself, how the new sounds feel, and the frame rate at Max.
 
 ## Building it
 
