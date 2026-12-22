@@ -13,27 +13,27 @@ extend class @P@_Gun
 	Vector3 Rel(PlayerPawn p, int hand) { Vector3 d = @P@_Game.HandFrom(p, hand); d.z *= @P@_At.PS(); return d / max(0.01, @P@_At.CmToMap()); }
 	void Moves(PlayerPawn p)
 	{
-		bool ok = @P@_At.Good(p, 0), ok2 = @P@_At.Good(p, 1);
-		Vector3 a = Rel(p, 0), b = Rel(p, 1);
+		bool ok = @P@_At.Good(p, side), ok2 = @P@_At.Good(p, 1 - side);
+		Vector3 a = Rel(p, side), b = Rel(p, 1 - side);
 		mainGo = (0, 0, 0); freeGo = (0, 0, 0); nod = 0;
 		if (abs(Actor.deltaangle(angWas, p.angle)) > 8) turned = 3;       // a snap turn swings both hands round you: that is not a throw
 		angWas = p.angle;
 		if (turned > 0) { turned--; tracked = false; }
-		if (tracked && ok) { mainGo = a - mainWas; nod = Actor.deltaangle(pitWas, @P@_At.Pitch(p)); }
+		if (tracked && ok) { mainGo = a - mainWas; nod = Actor.deltaangle(pitWas, @P@_At.Pitch(p, side)); }
 		if (tracked && ok2) freeGo = b - freeWas;
 		if (mainGo.Length() > 60) mainGo = (0, 0, 0);            // a hand that lost its tracking has not moved
 		if (freeGo.Length() > 60) freeGo = (0, 0, 0);
 		if (abs(nod) > 110) nod = 0;
-		mainWas = a; freeWas = b; pitWas = ok ? @P@_At.Pitch(p) : 0; tracked = ok;
+		mainWas = a; freeWas = b; pitWas = ok ? @P@_At.Pitch(p, side) : 0; tracked = ok;
 	}
 	void Fool(PlayerPawn p, bool byHand, bool trig, Vector3 hand)
 	{
 		twirlWas = twirl;
 		if (!Fun(p)) { twirl = 0; fumes = 0; lamp = 0; return; }
-		bool shooting = p.player.cmd.buttons & BT_ATTACK;
+		bool shooting = p.player.cmd.buttons & Fires();
 		Vector3 at, fw, lf, up;
-		[at, fw, lf, up] = @P@_At.Axes(p, 0);
-		double push = (freeGo - mainGo) dot @P@_At.Way(p, 0, -magWay);
+		[at, fw, lf, up] = @P@_At.Axes(p, side);
+		double push = (freeGo - mainGo) dot @P@_At.Way(p, side, -magWay);
 		drives[level.maptime & 3] = max(0, push);
 		shove = drives[0] + drives[1] + drives[2] + drives[3];
 
@@ -43,12 +43,12 @@ extend class @P@_Gun
 			if (twirl != 0)
 			{
 				twirl += twirlBy;
-				if (shooting || opened || abs(twirl) > 360) { twirl = 0; twirlWas = 0; if (!shooting) @P@_At.Buzz(p, 0, 0.5, 2); }
+				if (shooting || opened || abs(twirl) > 360) { twirl = 0; twirlWas = 0; if (!shooting) @P@_At.Buzz(p, side, 0.5, 2); }
 			}
 			else if (abs(nod) > FLICK && !shooting && !braced && !opened && rack == 0 && phase == IDLE && kick < 0.2)
 			{
 				twirlBy = nod > 0 ? 27 : -27; twirl = twirlBy; tricks++;
-				@P@_At.Buzz(p, 0, 0.3, 10);
+				@P@_At.Buzz(p, side, 0.3, 10);
 			}
 		}
 
@@ -57,7 +57,7 @@ extend class @P@_Gun
 		{
 			phase = DROP; clock = 0; tricks++;
 			fling = mainGo * (@P@_At.CmToMap() * 0.7);
-			Say(p, "magout"); @P@_At.Buzz(p, 0, 0.7, 3);
+			Say(p, "magout"); @P@_At.Buzz(p, side, 0.7, 3);
 		}
 
 		// a palm across the barrels: they go round and tick. A revolver's cylinder does it broken open
@@ -79,7 +79,7 @@ extend class @P@_Gun
 				}
 			}
 			if (shooting || turnBy <= 0) byPalm = false;
-			if (byPalm && int(turn / 60) != int((turn - turnBy) / 60)) { Say(p, "tick", 0.6); @P@_At.Buzz(p, 0, 0.2, 1); @P@_At.Buzz(p, 1, 0.3, 1); }
+			if (byPalm && int(turn / 60) != int((turn - turnBy) / 60)) { Say(p, "tick", 0.6); @P@_At.Buzz(p, side, 0.2, 1); @P@_At.Buzz(p, 1 - side, 0.3, 1); }
 		}
 
 		// a thump on the side, and the lamps think about it
@@ -89,7 +89,7 @@ extend class @P@_Gun
 			if (byHand && !braced && building == 0 && d < 20 && nearWas >= 20 && (freeGo - mainGo).Length() > THUMP_CM)
 			{
 				lamp = 48; tricks++;
-				Say(p, "clang", 0.8); @P@_At.Buzz(p, 0, 0.6, 3); @P@_At.Buzz(p, 1, 1.0, 4);
+				Say(p, "clang", 0.8); @P@_At.Buzz(p, side, 0.6, 3); @P@_At.Buzz(p, 1 - side, 1.0, 4);
 				kick = max(kick, 0.12);
 			}
 			nearWas = d;
@@ -104,7 +104,7 @@ extend class @P@_Gun
 		if (smokes && fumes > 0)
 		{
 			fumes--;
-			Vector3 m = @P@_At.At(p, 0, muzzleAt), d = m - p.pos;
+			Vector3 m = @P@_At.At(p, side, muzzleAt), d = m - p.pos;
 			let air = @P@_Game(EventHandler.Find("@P@_Game"));
 			if (air && air.fx) air.Wisp(m, fumes);
 			else if (fumes % 4 == 0) p.A_SpawnParticle(Color(120, 120, 118), 0, 30, 2.2, 0, d.x, d.y, d.z, frandom[Trick](-0.1, 0.1), frandom[Trick](-0.1, 0.1), 0.35, 0, 0, 0.01, 0.35 * min(1.0, fumes / 60.0), -1, 0.12);

@@ -5,7 +5,7 @@ x = 0 at the trigger, z = 0 on the bore.
 """
 import numpy as np
 
-from forge2.gun import Grip, Gun
+from forge2.gun import OVER, Grip, Gun
 from forge2.smooth import fillet
 from forge2.wad import art
 from shapes import MOSS, RUST, SOOT, boxy, across
@@ -89,10 +89,11 @@ GUN = Gun(
     replaces='Pistol', give=20, ammo=('Clip',), dice=True, damage=5, scatter=(5.6, 0),
     grips=dict(
         main=Grip(at=(-5.3, 0, -6.6), up=(.2, 0, 1), ahead=(1, 0, 0), trigger=(0, 0, -3.7), slip=(-1.0, 1.4)),
-        mag=Grip(at=(-5.7, 0, -8.6), up=(.22, 0, .97), ahead=(1, 0, 0), hand='L', slip=(-2.5, 2.0))),
+        mag=Grip(at=(-5.7, 0, -8.6), up=(.22, 0, .97), ahead=(1, 0, 0), hand='L', slip=(-2.5, 2.0)),
+        slide=Grip(at=(-3.4, 0, .3), slip=(-1.5, 1.5), part='charge', **OVER)),
     life=dict(blood=[((12, .8, .6), (6, 4, 4), .16, .3)], no_rust=[((12.6, 0, -.8), (2, 2.2, 1), .5)], cuts=110, fine=1100),
     muzzle=(13.9, 0, 0), port=(3.4, -.6, .9),
     loading='magazine', clip=14, well=(-6.15, 0, -12.2), mag_top=(-5.0, 0, -1.5), mag_bottom=(-6.15, 0, -12.2),
-    trick='twirl', works='slide', rack=4.4, knob=(-5.2, 0, .6), trigger=((-.35, 0, -2.3), 14), modes='single', tics=14, spread=(1.0, .5), kick=(1.0, 4.0),
+    twin=True, trick='twirl', works='slide', rack=4.4, knob=(-5.2, 0, .6), trigger=((-.35, 0, -2.3), 14), modes='single', tics=14, spread=(1.0, .5), kick=(1.0, 4.0),
     sight=(-6.4, 0, 1.95), flash=.6, flash_colour=(255, 165, 60), casing=dict(radius=.46, length=1.9, neck=1),
     sounds=dict(fire='doom:weapons/pistol', up='doom:misc/w_pkup'))

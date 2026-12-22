@@ -110,9 +110,9 @@ extend class @P@_Game
 		static const double POWER[] = { 0.7, 2.0, 3.2, 1.15, 2.6, 1.2, 4.0 };
 		int k = g.boom;
 		double w = POWER[k] * (random[FX](0, 9) == 0 ? 1.45 : Rnd(0.85, 1.15)), s = sqrt(w);       // no two the same, and now and then a big one
-		Vector3 fw = @P@_At.Way(p, 0, (1, 0, 0)), lf = @P@_At.Way(p, 0, (0, 1, 0)), up = @P@_At.Way(p, 0, (0, 0, 1));
+		Vector3 fw = @P@_At.Way(p, g.side, (1, 0, 0)), lf = @P@_At.Way(p, g.side, (0, 1, 0)), up = @P@_At.Way(p, g.side, (0, 0, 1));
 		fw.z /= @P@_At.PS(); lf.z /= @P@_At.PS(); up.z /= @P@_At.PS();
-		Vector3 m = @P@_At.At(p, 0, g.muzzleAt), v = p.vel;
+		Vector3 m = @P@_At.At(p, g.side, g.muzzleAt), v = p.vel;
 		bool lots = fx > 1;
 		if (k == 5)
 		{
@@ -164,7 +164,7 @@ extend class @P@_Game
 	void Fill(PlayerPawn p, @P@_Gun g, double full)
 	{
 		if (!fx) return;
-		Vector3 m = @P@_At.At(p, 0, g.muzzleAt), v = p.vel;
+		Vector3 m = @P@_At.At(p, g.side, g.muzzleAt), v = p.vel;
 		Puff(GW, m, v, 14 + 70 * full * full, 0, 2, 0.25 + 0.4 * full, LIT | ADD, GREEN);
 		if (fx < 2) return;
 		for (int i = 0; i < 2 + int(full * 7); i++) { Vector3 a = Any() * Rnd(14, 34); Puff(DT, m + a, v - a * 0.11, Rnd(0.7, 1.9), -0.05, 9, 0.9, LIT | ADD, GREEN, (0, 0, 0), -0.02); }

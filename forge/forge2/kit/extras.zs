@@ -251,14 +251,19 @@ class @P@_Game : EventHandler
 			bool up = pl.ReadyWeapon is "@P@_Gun";
 			let o = pl.OffhandWeapon;
 			if (pl.PendingWeapon != WP_NOCHANGE) continue;
-			if (up && !(o is "@P@_FreeHand") && (!o || o.GetClassName() == 'RSQ_Hands'))
+			// the other hand: empty, or with the second of a pair (alt fire takes it out and puts it away: gun.zs, A_Selector)
+			let mg = @P@_Gun(pl.ReadyWeapon); Name want = '@P@_FreeHand';
+			if (mg && since[i] == 5 && with == 3) mg.two = true;
+			if (mg && mg.two && mg.twinKind != 'None' && @P@_At.Opt(p, "twin", 1)) want = mg.twinKind;
+			if (up && !(o is want) && (!o || o is "@P@_FreeHand" || o is "@P@_Gun" || o.GetClassName() == 'RSQ_Hands'))
 			{
-				before[i] = o;
-				if (!p.FindInventory("@P@_FreeHand")) p.GiveInventory("@P@_FreeHand", 1);
-				let f = Weapon(p.FindInventory("@P@_FreeHand"));
+				if (!(o is "@P@_FreeHand") && !(o is "@P@_Gun")) before[i] = o;
+				class<Inventory> wc = want;
+				if (!p.FindInventory(wc)) p.GiveInventory(wc, 1);
+				let f = Weapon(p.FindInventory(wc));
 				if (f) { f.bOffhandWeapon = true; pl.PendingWeapon = f; if (!o) p.BringUpWeapon(); }
 			}
-			else if (!up && o is "@P@_FreeHand")
+			else if (!up && (o is "@P@_FreeHand" || o is "@P@_Gun"))
 			{
 				if (before[i] && before[i].owner == p) pl.PendingWeapon = before[i];
 				else { pl.SetPsprite(PSP_OFFHANDWEAPON, null); pl.OffhandWeapon = null; }

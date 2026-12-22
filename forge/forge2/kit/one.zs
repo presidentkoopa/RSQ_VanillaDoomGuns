@@ -52,18 +52,19 @@ class @P@_@N@ : @P@_@BASE@@REPLACES@
 		@G@G AAAA 1 A_Tend();
 	DryHold:
 		@G@G A 1 A_Tend();
-		TNT1 A 0 A_JumpIf(player.cmd.buttons & BT_ATTACK, "DryHold");
+		TNT1 A 0 A_JumpIf(player.cmd.buttons & invoker.Fires(), "DryHold");
 		Goto Ready;
 	AltFire:
 		@G@G A 1 { A_Selector(); A_Tend(); }
 	AltWait:
 		@G@G A 1 A_Tend();
-		TNT1 A 0 A_JumpIf(player.cmd.buttons & BT_ALTATTACK, "AltWait");
+		TNT1 A 0 A_JumpIf(player.cmd.buttons & invoker.Alts(), "AltWait");
 		Goto Ready;
 	Reload:                                               // the button is read in Tend
 		@G@G A 1 A_Tend();
 		Goto Ready;
 	PartHand:     @G@H A -1; Stop;                        // with the avatar's body on, its gauntlets: gun.zs, Layers
+	Names:        @G@Y ABCD 0; @G@N ABCDEFGH 0; Stop;
 	PartMag:      @G@M A -1; Stop;
 	PartBolt:     @G@B A -1; Stop;
 	PartRack:     @G@C A -1; Stop;

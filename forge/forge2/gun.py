@@ -14,6 +14,7 @@ the check says PASS and somebody has LOOKED at the pictures.
 import argparse
 import hashlib
 import importlib.util
+import json
 import math
 import os
 import pickle
@@ -41,6 +42,17 @@ _k, _f = np.array([math.cos(_u), 0, math.sin(_u)]), np.array([math.sin(_u), 0, -
 HAND = np.array([_f, np.cross(_k, _f), _k]).T
 UNDER = dict(hand='L', up=(1, 0, 0), ahead=(0, -.80, .60), arm=(-.72, .36, -.59), bends=True)      # a support hand: it comes up into the forend from the elbow below, palm under it, the wrist nearly straight
 
+FIST = dict(thumb=(18, 20, 16, 0), index=(32, 34, 30), middle=(34, 36, 32), ring=(35, 37, 33), pinky=(35, 37, 33))      # a closed hand, the thumb across it (its last number is set below)
+OVER = dict(hand='L', up=(-1, 0, 0), ahead=(0, -.80, -.60), arm=(-.50, .84, -.10), bends=True, wrap=False)      # UNDER turned over: the hand comes down on a slide from above, knuckles over the top, thumb back toward you
+
+
+
+def _across():
+    from .hand import THUMB
+    return THUMB.index((30, 0))
+
+
+FIST['thumb'] = (18, 20, 16, _across())
 
 @dataclass
 class Gun:
@@ -88,6 +100,7 @@ class Gun:
     hinge: tuple = None             # works='break': where it breaks open; rack is then degrees, the charge part is what swings, and mag is the loaded shells
     chain: dict = None              # works='saw': dict(path=[(x, z)...] closed, pitch=cm): the part called spin runs round it
     spin: tuple = None              # (a point on the axle, degrees a tic): the part called spin turns about the bore
+    twin: bool = False              # alt fire takes a second one in the other hand (a pistol)
     reloads: bool = True            # loaded by hand unless the player says no; False: shoots straight from what he carries unless he says yes
     slot: int = 4
     order: int = 650
@@ -129,6 +142,7 @@ class Set:
     avatar: bool = False            # the avatar's hands were made for it too (set while building)
     icon: str = ''                  # the gun that stands beside its menu
     effects: str = ''               # a folder of pictures and sounds for kit/fx.zs (examples/vanilla/fx, made by fx_make.py): flashes, smoke, hits, and the Ballistics setting
+    menu: str = ''                  # a file with the options page's own words and order (examples/vanilla/menu.json)
     start: bool = True              # the guns are given when a game starts, unless the player says no
 
 
@@ -169,7 +183,7 @@ def needs(g):
         out += ['select']
     if g.port is not None:
         out += ['case']
-    if g.spin:
+    if g.spin and (g.spin[1] or g.works == 'break'):
         out += ['tick']
     if g.trick in ('ram', 'thump'):
         out += ['clang']
@@ -276,6 +290,8 @@ def seats(g, solids, work, gh):
     """Each hand closed on the gun, found from the gun's own shape. {grip: (seat, closed, left, report)}"""
     from . import grid, hand as handmod, make
     hand, stage, out = gh.hand, Stage(os.path.join(work, 'seats.pkl')), {}
+    if g.works == 'fist':                                      # nothing to close on: it is a fist, held as the free hand is
+        return dict(main=((HAND, np.zeros(3)), dict(FIST), False, dict(touch=5, pad=None, say=[], seen={}, judged=[])))
     load = 'shell' if g.loading == 'shells' else 'mag'
     for name, gr in g.grips.items():
         own = [(p, v, t) for p, v, t in solids if (p == load if name == 'mag' else p not in ('shell', 'stand', 'held'))]
@@ -337,6 +353,8 @@ def pulled(closed):
 def arm_bend(g, name, R, left):
     """How the wrist bends between a seated hand and its forearm: (toward the little finger, toward the back of the hand) or the first alone."""
     from . import hand as handmod
+    if g.works == 'fist':
+        return FREE_BEND
     bend = g.wrist.get(name, dict(main=14, mag=10).get(name, 0))
     if g.grips[name].trigger:                                  # a hand that comes from behind the grip: the wrist brings the arm back in line
         bend = (float(bend), float(np.clip(-np.degrees(np.arcsin(np.clip(R[1, 0], -1, 1))) * .9, -10, 45)))
@@ -545,9 +563,10 @@ def settings(s):
     by = lambda *w: [g for g in loads if g.works in w]
     MAIN = [
         ('Hands On Guns', 'hands', 'int', 0, 'Hands', 'With RSQ Avatar loaded and its body on, your guns are held by its own armoured hands. Gloves: always the black gloves.', s.avatar),
-        ('Start With', 'begin', 'int', 2 if s.start else 0, 'Begin', 'What a new game puts in your hands. Pistol: as Doom does, with your fists. Pistol and Shotgun: the shotgun too, loaded, and a few shells. Every Gun: all of them, and all the ammo you can carry.', True),
+        ('Start With', 'begin', 'int', 2 if s.start else 0, 'Begin', 'What a new game puts in your hands. Pistol: as Doom does, with your fists. Two Pistols: one in each hand. Pistol and Shotgun: the shotgun too, loaded, and a few shells. Every Gun: all of them, and all the ammo you can carry.', True),
         ('Reloading',),
         ('VR Reloading', 'reload', 'int', 0, 'Rel', 'By Hand: take a fresh magazine or shells and load the gun yourself. Automatic: the reload button does it all. Off: no reloading, as in classic Doom.', loads),
+        ('Reload Assist', 'assist', 'float', 1.5, (.5, 3, .1, 1), 'How close your hand must get for each reload step, and how far a magazine must be pushed. Higher is easier: turn it up if your controllers touch.', loads),
         ('Reload Gesture', 'gesture', 'int', 1, 'Ges', 'The move that reloads a gun: point it down and pull its trigger.', loads),
         ('Grab Ammo With', 'grab', 'int', 0, 'Grab', 'Which button your free hand uses to take hold of ammo, a magazine or the pump. The trigger always works.', loads),
         ('Magazine From', 'pouch', 'int', 0, 'Pouch', 'Where your free hand can take fresh ammo: Anywhere away from the gun, or Low, down by your belt.', loads),
@@ -564,13 +583,13 @@ def settings(s):
         ('Recoil', 'recoil', 'float', 1.0, (0, 2, .1, 1), 'How hard a gun kicks up in your hand when it fires. 0 is not at all.', True),
         ('Instant Switch', 'switch', 'bool', 0, 'OnOff', 'Guns change at once, with no raising or lowering.', True),
         ('Weapons',),
+        ('Second Pistol', 'twin', 'bool', 1, 'OnOff', 'Alt fire with the pistol up takes a second one in your other hand, or puts it away. With both hands full, point one down and pull its trigger to reload it.', [g for g in s.guns if g.twin]),
         ('Weapon Tricks', 'tricks', 'bool', 1, 'OnOff', 'Something for your hands with every gun: twirl the pistol, yank the saw to start it, spin the barrels, blow the smoke away. None of it changes how hard a gun hits.', True),
         ('Muzzle Light', 'light', 'bool', 1, 'OnOff', 'A shot lights up the room.', True),
         ('Casing Models', 'casings', 'bool', 1, 'OnOff', 'Empty cases fly out and lie on the floor.', [g for g in s.guns if g.port]),
     ]
     DEBUG = [
         ('Reloading',),
-        ('Reload Assist', 'assist', 'float', 1.5, (.5, 3, .1, 1), 'How forgiving hand reloading is: higher lets your hand be farther off and still count.', loads),
         ('Point Down Angle', 'down', 'float', 60, (40, 85, 1, 0), 'How far down a gun must point for its trigger to reload it instead of fire, in degrees.', loads),
         ('Bullets',),
         ('True Bullet Speed', 'bullet_speed', 'server float', 80, (20, 900, 10, 0), 'How fast your bullets fly. 80 is the standard; higher reaches far targets sooner.', [g for g in s.guns if g.flash and not g.missile]),
@@ -580,9 +599,29 @@ def settings(s):
         ('Show Capture Zones', 'zones', 'bool', 0, 'OnOff', 'Draws rings where your free hand has to go: green on the pump or slide, blue on the magazine, gold where ammo goes in.', loads),
         ('Print Reload Steps', 'steps', 'bool', 0, 'OnOff', 'Prints each reload step to the console.', loads),
     ]
-    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Begin=((0, 'Pistol'), (1, 'Pistol and Shotgun'), (2, 'Every Gun')), Rate=((0, 'Doom'), (1, 'Unlocked')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
+    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Begin=((0, 'Pistol'), (3, 'Two Pistols'), (1, 'Pistol and Shotgun'), (2, 'Every Gun')), Rate=((0, 'Doom'), (1, 'Unlocked')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
                   Pouch=((0, 'Anywhere'), (1, 'Low')), Num=tuple((i, str(i)) for i in (1, 2, 3, 4)), Spr=((0, 'Steady'), (1, 'Doom')), OnOff=((0, 'Off'), (1, 'On')))
     cv, used, tips = [], set(), []
+    tuning = 'Test and Debug'
+    if s.menu:                                                 # the owner's own words and order (examples/vanilla/menu.json; he edits it on a page): his rows, our settings under them
+        mine = json.load(open(s.menu, encoding='utf-8'))
+        known = {r[1]: r for r in MAIN + DEBUG if len(r) > 1}
+        MAIN, DEBUG = [], []
+        for sec in mine['sections']:
+            to = DEBUG if sec.get('page') == 'tune' else MAIN
+            if to is DEBUG:
+                tuning = sec['title']
+            to.append((sec['title'],))
+            for r in sec['rows']:
+                if r['id'] not in known:
+                    raise SystemExit('%s: there is no setting called %s' % (s.menu, r['id']))
+                _, var, kind, _, how, _, on = known.pop(r['id'])
+                if r.get('choices'):
+                    how = 'M' + ''.join(w.capitalize() for w in var.split('_'))
+                    VALUES[how] = tuple((c['v'], c['label']) for c in r['choices'])
+                first = r['default']
+                to.append((r['label'].replace('"', "'"), var, kind, int(first) if kind in ('bool', 'int') else float(first), how, r['tip'].replace('"', "'"), on, bool(r.get('hide'))))
+        MAIN += [(*r, True) for r in known.values()]           # one he left out is still a setting, only not on the page
 
     def page(name, rows):
         out, head = [], None
@@ -590,8 +629,11 @@ def settings(s):
             if len(r) == 1:
                 head = r[0]
                 continue
-            label, var, kind, first, how, tip, on = r
+            label, var, kind, first, how, tip, on, *hide = r
             if not on:
+                continue
+            if hide and hide[0]:
+                cv.append('%s %s_%s = %s;' % (kind if ' ' in kind else 'user ' + kind, p, var, ('true' if first else 'false') if kind == 'bool' else first))
                 continue
             if head:
                 out += ['\tStaticText " "'] * bool(out) + ['\tStaticText "%s", 1' % head]
@@ -608,11 +650,11 @@ def settings(s):
             tips.extend(['%s = "%s";' % (k, tip), '%s_D = "%s";' % (k, shown), '%s_V = "%g";' % (k, first)])
         return out
     main, more = page(P + '_Menu', MAIN), page(P + '_Debug', DEBUG)
-    main += ['\tStaticText " "', '\tSubmenu "Test and Debug", "%s_Debug"' % P]
-    tips.append('RSTIP_%s_Menu_TestandDebug = "Fine-tuning sliders, and switches for finding problems.";' % P)
+    main += ['\tStaticText " "', '\tSubmenu "%s", "%s_Debug"' % (tuning, P)]
+    tips.append('RSTIP_%s_Menu_%s = "Small adjustments, and help with finding problems.";' % (P, ''.join(c for c in tuning if c.isalnum())))
     vals = ''.join('OptionValue "%s_%s"\n{\n%s}\n' % (P, k, ''.join('\t%d, "%s"\n' % v for v in VALUES[k])) for k in VALUES if k in used and k != 'OnOff')
     menu = 'AddOptionMenu "OptionsMenu"\n{\n\t%s_Link "%s", "%s_Menu"\n}\n%s' % (P, s.title, P, vals)
-    for name, title, rows in ((P + '_Menu', s.title.upper(), main), (P + '_Debug', 'TEST AND DEBUG', more)):
+    for name, title, rows in ((P + '_Menu', s.title.upper(), main), (P + '_Debug', tuning.upper(), more)):
         menu += 'OptionMenu "%s"\n{\n\tClass "%s_TipMenu"\n\tTitle "%s"\n%s\n}\n' % (name, P, title, '\n'.join(rows))
         tips[:0] = ['RSTIP_%s__ACCENT = "FFC446";' % name, 'RSTIP_%s__ICON = "graphics/rstip/%s.png";' % (name, p)]
     return '\n'.join(cv) + '\n', menu, '[enu default]\n\n%s\n' % '\n'.join(tips)
@@ -677,7 +719,7 @@ class Pk3:
         d = os.path.join(self.dir, 'models', 'rsqav')
         os.makedirs(d, exist_ok=True)
         _, _, _, uv, tr = frames[0]
-        off = cls.endswith('_FreeHand')
+        off = cls.endswith(('_FreeHand', 'Twin'))
         self.used.add(spr)
         for lefty in (0, 1):                                  # its back faces are hidden, and the engine turns a mirrored hand's faces round: the off
             f = '%s_%s%s.md3' % (self.p, name, '_l' if lefty else '')      # hand's, or for a left handed player the main one's. So there is one each way
@@ -711,9 +753,13 @@ class Pk3:
         i = st['main'][1]['index']
         fr, w = on_gun('main', [dict(st['main'][1], index=tuple(min(handmod.STEPS, a + b) for a, b in zip(i, (2, 5, 4))) + tuple(i[3:]))])
         self.suit_model(cls, n + '_main', fr, code + 'U')
+        if g.twin:
+            self.suit_model(cls + 'Twin', n + '_twin', fr, code + 'U')
         self.wrists.append((cls, 'main', w))
         if 'support' in st:
             self.suit_model(cls, n + '_support', on_gun('support')[0], code + 'V')
+        if 'slide' in st:
+            self.suit_model(cls, n + '_slide', on_gun('slide')[0], code + 'N')
         if 'mag' in st:
             if g.loading == 'magazine':
                 self.suit_model(cls, n + '_mag', on_gun('mag')[0], code + 'V', 1)
@@ -728,7 +774,7 @@ class Pk3:
         g, off = self.gh, GRIP - HAND @ HOLD
         TH = lambda c, o: handmod.THUMB.index((c, o))
         poses = dict(open=dict(thumb=(5, 5, 5, TH(15, 10)), index=(7, 9, 7), middle=(9, 12, 8), ring=(11, 13, 9), pinky=(11, 12, 9)),
-                     fist=dict(thumb=(18, 20, 16, TH(30, 0)), index=(32, 34, 30), middle=(34, 36, 32), ring=(35, 37, 33), pinky=(35, 37, 33)))
+                     fist=FIST)
         keep = os.path.join(self.work, 'free_%s_%s%s%s' % (bake.PAINT.replace(' ', ''), g.style, ''.join(_long(g.hand)[:1]), '_draft' if self.draft else ''))
         os.makedirs(keep, exist_ok=True)
         jobs = []
@@ -854,7 +900,7 @@ class Pk3:
         lying = [('%s_%s' % (n, k), [tex]) for k in ('body', 'mag', 'bolt', 'charge', 'trigger', 'selector', 'spin', 'stand') if k in surf and not (k == 'mag' and g.works == 'pump')]
         self.show(cls, code + 'P', 'A', lying, pack.FLOOR)
         # ---- the hands on it: grips of the one hand. Main is the right hand's; support and mag are the left hand's, on the gun
-        for h, (table, end) in dict(main=(self.right, ''), support=(self.left, '_off'), mag=(self.left, '_mag')).items():
+        for h, (table, end) in dict(main=(self.right, ''), support=(self.left, '_off'), mag=(self.left, '_mag'), slide=(self.left, '_slide')).items():
             if h not in st or (h == 'mag' and load == 'shell'):
                 continue
             (Rh, th), closed, left, _ = st[h]
@@ -916,6 +962,16 @@ class Pk3:
             shutil.copy(os.path.join(work, 'case.png'), os.path.join(self.M, n + '_case.png'))
             self.skin(os.path.join(work, 'case.png'), n + '_case.png')
             self.show(cls + 'Casing', code + 'E', 'A', [(n + '_case', [n + '_case.png'])], pack.FLYING)
+        if g.twin or g.works == 'fist':                   # the second one: the same models, and the main hand's glove as a model of its own. A fist is one solid thing
+            (Rh, th), closed, _, _ = st['main']
+            P2 = [self.gh.pose(c, arm_bend(g, 'main', Rh, False)) for c in (closed, pulled(closed) if g.twin else closed)]
+            made = []
+            for k, (nm, _, _, uv, tr) in enumerate(P2[0]):
+                self.put('%s_twin_%s' % (n, nm), [q[k][1] @ Rh.T + th + shift for q in P2], [q[k][2] @ Rh.T for q in P2], uv, tr, n + '_hand.png')
+                made.append(('%s_twin_%s' % (n, nm), [n + '_hand.png' if k == 0 else self.gh.cuff[0]]))
+            own = [m for m in self.md if g.twin and m.startswith('Model %s\n' % cls)]
+            self.md += [m.replace('Model %s\n' % cls, 'Model %sTwin\n' % cls, 1) for m in own if 'rsqav' not in m]
+            self.show(cls + 'Twin' * g.twin, code + 'Y', 'AB', made)
         self.fits[g.name] = {k: v.tolist() for k, v in fit.items()}
         self.sounds(g, n, code)
         self.script(g, code, cls, n, fit, surf, st)
@@ -938,8 +994,9 @@ class Pk3:
         L += ['doom2s = ",%s,";' % ','.join(ev for ev in needs(g) if any(('/%s_1 ' % ev) in x and ('/%s/' % n) in x for x in self.snd))]
         if g.spin:
             L += ['spinRate = %.2f; spinAt = %s; chambers = %d;' % (g.spin[1], vec(np.array(g.spin[0], float) + self.shift), g.chambers)]
+        L += ["twinKind = '%s';" % (cls + 'Twin' if g.twin else 'None')]
         L += ['counts = %d;' % self.counts.get(n, 0)]
-        has = dict(hasSpin='spin' in surf, hasHeat=bool(g.charge_glow), hasMag='mag' in surf, hasBolt='bolt' in surf, hasRack='charge' in surf, hasTrig='trigger' in surf, hasSel='selector' in surf, hasGlass=bool(g.glass), hasOff='support' in st, hasPull=bool(g.trigger))
+        has = dict(hasSpin='spin' in surf, hasHeat=bool(g.charge_glow), hasMag='mag' in surf, hasBolt='bolt' in surf, hasRack='charge' in surf, hasTrig='trigger' in surf, hasSel='selector' in surf, hasGlass=bool(g.glass), hasOff='support' in st, hasOver='slide' in st, hasPull=bool(g.trigger))
         L += [' '.join('%s = %s;' % (k, 'true' if v else 'false') for k, v in has.items()),
               "casingKind = '%s'; magKind = '%s'; puffKind = '%s'; missileKind = '%s';" % (cls + 'Casing' if g.port else 'None', cls + 'Mag' if 'mag' in surf else 'None', g.puff, g.missile or 'None'),
               'flashColor = Color(%d, %d, %d);' % tuple(g.flash_colour)]
@@ -949,7 +1006,9 @@ class Pk3:
                      ('@AMMO@', '\t\tWeapon.AmmoType "%s";\n\t\tWeapon.AmmoGive %d;\n' % (g.ammo[0], g.give) if g.give else '')):
             t = t.replace(a, b)
         self.zs.append((n + '.zs', t))
-        self.used.update(code + c for c in 'GHMBCTSOLFPKJDEQRUVW')
+        if g.twin:
+            self.zs.append((n + 'twin.zs', open(os.path.join(KIT, 'twin.zs')).read().replace('@N@', g.name)))
+        self.used.update(code + c for c in 'GHMBCTSOLFPKJDEQRUVWYN')
 
     def sounds(self, g, n, code):
         for ev in needs(g):
@@ -1065,7 +1124,7 @@ class Pk3:
                 'folder names its porter as pechenko_121. They are posed here, and drawn only with RSQ Avatar loaded, in that pack\'s own skin.\n' % self.p) if self.sg else ''
         w('CREDITS.txt', '%s\n\n%s\n\nMade with Forge 2. The gloved hands are RS Avatar\'s FBX hand, posed and painted by it. The reload is the RSQ sets\'.\n%s' % (self.s.title, self.s.credits.strip(), suit))
         for spr in sorted(self.used):
-            for l in 'ABCDEFGH' if spr[-1] in 'UVWM' or spr[2:] == 'XG' else 'ABCD':
+            for l in 'ABCDEFGH' if spr[-1] in 'UVWMN' or spr[2:] == 'XG' else 'ABCD':
                 open(os.path.join(self.dir, 'sprites', spr + l + '0.png'), 'wb').write(pack.blank())
         pack.zip_up(self.dir, out)
 
@@ -1077,7 +1136,7 @@ def look(g, surf, work, path):
     T = lambda f: np.asarray(Image.open(os.path.join(work, f)).convert('RGB'))
     tex = T('gun.png')
     ms = [(v, t[:, ::-1], uv, tex, None) for k, (v, n, uv, t) in surf.items() if k not in ('shell', 'stand')]
-    for h in ('main', 'support'):
+    for h in ('main', 'support', 'slide'):
         if h in g.grips:
             ms += [(V, F, U, T('hand_%s.png' % h if n == 'hand' else 'cuff.png'), None) for n, V, F, U in mesh.read_md3(os.path.join(work, 'hand_%s.md3' % h))]
     a = np.vstack([m[0] for m in ms])

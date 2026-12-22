@@ -1,0 +1,16 @@
+# the set and his RSQ Avatar in one pk3. The avatar's own files keep their place; its root lumps get another ending, which the engine reads beside ours
+import sys,zipfile
+gun,av,out=sys.argv[1:4]
+with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+    g=zipfile.ZipFile(gun);a=zipfile.ZipFile(av);have=set()
+    for i in g.infolist():
+        if not i.is_dir():z.writestr(i.filename,g.read(i));have.add(i.filename.lower())
+    for i in a.infolist():
+        if i.is_dir():continue
+        n=i.filename
+        if '/' not in n:
+            if n.lower() in('readme.md',):n='docs/RSQ_Avatar_README.md'
+            else:n=n.rsplit('.',1)[0]+'.rsqav' if n.lower()!='language.rstips' else n
+        assert n.lower() not in have,n
+        z.writestr(n,a.read(i));have.add(n.lower())
+print(out)

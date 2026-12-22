@@ -10,6 +10,12 @@ What this was, and everything done to it since. Newest first.
   air. The check now looks for every state a gun is asked to show (`whole`).
 - **One hand, smoother:** a hand's picture changes half way through its move, so closing fingers do not flash black; the shadows between them are never pure black.
 - **A gun is put away whole**, its hand and magazine on it to the last tic; it used to sink bare. The check looks half way down.
+- **Two guns:** `Gun(twin=True)`. The kit works in either hand; alt fire takes the second one out. (`kit/twin.zs`)
+- **A hand on the slide:** `grips=dict(slide=Grip(..., **OVER))`. It clamps on and rides. UNDER turned over: his idea.
+- **Reload forgiveness is BD22 VR's** (`rsr_assist.zs`): caught within 8 cm and 60 degrees, home at 60% of the way, all scaled by the assist.
+- **What grabs ammo is one button**, not that one or the trigger.
+- **A fist is one solid model** (`FIST`): build on its measured fingers. No pose in the game.
+- **`Set(menu='menu.json')`**: the options page's words, order and defaults in one file. `examples/vanilla/with_avatar.py` puts RSQ Avatar in the pk3.
 - **Tubes have holes.** `lathe` closes both its ends: a profile that starts at a radius is a solid disc there. A bore is a `cut`. (Super shotgun, rocket launcher.)
 - **Loaded rounds are seen one by one** in a double barrel and in a drum (`Gun(chambers=5, spin=...)` on a gun that does not break open): draw one round, the kit fills the rest.
 - **Shells slide in**, and any part of what the hand holds counts as touching the port, not only its tip.

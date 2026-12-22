@@ -24,6 +24,7 @@ extend class @P@_Game
 	Array<@P@_Round> air, idle;      // in flight, and used up
 	PlayerPawn taking;               // whose shot is being fired this moment (@P@_Gun.A_Shoot)
 	int pellets;
+	@P@_Gun from, gunWas;             // and out of which gun
 	Actor slug;
 	Vector3 gunAt; int gunTic; PlayerPawn gunOf; bool gunOk;
 	transient TextureID tracer;
@@ -31,21 +32,21 @@ extend class @P@_Game
 	override bool WorldHitscanPreFired(WorldEvent e)
 	{
 		if (!taking || e.Thing != taking || !e.AttackPuffType) return false;
-		let p = taking;
-		Vector3 eye = p.OverrideAttackPosDir ? p.AttackPos : p.pos + (0, 0, p.height * 0.5 - p.floorclip + p.AttackZOffset * p.player.crouchFactor);
+		let p = taking; bool left = from && from.side;
+		Vector3 eye = p.OverrideAttackPosDir ? (left ? p.OffhandPos : p.AttackPos) : p.pos + (0, 0, p.height * 0.5 - p.floorclip + p.AttackZOffset * p.player.crouchFactor);
 		double ang = e.AttackAngle, pit = e.AttackPitch;
-		if (p.OverrideAttackPosDir) { Vector3 w = p.AttackDir(p, ang, pit); ang = w.x; pit = w.y; }
+		if (p.OverrideAttackPosDir) { Vector3 w = left ? p.OffhandDir(p, ang, pit) : p.AttackDir(p, ang, pit); ang = w.x; pit = w.y; }
 		// where the shot goes, and where the barrel is: the round leaves the barrel for that very place
 		FLineTraceData t;
 		p.LineTrace(ang, e.AttackDistance, pit, TRF_ABSPOSITION, eye.z, eye.x, eye.y, t);
 		Vector3 d = Line(ang, pit), end = eye + d * t.Distance;
-		if (gunTic != level.maptime || gunOf != p)
+		if (gunTic != level.maptime || gunOf != p || gunWas != from)
 		{
-			let g = @P@_Gun(p.player.ReadyWeapon);
+			let g = from ? from : @P@_Gun(p.player.ReadyWeapon); gunWas = from;
 			gunTic = level.maptime; gunOf = p; gunOk = false;
 			if (g)
 			{
-				gunAt = @P@_At.At(p, 0, g.muzzleAt);
+				gunAt = @P@_At.At(p, g.side, g.muzzleAt);
 				Vector3 q = gunAt - eye;
 				FLineTraceData m;                            // not through a wall
 				gunOk = q.Length() < 1 || !p.LineTrace(VectorAngle(q.x, q.y), q.Length(), -asin(clamp(q.z / q.Length(), -1, 1)), TRF_ABSPOSITION | TRF_THRUACTORS, eye.z, eye.x, eye.y, m) || m.HitType == TRACE_HitNone;

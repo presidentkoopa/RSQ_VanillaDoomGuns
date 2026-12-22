@@ -49,7 +49,7 @@ class @P@_At
 		return hand ? p.OffhandPos : p.AttackPos, Dir(p, hand, 0, 0), Dir(p, hand, 90, 0), Dir(p, hand, 0, 90);
 	}
 	// how far the gun points up, in degrees, as it is drawn
-	static play double Pitch(PlayerPawn p) { if (!Good(p, 0)) return -p.pitch; Vector3 d = Dir(p, 0, 0, 0); return asin(clamp(d.z, -1, 1)); }
+	static play double Pitch(PlayerPawn p, int hand = 0) { if (!Good(p, hand)) return -p.pitch; Vector3 d = Dir(p, hand, 0, 0); return asin(clamp(d.z, -1, 1)); }
 	static clearscope Vector3 Round(Vector3 v, double deg) { double c = cos(deg), n = sin(deg); return (v.x * c - v.y * n, v.x * n + v.y * c, v.z); }
 	static clearscope double CmToMap() { return F('vr_vunits_per_meter', 34) * 0.01 * F('vr_weaponScale', 1); }
 	// a model point (cm, controller frame) on the map
@@ -67,10 +67,10 @@ class @P@_At
 		return fw * d.x + lf * d.y + up * d.z;
 	}
 	// a place on the map, in the gun's own frame (cm)
-	static play Vector3 InGun(PlayerPawn p, Vector3 m)
+	static play Vector3 InGun(PlayerPawn p, Vector3 m, int hand = 0)
 	{
 		Vector3 at, fw, lf, up;
-		[at, fw, lf, up] = Axes(p, 0);
+		[at, fw, lf, up] = Axes(p, hand);
 		Vector3 d = m - at;
 		d.z *= PS();
 		d /= CmToMap();

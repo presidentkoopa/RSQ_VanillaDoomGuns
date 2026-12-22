@@ -29,9 +29,9 @@ Every picture here is QuestZDoom itself.
 
 | Gun | In your hands |
 |---|---|
-| Fists | Punch for real, either hand. A steel knuckle on the right |
+| Fists | Punch for real, either hand. Four steel thorns on the right |
 | Chainsaw | Cuts whatever the bar touches |
-| Pistol | Magazine in the grip, working slide |
+| Pistol | Magazine in the grip. Your hand clamps on the slide and rides it back. **Alt fire takes out a second one** for the other hand |
 | Shotgun | Shells one at a time, and three ways to pump it |
 | Super shotgun | Breaks open, throws the empties, two shells slide into the barrels, snaps shut |
 | Chaingun | Ammo box underneath, and a carrying bar for the other hand (the drawing has none: the drum is too fat to hold) |
@@ -62,19 +62,19 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 
 ## Options
 
-**Options > Vanilla Doom VR**, laid out like BD22 VR Weapons: every row has a tip and shows its default.
+**Options > Vanilla Doom VR**: every row says what it does and what it starts on.
 
 ![The options page](pictures/options.jpg)
 
 | | |
 |---|---|
-| **Guns That Reload** | A switch for each. Pistol, shotgun, super shotgun, chaingun and plasma rifle: on. Rocket launcher: off |
-| **Fire Rate** | Unlocked: as fast as you can pull, and the shotgun as soon as it is pumped. Doom: never faster than in 1993 |
-| **Start With** | Pistol, Pistol and Shotgun, or Every Gun |
-| **Reloading** | By hand, by the button, or **off** for classic Doom. Reload gesture, what grabs ammo, where it comes from, shells per insert, the pump, one-hand action |
-| **Combat** | **Ballistics** (None, Low, Max), bullet spread (steady, or Doom's), **True Bullets**, recoil, instant switch |
-| **Weapons** | Tricks, muzzle light, casings |
-| **Test and Debug** | Reload assist, point down angle, True Bullet speed, casing size, rings that show where your hand has to go |
+| **Start** | What a new game puts in your hands: a pistol, two pistols, pistol and shotgun, every gun. The avatar's hands or gloves |
+| **Reloading** | By hand, by a button, or never. How much help you get, what grabs ammo, where it comes from, the pump |
+| **Which Guns Reload** | A switch for each |
+| **Shooting** | Fire rate, effects, accuracy, real bullets, recoil, fast switching |
+| **Extras** | Second pistol, tricks, muzzle light, empty shells |
+
+Every word on it is in [`guns/menu.json`](guns/menu.json).
 
 ## Plays well with
 
@@ -94,13 +94,27 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_Test_5.pk3`](pk3/Vanilla_Doom_VR_Test_5.pk3): load it with your `doom2.wad` or `doom.wad`, and with `RSQ_Avatar.pk3` if you want the body.
+[`pk3/Vanilla_Doom_VR_Test_6.pk3`](pk3/Vanilla_Doom_VR_Test_6.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
 This is a test build, so a new game hands you every gun, loaded, and all the ammo you can carry. For a real game set **Start With** to *Pistol*, as Doom does,
 or *Pistol and Shotgun*. The finished set will start with the pistol.
 
 ## Where it stands (2026-12-22)
 
-**Fifth test build.** What he found playing Test 4:
+**Sixth test build.** What he found playing Test 5:
+
+| What was wrong in Test 5 | Test 6 |
+|---|---|
+| Controllers hit each other putting a magazine in | BD22 VR's own forgiveness: caught from further off, and home at half of the way in |
+| The hand slid about on the pistol's slide | It clamps on from above and rides it |
+| Ammo could not be grabbed with Use alone | Trigger, Grip or Use, that one alone |
+| The spiked fist came apart | One solid fist, the steel built on its fingers. They had been made longer after the knuckles were fitted |
+| The menu read like a manual | Plain words, all in one file |
+
+New: **two pistols**, each with its own trigger, rounds and reload (point one down and pull its trigger).
+
+![A pistol in each hand](pictures/two_pistols.jpg)
+
+Test 5 was for this:
 
 | What was wrong in Test 4 | What it was | Test 5 |
 |---|---|---|
@@ -132,9 +146,7 @@ Before that: the second build was the first to be worn in a headset (PC, Virtual
 
 The robot now also plays a new game with nothing given to it, and measures every moving part from the side. Test 2 fails both.
 
-Not known yet, because only a headset can tell: Test 5 itself, how the new sounds feel, and the frame rate at Max.
-
-Next: **two pistols**, one in each hand, each aiming, firing and reloading on its own.
+Not known yet, because only a headset can tell: Test 6 itself, how the new sounds feel, and the frame rate at Max.
 
 ## Building it
 

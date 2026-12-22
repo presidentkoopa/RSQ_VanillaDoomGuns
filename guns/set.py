@@ -8,6 +8,7 @@ ALL = ['fist', 'chainsaw', 'pistol', 'shotgun', 'ssg', 'chaingun', 'rocket', 'pl
 SET = Set(
     title='Vanilla Doom VR', prefix='VDVR', guns=[importlib.import_module(m).GUN for m in ALL], start=True, fingers=1.25, icon='Shotgun', materials='worn',
     effects=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fx'),
+    menu=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'menu.json'),
     credits='''The guns of Doom 2 by id Software, rebuilt in 3D from the game's own drawings. Every gun and its paint is new; no picture or sound of that
 game is in this file, and it plays the game's own sounds from your doom2.wad.
 The effects (Ballistics): pictures and most of the sounds from PresidentKoopa's RS_CombatFX and RS_Ballistics libraries, chosen, put in register and

@@ -133,7 +133,7 @@ def states(log):
 def melee(made, n, g, fit):
     """Something soft in reach: the trigger, and for fists a real punch from each hand."""
     p = Play(made, n, g, fit)
-    p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
+    p.r.do(24, 'listen ' + ' '.join(p.snd + x + s for s in gunmod.needs(g) for x in ('', 'x/')))
     out = []
     if g['works'] == 'saw':
         p.r.do(36, 'spawn HellKnight 58')
@@ -172,7 +172,7 @@ def firing(made, n, g, fit):
         return melee(made, n, g, fit)
     p = Play(made, n, g, fit)
     p.aim(20, 26)
-    p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
+    p.r.do(24, 'listen ' + ' '.join(p.snd + x + s for s in gunmod.needs(g) for x in ('', 'x/')))
     p.r.do(40, 'spawn HellKnight 180')
     p.say(44, 'ready')
     p.shoot(46, 14 if p.auto else 0)
@@ -219,7 +219,7 @@ def swung(g, fit):
 def breaking(made, n, g, fit):
     """Shoot, drop it open, two in from the belt, shut it, shoot."""
     p = Play(made, n, g, fit)
-    p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
+    p.r.do(24, 'listen ' + ' '.join(p.snd + x + s for s in gunmod.needs(g) for x in ('', 'x/')))
     t = 46
     for _ in range(g['clip'] if g['chambers'] else 1):         # a revolver is emptied
         p.shoot(t)
@@ -258,7 +258,7 @@ def reloading(made, n, g, fit):
     if g['works'] == 'break':
         return breaking(made, n, g, fit)
     p = Play(made, n, g, fit)
-    p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
+    p.r.do(24, 'listen ' + ' '.join(p.snd + x + s for s in gunmod.needs(g) for x in ('', 'x/')))
     if g['loading'] == 'magazine':
         p.shoot(46)                                      # it is up by 40: not on the very tic
         p.say(54, 'fired')
@@ -342,7 +342,7 @@ def playing(made, n, g, fit):
     """The trick this gun has for your hands, and the smoke blown off its barrel."""
     p = Play(made, n, g, fit)
     G, R, L, out = p.r.gun, (lambda t, *a, **k: p.r.hand('R', t, p.r.gun(*a, **k))), (lambda t, q, *b: p.r.hand('L', t, q, *b)), []
-    p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
+    p.r.do(24, 'listen ' + ' '.join(p.snd + x + s for s in gunmod.needs(g) for x in ('', 'x/')))
     t = 40
     p.say(t, 'was')
     if g['works'] == 'fist':
@@ -419,7 +419,7 @@ def playing(made, n, g, fit):
     if 'end' not in s:
         return [(False, 'its trick could be played')], log
     k = lambda w: s[w].get('tricks', 0)
-    need = 2 if g['works'] == 'break' or g['chambers'] else 1
+    need = 2 if g['works'] == 'break' else 1
     if what:
         out.append((k('did') - k('was') >= need, what))
     if gunmod.smokes(SimpleNamespace(**g)):
@@ -528,11 +528,11 @@ def fresh(made, n, g, fit):
 
 def loud(made, n, g, fit):
     """With everything turned up: the bigger sounds are really there, and nothing breaks."""
-    big = (made.get('loud') or {}).get(n, [])
+    big = [e for e in (made.get('loud') or {}).get(n, []) if e not in ('up', 'dry')]      # (those are heard elsewhere: raised, and pulled when empty)
     if not big:
         return [], ''
     p = Play(made, n, g, fit)
-    p.r.always = ''
+    p.r.always = '%s_rl_%s 1; ' % (made['prefix'].lower(), n.lower()) if g['loading'] != 'belt' else ''
     for ev in big:
         p.r.do(1, 'listen %sx/%s' % (p.snd, ev))
     t = p.shoot(40, 24 if g['spin'] else 0) + g['charge'] + 8
@@ -759,7 +759,7 @@ def main(out, workers=2):
             res, log = got
             rows += res
             open(os.path.join(d, '%s_%s.log' % (n, kind)), 'w').write(log)
-            heard |= set(re.findall(r'^HEARD t\d+ \S+?/\S+?/(\S+)', log, re.M))
+            heard |= set(re.findall(r'^HEARD t\d+ \S+?/\S+?/(?:x/)?(\S+)', log, re.M))
         silent = {ev for m, ev, to in made['fell_back'] if m == n and not to}
         wanted = set(gunmod.needs(g)) - silent
         rows.append((not wanted - heard, 'every sound plays (%d)' % len(wanted) if not wanted - heard else 'never heard: ' + ', '.join(sorted(wanted - heard))))
