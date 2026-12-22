@@ -396,7 +396,7 @@ class Hand:
             if arm is not None:                                 # the forearm runs from the hand back along -x
                 if grip.bends:
                     down, back_, off_ = wrist_to(R, arm)
-                    score -= 30 * (1 - off_) + 1.5 * (back_ / 50) ** 2 + 1.5 * (down / 20) ** 2
+                    score -= 30 * (1 - off_) + 12 * (back_ / 50) ** 2 + 4 * (down / 20) ** 2      # a wrist at its limit is no way to hold anything
                 else:
                     score -= 18 * (1 - -R[:, 0] @ arm)
             for fn in four:

@@ -20,6 +20,7 @@ class @P@_Gun : Weapon abstract
 	const SINGLE = 1; const FULLAUTO = 2; const SELECTOR = 3;// modes
 
 	// ---- what the design says (Fit)
+	int boom, echoed; String loud;            // what its shot looks like (fx.zs), and which of its sounds has a bigger one for Ballistics
 	String code, snd, feeds, doom2s;         // its sprites' first three letters; its sounds' path; the ammo it may use, first found wins
 	int loading, works, modes, clipSize, shotDamage, pellets, grabs;
 	double spreadOne, spreadTwo, zeroCm, kickCm, kickDeg, rackCm, boltCm;
@@ -58,8 +59,10 @@ class @P@_Gun : Weapon abstract
 	virtual void Extra(PlayerPawn p) { }
 	virtual clearscope int SpinFrame() { return -1; }
 	override void BeginPlay() { Super.BeginPlay(); Fit(); }
+	int hadOf;                                                  // rounds of its kind he carried before he picked it up
 	override void AttachToOwner(Actor o)
 	{
+		hadOf = !loaded && o && AmmoType1 ? o.CountInv(AmmoType1) : 0;
 		Super.AttachToOwner(o);
 		if (!loaded)
 		{
@@ -69,12 +72,13 @@ class @P@_Gun : Weapon abstract
 			for (int i = 0; i < kinds.Size() && !feed; i++) { Name n = kinds[i]; class<Ammo> c = n; feed = c; }
 			if (loading != BELT)
 			{
-				if (AmmoType1) Fill();                       // a set for Doom: what it holds comes out of what the pickup gave
+				if (AmmoType1) Fill(max(Spare() - hadOf, Spare() / 2));                       // a set for Doom: what it holds comes out of what the pickup gave
 				else { chamber = true; rounds = clipSize; }
 			}
 		}
 	}
-	void Fill() { int n = Take(clipSize); magIn = true; chamber = works != BREAKS && n > 0; rounds = works == BREAKS ? n : max(0, n - 1); }
+	void Fill(int most = 99999) { int n = Take(min(clipSize, most)); magIn = true; chamber = works != BREAKS && n > 0; rounds = works == BREAKS ? n : max(0, n - 1); }
+	void TopUp() { if (phase == IDLE && magIn) { rounds = works == BREAKS ? clipSize : clipSize - 1; chamber = works != BREAKS; } }
 	bool WantsAmmo() { return works == BREAKS ? rounds < clipSize : rounds < clipSize - 1 || !chamber; }
 	bool CanShoot() { return tossing ? false : Direct() ? Any() && !spent && cycle == 0 && rack == 0 : works == BREAKS ? rounds >= max(1, perShot) && rack == 0 : chamber && rack < 0.5; }
 	// no loading at all: it shoots from what you carry, as Doom does
@@ -107,7 +111,7 @@ class @P@_Gun : Weapon abstract
 	{
 		if (n <= 0 || !owner || !feed || Endless()) return;
 		let have = Ammo(owner.FindInventory(feed));
-		if (have) { have.Amount = max(have.Amount, min(have.Amount + n, have.MaxAmount)); return; }
+		if (have) { have.Amount += n; return; }                 // (over the most he can pick up, too: a round out of the gun is never lost)
 		let a = Ammo(Actor.Spawn(feed, owner.pos, NO_REPLACE));
 		if (!a) return;
 		a.ClearCounters(); a.bIgnoreSkill = true; a.Amount = n;
@@ -116,7 +120,8 @@ class @P@_Gun : Weapon abstract
 	void Say(PlayerPawn p, String what, double vol = 1) { Sound s = Heard(what); p.A_StartSound(s, CHAN_AUTO, 0, vol); }
 	// the first Doom has no super shotgun and none of its sounds: there the set's own are heard
 	static clearscope bool Doom1() { return Wads.CheckNumForName("DSDBOPN", Wads.ns_sounds) < 0; }
-	clearscope String Heard(String what) { return snd .. what .. (doom2s.IndexOf("," .. what .. ",") >= 0 && Doom1() ? "_1" : ""); }
+	clearscope bool Louder(String what) { return loud.IndexOf("," .. what .. ",") >= 0 && owner && @P@_At.Opt(PlayerPawn(owner), "ballistics", 2) > 0; }
+	clearscope String Heard(String what) { return Louder(what) ? snd .. "x/" .. what : snd .. what .. (doom2s.IndexOf("," .. what .. ",") >= 0 && Doom1() ? "_1" : ""); }
 
 	// ---- every tic in the hand
 	void Tend(PlayerPawn p)
@@ -129,7 +134,7 @@ class @P@_Gun : Weapon abstract
 		braced = fh && (p.player.WeaponState & WF_TWOHANDSTABILIZED);
 		int b = p.player.cmd.buttons;
 		int with = @P@_At.Opt(p, "grab", 0);                 // what takes hold of things: the trigger, the grip or Use
-		bool trig = with == 1 ? @P@_Game.Grip(p) : with == 2 ? (b & BT_USE) != 0 : (b & (BT_OFFHANDATTACK | BT_OFFHANDALTATTACK)) != 0;
+		bool trig = (b & BT_OFFHANDATTACK) || (with == 1 ? @P@_Game.Grip(p) : with == 2 ? (b & BT_USE) != 0 : (b & BT_OFFHANDALTATTACK) != 0);
 		bool off = trig, press = off && !wasOff;
 		bool rel = b & BT_RELOAD, relPress = (rel && !wasRel) || wantLoad;
 		wantLoad = false;
@@ -143,6 +148,8 @@ class @P@_Gun : Weapon abstract
 		{
 			turnWas = turn;
 			bool go = (b & BT_ATTACK) && (Direct() ? Any() : chamber);
+			if (go && turnBy == 0 && Louder("spinup")) Say(p, "spinup", 0.7);
+			if (!go && turnBy > spinRate * 0.8 && turnBy >= spinRate - 0.01 && Louder("spindown")) Say(p, "spindown", 0.7);
 			turnBy = go ? min(spinRate, turnBy + spinRate / 4) : max(0, turnBy - spinRate / 26);
 			turn += turnBy;
 			if (turn > 3600) { turn -= 3600; turnWas -= 3600; }
@@ -159,7 +166,7 @@ class @P@_Gun : Weapon abstract
 		if (works == PUMP && !Direct())
 		{
 			bool due = pulled || spent || (!chamber && rounds > 0);
-			bool on = byHand && !tossing && @P@_At.Opt(p, "pump", 0) == 0 && due && kick < 0.3 && (phase == IDLE || phase == EMPTY) && (hand - (knobAt - (rack, 0, 0))).Length() < GRAB_PUMP * assist;
+			bool on = byHand && !tossing && @P@_At.Opt(p, "pump", 0) == 0 && due && kick < 0.3 && (phase == IDLE || phase == EMPTY) && (braced || (hand - (knobAt - (rack, 0, 0))).Length() < GRAB_PUMP * assist);      // (held with the grip: the hand is drawn on the pump, so it has the pump)
 			if (on && !racking && !wasOn) @P@_At.Buzz(p, 1, 0.3, 2);
 			if (on && !racking) press = true;
 			off = off || (racking && due) || on;
@@ -184,7 +191,7 @@ class @P@_Gun : Weapon abstract
 
 		// THE HANDLE, SLIDE OR PUMP: worked at any time
 		bool nearMag = loading == MAGAZINE && magIn && (hand - magGrabAt).Length() < (hand - (knobAt - (rack, 0, 0))).Length();      // a pistol's slide is a hand's width from its magazine
-		if (byHand && press && !racking && !nearMag && hasRack && works != BREAKS && (phase == IDLE || phase == EMPTY) && (!Direct() || loading == BELT) && (hand - (knobAt - (rack, 0, 0))).Length() < (works == PUMP ? GRAB_PUMP : GRAB) * assist)
+		if (byHand && press && !racking && !nearMag && hasRack && works != BREAKS && (phase == IDLE || phase == EMPTY) && (!Direct() || loading == BELT) && ((works == PUMP && braced) || (hand - (knobAt - (rack, 0, 0))).Length() < (works == PUMP ? GRAB_PUMP : GRAB) * assist))
 		{
 			racking = true; pulled = false; grabAt = hand.x + rack; press = false;
 			@P@_At.Buzz(p, 1, 0.3, 2);
@@ -192,7 +199,7 @@ class @P@_Gun : Weapon abstract
 		if (racking)
 		{
 			look = works == PUMP ? 4 : 1;
-			if (!off || !byHand || (hand.y - knobAt.y, hand.z - knobAt.z).Length() > LEAVE_HANDLE + (works == PUMP ? 6 : 0)) racking = false;
+			if (!off || !byHand || (!(works == PUMP && braced) && (hand.y - knobAt.y, hand.z - knobAt.z).Length() > LEAVE_HANDLE + (works == PUMP ? 6 : 0))) racking = false;
 			else
 			{
 				double far = works == PUMP ? min(rackCm, PULL_CM) : rackCm;                // a short pull works a long pump
@@ -344,7 +351,7 @@ class @P@_Gun : Weapon abstract
 		switch (phase)
 		{
 		case IDLE:
-			if (relPress && (rounds < clipSize || !magIn) && Any()) { phase = byHand ? DROP : BYSELF; clock = 0; if (magIn) Say(p, "magout"); }
+			if (relPress && (byHand || ((rounds < clipSize || !magIn) && Any()))) { phase = byHand ? DROP : BYSELF; clock = 0; if (magIn) Say(p, "magout"); }
 			else if (byHand && press && magIn && (hand - magGrabAt).Length() < GRAB * assist) { phase = OUTHAND; grabAt = Up(hand); Say(p, "magout", 0.7); @P@_At.Buzz(p, 1, 0.4, 2); }
 			break;
 		case DROP:                                           // the button: it slides out by itself
@@ -530,7 +537,7 @@ class @P@_Gun : Weapon abstract
 		let w = invoker;
 		if (w.Swing(p)) return;
 		// pointed at the floor, the trigger asks for a reload
-		if (@P@_At.Opt(p, "gesture", 1) == 1 && !w.Direct() && w.phase == IDLE && !w.racking && w.WantsAmmo() && !w.opened && w.Any() && @P@_At.Good(p, 0) && p.AttackPitch < -@P@_At.OptF(p, "down", 60))
+		if (@P@_At.Opt(p, "gesture", 1) == 1 && !w.Direct() && w.phase == IDLE && !w.racking && w.WantsAmmo() && !w.opened && w.Any() && @P@_At.Good(p, 0) && @P@_At.Pitch(p) < -@P@_At.OptF(p, "down", 60))
 		{
 			w.wantLoad = true; w.building = 0;
 			player.SetPsprite(PSP_WEAPON, w.FindState("DryHold"));
@@ -579,7 +586,7 @@ class @P@_Gun : Weapon abstract
 			}
 			else A_FireBullets(sx, up + sy, -1, w.shotDamage, puff, (w.dice ? 0 : FBF_NORANDOM) | FBF_EXPLICITANGLE | FBF_NORANDOMPUFFZ);   // -1: one bullet, and the first of a burst is aimed too
 		}
-		if (air) air.taking = null;
+		if (air) { air.taking = null; if (!w.exact) air.Shot(p, w); }
 		if (w.exact)
 		{
 			Vector3 m = @P@_At.At(p, 0, w.muzzleAt), q = @P@_At.At(p, 0, w.muzzleAt + (1000, 0, 0)) - m, e = @P@_At.At(p, 0, w.sightAt) - p.AttackPos;
@@ -606,6 +613,8 @@ class @P@_Gun : Weapon abstract
 			A_StartSound(s, CHAN_WEAPON, CHANF_OVERLAP);
 		}
 		w.building++;
+		let air = @P@_Game(EventHandler.Find("@P@_Game"));
+		if (air) air.Fill(PlayerPawn(self), w, min(1.0, double(w.building) / max(1, w.chargeTics)));
 		if (w.building % 5 == 0) @P@_At.Buzz(PlayerPawn(self), 0, 0.15 + 0.5 * w.building / max(1, w.chargeTics), 5);
 		if (w.building > w.chargeTics) player.SetPsprite(PSP_WEAPON, w.FindState("Shoot"));
 	}
@@ -680,7 +689,8 @@ class @P@_Gun : Weapon abstract
 		if (look >= 3) Wear(p, L_OFF, suit ? "V" : "O", (look == 3 ? 1 : 0) + blue);
 		if (suit && bareFist) { let ps = p.player.FindPSprite(PSP_WEAPON); if (ps) ps.Sprite = GetSpriteIndex("TNT1"); }      // the knuckles are a glove's size
 		Layer(p, L_GLASS, "PartGlass", hasGlass);
-		Layer(p, L_FLASH, "PartFlash", flash > 0, flashTurn);
+		let air = @P@_Game(EventHandler.Find("@P@_Game"));
+		Layer(p, L_FLASH, "PartFlash", flash > 0 && !(air && air.fx), flashTurn);      // (fx.zs has its own, and this one would cut a square out of it)
 		Layer(p, L_HEAT, "PartHeat", hasHeat && heat > 0.01);
 		Layer(p, L_SPIN, "PartSpin", hasSpin, SpinFrame());
 	}
@@ -695,8 +705,12 @@ class @P@_Gun : Weapon abstract
 	}
 
 	// THE ENGINE ASKS EACH FRAME. Its space: x to the left as this model is drawn (Scale -1), y up, z back; cm.
+	// QuestZDoom 17.3 passes ModifyBobPivotLayer3D three numbers too many (hw_weapon.cpp 973), so it is always told layer 0.
+	// It asks for the same layer's place just before, and that one is told right: remembered here.
+	ui int askLayer; ui double askF;
 	override Vector3, Vector3 ModifyBobLayer3D(Vector3 t, Vector3 r, int layer, double f)
 	{
+		askLayer = layer; askF = f;
 		double k = kickWas + (kick - kickWas) * f, bo = boltWas + (bolt - boltWas) * f, ra = rackWas + (rack - rackWas) * f;
 		k *= recoil;
 		t = (0, 0, k * kickCm); r = (0, k * kickDeg, 0);
@@ -751,6 +765,7 @@ class @P@_Gun : Weapon abstract
 	clearscope Vector3 Axle() { return Seen(spinAt); }
 	override Vector3 ModifyBobPivotLayer3D(int layer, double f)
 	{
+		layer = askLayer; f = askF;
 		if (layer == L_SPIN && SpinFrame() < 0) return Axle();
 		if (twirl != 0 && layer != L_HAND) return Pin(trigAt);
 		if (layer != L_HAND && tossWas + (toss - tossWas) * f > 0) return Seen(knobAt);

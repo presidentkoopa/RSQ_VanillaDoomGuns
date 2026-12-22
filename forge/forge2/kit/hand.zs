@@ -29,36 +29,44 @@ class @P@_At
 		return d.xy.Length() < 96 && d.z > -96 && d.z < p.height + 96;
 	}
 	// the controller's place on the map and its axes in room space (fw, left as the model has it, up)
-	static clearscope Vector3, Vector3, Vector3, Vector3 Axes(PlayerPawn p, int hand)
+	// Asked of AttackDir / OffhandDir, which go through the very matrix the gun is drawn with. Not AttackAngle and AttackPitch: on a PC
+	// (gl_openvr.cpp 2531, 2536) those are the bare controller's, while a gun held in both hands is drawn along the line from hand to hand.
+	static play Vector3 Dir(PlayerPawn p, int hand, double yaw, double pitch)
 	{
-		bool ok = Good(p, hand);
-		Vector3 at = ok ? (hand ? p.OffhandPos : p.AttackPos) : p.pos + (0, 0, p.height * 0.7);
-		double yaw = ok ? (hand ? p.OffhandAngle : p.AttackAngle) + 90 : p.angle;
-		double pit = ok ? (hand ? p.OffhandPitch : p.AttackPitch) : -p.pitch;
-		double r = ok ? -(hand ? p.OffhandRoll : p.AttackRoll) : 0;
-		Vector3 fw = (cos(pit) * cos(yaw), cos(pit) * sin(yaw), sin(pit));
-		Vector3 fr = (sin(yaw), -cos(yaw), 0);
-		Vector3 lu = fr cross fw;
-		Vector3 up = lu * cos(r) - fr * sin(r), right = fr * cos(r) + lu * sin(r);
-		return at, fw, ((hand == 0) != LeftHanded()) ? -right : right, up;
+		Vector3 a = hand ? p.OffhandDir(p, p.angle + yaw, p.pitch + pitch) : p.AttackDir(p, p.angle + yaw, p.pitch + pitch);
+		double c = cos(a.y);
+		Vector3 v = (c * cos(a.x), c * sin(a.x), -sin(a.y) * PS());
+		double l = v.Length();
+		return l > 0 ? v / l : (1, 0, 0);
 	}
+	static play Vector3, Vector3, Vector3, Vector3 Axes(PlayerPawn p, int hand)
+	{
+		if (!Good(p, hand))
+		{
+			Vector3 f = (cos(p.pitch) * cos(p.angle), cos(p.pitch) * sin(p.angle), -sin(p.pitch)), l = (-sin(p.angle), cos(p.angle), 0);
+			return p.pos + (0, 0, p.height * 0.7), f, l, f cross l;
+		}
+		return hand ? p.OffhandPos : p.AttackPos, Dir(p, hand, 0, 0), Dir(p, hand, 90, 0), Dir(p, hand, 0, 90);
+	}
+	// how far the gun points up, in degrees, as it is drawn
+	static play double Pitch(PlayerPawn p) { if (!Good(p, 0)) return -p.pitch; Vector3 d = Dir(p, 0, 0, 0); return asin(clamp(d.z, -1, 1)); }
 	static clearscope double CmToMap() { return F('vr_vunits_per_meter', 34) * 0.01 * F('vr_weaponScale', 1); }
 	// a model point (cm, controller frame) on the map
-	static clearscope Vector3 At(PlayerPawn p, int hand, Vector3 cm)
+	static play Vector3 At(PlayerPawn p, int hand, Vector3 cm)
 	{
 		Vector3 at, fw, lf, up;
 		[at, fw, lf, up] = Axes(p, hand);
 		Vector3 r = (fw * cm.x + lf * cm.y + up * cm.z) * CmToMap();
 		return at + (r.x, r.y, r.z / PS());
 	}
-	static clearscope Vector3 Way(PlayerPawn p, int hand, Vector3 d)
+	static play Vector3 Way(PlayerPawn p, int hand, Vector3 d)
 	{
 		Vector3 at, fw, lf, up;
 		[at, fw, lf, up] = Axes(p, hand);
 		return fw * d.x + lf * d.y + up * d.z;
 	}
 	// a place on the map, in the gun's own frame (cm)
-	static clearscope Vector3 InGun(PlayerPawn p, Vector3 m)
+	static play Vector3 InGun(PlayerPawn p, Vector3 m)
 	{
 		Vector3 at, fw, lf, up;
 		[at, fw, lf, up] = Axes(p, 0);

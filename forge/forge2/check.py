@@ -11,7 +11,9 @@ import multiprocessing as mp
 import os
 import pickle
 import re
+import shutil
 import sys
+import zipfile
 from types import SimpleNamespace
 
 from . import gun as gunmod
@@ -35,13 +37,19 @@ def at_gun(point, own=FIST, pitch=30):
 add = lambda a, b, k=1.0: tuple(x + k * y for x, y in zip(a, b))
 
 
+def plain(made):
+    """Doom's own sounds and nothing in the air, so a test hears and sees the gun itself. ('fresh' and 'loud' try it as a player gets it.)"""
+    return '%s_ballistics 0; ' % made['prefix'].lower() if made.get('loud') else ''
+
+
 class Play:
     """One gun, one run: the things a player does, as the robot's hands do them."""
     def __init__(self, made, name, g, fit, start=30):
         self.g, self.fit, self.cls = g, fit, '%s_%s' % (made['prefix'], name)
         self.snd = '%s/%s/' % (made['prefix'].lower(), name.lower())
         self.r = Robot(IWAD, [made['pk3']])
-        for a in g['ammo']:
+        self.r.always = plain(made)
+        for a in g['ammo'] if start != 'new game' else ():
             self.r.do(10, 'give %s 100' % a)
         self.r.do(14, 'right ' + self.cls)
         self.place = self.r.gun()
@@ -454,6 +462,127 @@ def aiming(made, n, g, fit):
     return out, logs
 
 
+def fresh(made, n, g, fit):
+    """AS HE GETS IT: a new game, every gun, nothing given and no setting touched. It shoots, the button lets the magazine go, and it shoots again.
+    (2026-12-22: every other test gave itself a hundred rounds first, and nine guns shared fifty bullets and forty cells: two could not be loaded.)"""
+    p = Play(made, n, g, fit, 'new game')
+    p.say(30, 'start'), p.shoot(40)
+    t = 48 + g['charge']
+    p.say(t, 'fired')
+    out = []
+    if g['loading'] == 'magazine':
+        p.r.press(t + 8, 'reload')
+        p.say(t + 24, 'open')
+        t = p.load(t + 28)
+        if g['rack']:
+            t = p.rack(t + 2)
+    else:
+        t += g['tics'] + 8
+        if g['loading'] == 'shells':
+            p.r.press(t, 'reload' if g['works'] != 'break' else 'reload')
+            t += 60
+    p.say(t + 2, 'ready')
+    log = p.r.run('fresh', t + 4, console='%s_ballistics 2; %s_start 1' % ((made['prefix'].lower(),) * 2), start='notarget')
+    s = states(log)
+    if 'ready' not in s:
+        return [(False, 'a new game could be played with it')], log
+    a, f = s['start'], s['fired']
+    have = lambda q: q.get('rounds', 0) + q.get('chamber', 0)
+    if g['works'] in ('saw', 'fist'):
+        return [(a['main'] == p.cls, 'a new game puts it in the hand')], log
+    if g['loading'] == 'belt':
+        return [(a['spare'] >= 3 * max(1, g['use']) and f['spare'] < a['spare'], 'in a new game it has %d shots, and it shoots' % (a['spare'] // max(1, g['use'])))], log
+    out.append((have(a) >= min(g['clip'], g['clip'] - 1 + (g['works'] != 'break')) and a['spare'] >= g['clip'], 'in a new game it is loaded (%d) with %d to spare' % (have(a), a['spare'])))
+    out.append((have(f) < have(a), 'and it shoots'))
+    if g['loading'] == 'magazine':
+        out.append((s['open']['mag'] == 0 and s['open']['spare'] >= g['clip'], 'the button lets the magazine go, and there is one to put in'))
+        out.append((s['ready']['mag'] == 1 and have(s['ready']) >= g['clip'] - 1, 'and a fresh one goes in (%d)' % have(s['ready'])))
+    return out, log
+
+
+def loud(made, n, g, fit):
+    """With everything turned up: the bigger sounds are really there, and nothing breaks."""
+    big = (made.get('loud') or {}).get(n, [])
+    if not big:
+        return [], ''
+    p = Play(made, n, g, fit)
+    p.r.always = ''
+    for ev in big:
+        p.r.do(1, 'listen %sx/%s' % (p.snd, ev))
+    t = p.shoot(40, 24 if g['spin'] else 2) + g['charge'] + 8
+    if g['loading'] == 'magazine':
+        t = p.load(p.pull_mag(t + 30) + 6)
+        t = p.rack(t + 2) if g['rack'] else t
+    elif g['works'] == 'break':
+        t += 50
+        p.r.press(t, 'reload')
+        p.fit = swung(g, fit)
+        t = p.load(t + 14)
+        p.r.press(t + 6, 'reload')
+        t += 30
+    elif g['loading'] == 'shells':
+        t = p.load(p.rack(t + 4) + 2) if g['rack'] else p.load(t + 10)
+    log = p.r.run('loud', t + 20, console='%s_ballistics 2' % made['prefix'].lower(), sound=True)
+    got = set(re.findall(r'^HEARD t\d+ \S+/x/(\S+)', log, re.M))
+    return [(set(big) <= got, 'turned up, every bigger sound plays (%d)' % len(big) if set(big) <= got else 'turned up, never heard: ' + ', '.join(sorted(set(big) - got)))], log
+
+
+def moving(made, n, g, fit):
+    """THE GUN WHILE IT WORKS, FROM THE SIDE, all of it in view: what turns has to stay on the gun.
+    (2026-12-22: barrels that swung off the gun and barrels that ran round the outside of it went to a player twice. Every test asked the code
+    whether it was open or turning; none looked.)"""
+    import numpy as np
+    from PIL import Image
+    from scipy import ndimage as nd
+    turns = g['works'] == 'break' or g['spin']
+    if g['works'] == 'fist' or not (turns or g['rack'] or g['loading'] == 'magazine'):
+        return [], ''
+    p = Play(made, n, g, fit)
+    side = p.r.gun(.22, .16, -.62, 30, 88, 0)
+    far = (-.5, .9, .5, 30, 0, 0)
+    p.r.hand('R', 0, far), p.r.hand('R', 22, far), p.r.hand('R', 23, side), p.r.hand('L', 0, far)
+    if g['works'] == 'break':
+        p.r.press(36, 'attack', 2), p.r.press(96, 'reload', 3)
+        end, a, b = 116, 90, 112
+    elif g['spin']:
+        p.r.press(36, 'attack', 14)
+        end, a, b = 74, 30, 54
+    elif g['loading'] == 'magazine':
+        p.r.press(36, 'reload', 3)
+        end, a, b = 50, 30, 41
+    else:
+        p.r.press(36, 'attack', 3)
+        end, a, b = 82, 30, 60
+    lo = made['prefix'].lower()
+    con = '%s_ballistics 0; %s_casings 0; %s_tricks 0; ' % (lo, lo, lo) + ('%s_pump 1; ' % lo if g['works'] == 'pump' else '')
+    log, f = p.r.run('moving', end, pictures=600, console=con, slow=.2, slow_at=16)
+    try:
+        T = np.array([os.path.getmtime(q) for q in f])
+        tic = end - (T[-1] - T) * 35 * .2
+        im = lambda t: np.asarray(Image.open(f[int(np.argmin(abs(tic - t)))]).convert('RGB'), np.int16)[60:540, 30:570]
+        strip = [im(t) for t in np.linspace(a, end - 1, 8)]
+        W = Image.fromarray(np.vstack([np.hstack(strip[:4]), np.hstack(strip[4:])]).astype(np.uint8))
+        path = os.path.join(os.path.dirname(made['pk3']), 'check', 'moving_%s.png' % n.lower())
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        W.resize((W.width * 3 // 4, W.height * 3 // 4)).save(path)
+        if not turns:
+            return [], log
+        bg = im(20)
+        mask = lambda t: nd.binary_opening(abs(im(t) - bg).max(2) > 26)
+        rest, work = mask(a), [mask(t) for t in (np.linspace(b - 4, b + 2, 4) if g['works'] == 'break' else np.linspace(b, b + 10, 6))]
+        if rest.sum() < 800:
+            return [(False, 'its moving parts could be looked at from the side')], log
+        whole = min(np.sort(nd.sum(m, *(lambda q: (q[0], range(1, q[1] + 1)))(nd.label(nd.binary_dilation(m, iterations=2)))))[-1] / max(1, m.sum()) for m in work)
+        rows = [(whole > .93, 'while it works it stays in one piece (%.0f%% of it holds together, from the side)' % (100 * min(1, whole)))]
+        if g['spin']:
+            tall = lambda m: np.ptp(np.where(m.any(1))[0])
+            r = max(tall(m) for m in work) / tall(rest)
+            rows.append((r < 1.07, 'its barrels turn on their own axle: the gun stands %.0f%% as tall turning as still' % (100 * r)))
+        return rows, log
+    finally:
+        shutil.rmtree(os.path.dirname(os.path.dirname(f[-1])), ignore_errors=True)
+
+
 def pictures(made, n, g, fit, which):
     p = Play(made, n, g, fit)
     if which == 0:                                            # both hands on it, shooting
@@ -500,10 +629,14 @@ def static(made, n, g):
 
 def whole(made):
     """The set in a game: what a player starts with, and what lies on the floor, are its guns and not Doom's."""
+    raw = [os.path.basename(f) for z in (zipfile.ZipFile(made['pk3']),) for f in z.namelist() if f.endswith('.zs') and re.search(r'^[^/\n]*\bp\.(Attack|Offhand)(Angle|Pitch|Roll)\b', z.read(f).decode(errors='replace'), re.M)]
+    # (2026-12-22: on a PC those are the bare controller's, not the drawn gun's, once two hands hold it: a pump that worked here could not be found there)
+    first = [(not raw, 'a hand is asked for by AttackDir and OffhandDir, as the gun is drawn%s' % (': not in ' + ', '.join(raw) if raw else ''))]
     guns = {'%s_%s' % (made['prefix'], n): dict(g)['replaces'] for n, g in made['set'] if dict(g).get('replaces')}
     if not guns:
-        return []
+        return first
     r = Robot(IWAD, [made['pk3']])
+    r.always = plain(made)
     r.hand('R', 0, r.gun()), r.hand('L', 0, at_gun(AWAY))
     r.do(2, 'say start')
     for i, k in enumerate(guns.values()):
@@ -512,8 +645,8 @@ def whole(made):
     log = r.run('whole', 40, console='%s_start 0' % made['prefix'].lower())
     s, floor = states(log), re.findall(r'^ROBOT   (\S+) hp', log, re.M)
     if 'floor' not in s:
-        return [(False, 'a new game could be played')]
-    out = [(sorted(floor) == sorted(guns), 'on the floor, %d of %d are ours' % (len(set(floor) & set(guns)), len(guns)))]
+        return first + [(False, 'a new game could be played')]
+    out = first + [(sorted(floor) == sorted(guns), 'on the floor, %d of %d are ours' % (len(set(floor) & set(guns)), len(guns)))]
     if 'Pistol' in guns.values():
         a = s['floor']
         out.append((a['main'] in guns and a.get('rounds', 0) + a.get('chamber', 0) + a.get('spare', 0) == 50, 'a new game starts with our pistol and 50 bullets (%s, %d)' % (a['main'], a.get('rounds', 0) + a.get('chamber', 0) + a.get('spare', 0))))
@@ -538,7 +671,7 @@ def main(out, workers=2):
     jobs, guns = [], dict(made['set'])
     for n, g in guns.items():
         g['two'] = 'support' in made['report'][n]['hands']
-        jobs += [(k, made, n, g, made['fits'][n]) for k in ('firing', 'reloading', 'button', 'aiming')]
+        jobs += [(k, made, n, g, made['fits'][n]) for k in ('firing', 'reloading', 'button', 'aiming', 'fresh', 'moving', 'loud')]
         jobs += [('playing', made, n, g, made['fits'][n])]
         jobs += [('one_hand', made, n, g, made['fits'][n])] * (g['works'] == 'pump')
         jobs += [('pictures', made, n, g, made['fits'][n], w) for w in (0, 1)]
@@ -577,6 +710,8 @@ def main(out, workers=2):
             pic = os.path.join(d, 'pictures_%s.png' % n.lower())
             shots(frames, pic)
             text.append('  LOOK  %s' % pic)
+        if os.path.exists(os.path.join(d, 'moving_%s.png' % n.lower())):
+            text.append('  LOOK  %s' % os.path.join(d, 'moving_%s.png' % n.lower()))
     rows = whole(made)
     text += ['The set in a game'] * bool(rows)
     for ok, what in rows:

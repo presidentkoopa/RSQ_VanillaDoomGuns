@@ -76,7 +76,9 @@ class Robot:
         self.presses += [(tic, '+' + button), (tic + tics, '-' + button)]
         return self
 
-    def run(self, name, tics, pictures=0, console='', slow=.12, every=1, secs=280, start='god; notarget', sound=False):
+    always = ''                                                 # said at the start of every run
+
+    def run(self, name, tics, pictures=0, console='', slow=.12, every=1, secs=280, start='god; notarget', sound=False, slow_at=3):
         d = tempfile.mkdtemp(prefix='robot_')
         pk = os.path.join(d, 'robot.pk3')
         with zipfile.ZipFile(pk, 'w') as z:
@@ -88,16 +90,18 @@ class Robot:
         log, shots = os.path.join(d, name + '.log'), os.path.join(d, 'shots')
         ini = os.path.join(d, 'robot.ini')                      # its own settings, so no test leaves one behind for the next
         clean = os.path.join(self.rig, 'config', 'clean.ini')
-        shutil.copy(clean if os.path.exists(clean) else os.path.join(self.rig, 'config', 'qzdoom.ini'), ini)
+        shutil.copy(os.environ.get('F2_INI') or (clean if os.path.exists(clean) else os.path.join(self.rig, 'config', 'qzdoom.ini')), ini)      # F2_INI: a player's own settings
         env = dict(os.environ, EGL_PLATFORM='surfaceless', LIBGL_ALWAYS_SOFTWARE='1', ALSOFT_DRIVERS='null', QZ_RES=str(pictures or 160))
         if pictures:
             os.makedirs(shots)
             env.update(QZ_DUMP_EVERY=str(every), QZ_DUMP_DIR=shots)
+        console = self.always + console
         chain, now = [console] if console else [], 0
-        for t, c in sorted(self.presses) + [(tics, 'quit')]:
+        # slow motion, set once the game is running: set any earlier it is put back to 1, and there are only a few pictures a second
+        for t, c in sorted(self.presses + ([(slow_at, 'i_timescale %g' % slow)] if pictures else []), key=lambda x: x[0]) + [(tics, 'quit')]:
             chain += (['wait %d' % (t - now)] if t > now else []) + [c]
             now = max(now, t)
-        script = '%s; screenblocks 12; crosshair 0; %s%s' % (start, 'i_timescale %g; ' % slow if pictures else 'qz_hz 72; ', '; '.join(chain))
+        script = '%s; screenblocks 12; crosshair 0; %s%s' % (start, '' if pictures else 'qz_hz 72; ', '; '.join(chain))
         cmd = ['timeout', str(secs), os.path.join(self.rig, 'qz'), '-iwad', self.iwad, '-config', ini, '-file', *self.files, pk, *([] if sound else ['-nosound']), *(['-warp', '1'] if doom2(self.iwad) else ['+map', 'map01']), '-skill', '3',
                '+logfile', log, '+' + script]
         out = subprocess.run(cmd, cwd=self.rig, env=env, capture_output=True, text=True, errors='replace')

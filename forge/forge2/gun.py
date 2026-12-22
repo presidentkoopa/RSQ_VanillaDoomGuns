@@ -35,10 +35,11 @@ MIR = np.array([1, -1, 1.0])
 # where a handle runs in the hand, and where the fist is from the controller: the RSQ saber's seat, the same for every weapon
 GRIP = np.array([-1.5, 0.0, -4.2])
 HOLD = np.array([1.05, 3.1, 0.0])
-_u = math.radians(50.339)
+# the hand with no gun in it: held as the gun hand is, a handle nearly upright in it and the forearm level behind it (it was the saber's: 40 degrees down, the wrist in the air)
+_u, FREE_BEND = math.radians(78), 12
 _k, _f = np.array([math.cos(_u), 0, math.sin(_u)]), np.array([math.sin(_u), 0, -math.cos(_u)])
 HAND = np.array([_f, np.cross(_k, _f), _k]).T
-UNDER = dict(hand='L', up=(1, 0, 0), ahead=(0, -.97, .25), arm=(-.76, .30, -.58), bends=True)      # a support hand: palm up under a forend, the forearm back to the elbow
+UNDER = dict(hand='L', up=(1, 0, 0), ahead=(0, -.80, .60), arm=(-.72, .36, -.59), bends=True)      # a support hand: it comes up into the forend from the elbow below, palm under it, the wrist nearly straight
 
 
 @dataclass
@@ -121,6 +122,7 @@ class Set:
     fingers: float = 1.0            # how long the gloves' finger bones are drawn (Hand.lengthen)
     avatar: bool = False            # the avatar's hands were made for it too (set while building)
     icon: str = ''                  # the gun that stands beside its menu
+    effects: str = ''               # a folder of pictures and sounds for kit/fx.zs (examples/vanilla/fx, made by fx_make.py): flashes, smoke, hits, and the Ballistics setting
     start: bool = True              # the guns are given when a game starts, unless the player says no
 
 
@@ -528,12 +530,13 @@ def settings(s):
         ('Reloading',),
         ('VR Reloading', 'reload', 'int', 0, 'Rel', 'By Hand: take a fresh magazine or shells and load the gun yourself. Automatic: the reload button does it all. Off: no reloading, as in classic Doom.', loads),
         ('Reload Gesture', 'gesture', 'int', 1, 'Ges', 'The move that reloads a gun: point it down and pull its trigger.', loads),
-        ('Grab Ammo With', 'grab', 'int', 0, 'Grab', 'Which button your free hand uses to take hold of ammo, a magazine or the pump.', loads),
+        ('Grab Ammo With', 'grab', 'int', 0, 'Grab', 'Which button your free hand uses to take hold of ammo, a magazine or the pump. The trigger always works.', loads),
         ('Magazine From', 'pouch', 'int', 0, 'Pouch', 'Where your free hand can take fresh ammo: Anywhere away from the gun, or Low, down by your belt.', loads),
         ('Shells Per Insert', 'shells', 'int', 1, 'Num', 'How many shells or rockets one push loads, so a gun fills in fewer pushes. Every one still comes from your ammo.', [g for g in loads if g.loading == 'shells']),
         ('Shotgun Pump', 'pump', 'int', 0, 'Pump', 'By Hand: after a shot, put your free hand on the pump and move it back and forward, no button needed. Automatic: the gun pumps itself.', by('pump')),
         ('One-Hand Action', 'flick', 'int', 2, 'One', 'Snap: jerk a pump gun down and up to pump it, or snap a gun that breaks open down to open it and up to shut it. Toss: jerk a pump gun up, catch it by the pump, and jerk again.', by('pump', 'break')),
         ('Combat',),
+        ('Ballistics', 'ballistics', 'int', 2, 'Fx', 'How big a shot is. Max: big gun sounds, fire, smoke, sparks and echoes, and walls that break up like what they are made of. Low: a little of each. None: as Doom had it.', s.effects),
         ('Bullet Spread', 'spread', 'int', 0, 'Spr', 'Steady: single bullets go where you point, and a second hand on the gun steadies them more. Doom: they scatter as they did in 1993. Shotguns always spread as in Doom.', [g for g in s.guns if g.scatter[0] and g.pellets == 1]),
         ('True Bullets', 'bullets', 'bool', 0, 'OnOff', 'Your shots fly as real bullets with glowing tails, and hit what they meet. Damage and spread stay the same. Off: they land the instant you fire, as in Doom.', [g for g in s.guns if g.flash and not g.missile]),
         ('Recoil', 'recoil', 'float', 1.0, (0, 2, .1, 1), 'How hard a gun kicks up in your hand when it fires. 0 is not at all.', True),
@@ -555,7 +558,7 @@ def settings(s):
         ('Show Capture Zones', 'zones', 'bool', 0, 'OnOff', 'Draws rings where your free hand has to go: green on the pump or slide, blue on the magazine, gold where ammo goes in.', loads),
         ('Print Reload Steps', 'steps', 'bool', 0, 'OnOff', 'Prints each reload step to the console.', loads),
     ]
-    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Grip'), (2, 'Use Key')),
+    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
                   Pouch=((0, 'Anywhere'), (1, 'Low')), Num=tuple((i, str(i)) for i in (1, 2, 3, 4)), Spr=((0, 'Steady'), (1, 'Doom')), OnOff=((0, 'Off'), (1, 'On')))
     cv, used, tips = [], set(), []
 
@@ -702,11 +705,11 @@ class Pk3:
         TH = lambda c, o: handmod.THUMB.index((c, o))
         poses = dict(open=dict(thumb=(5, 5, 5, TH(15, 10)), index=(7, 9, 7), middle=(9, 12, 8), ring=(11, 13, 9), pinky=(11, 12, 9)),
                      fist=dict(thumb=(18, 20, 16, TH(30, 0)), index=(32, 34, 30), middle=(34, 36, 32), ring=(35, 37, 33), pinky=(35, 37, 33)))
-        keep = os.path.join(self.work, 'free_%s%s%s' % (g.style, ''.join(_long(g.hand)[:1]), '_draft' if self.draft else ''))
+        keep = os.path.join(self.work, 'free2_%s%s%s' % (g.style, ''.join(_long(g.hand)[:1]), '_draft' if self.draft else ''))
         os.makedirs(keep, exist_ok=True)
         jobs = []
         for nm, c in poses.items():
-            P = g.pose(c, 24)
+            P = g.pose(c, FREE_BEND)
             mesh.write_md3_tris(os.path.join(self.M, 'free_%s.md3' % nm), [(a, (v @ HAND.T + off)[None], (n @ HAND.T)[None], uv, tr) for a, v, n, uv, tr in P], 'free_%s.png' % nm)
             f = os.path.join(keep, 'free_%s.png' % nm)
             if not os.path.exists(f):
@@ -795,7 +798,7 @@ class Pk3:
         if 'mag' in st:
             (Rm, tm), cm, left, _ = st['mag']
             off = GRIP - HAND @ HOLD
-            S = self.gh.pose(cm, 24)
+            S = self.gh.pose(cm, FREE_BEND)
             mesh.write_md3_tris(os.path.join(self.M, n + '_free_mag.md3'), [(a, (v @ HAND.T + off)[None], (nn @ HAND.T)[None], uv, tr) for a, v, nn, uv, tr in S], 'x')
             shutil.copy(os.path.join(work, 'hand_mag.png'), os.path.join(self.M, n + '_hand_mag.png'))
             A = HAND @ Rm.T
@@ -857,6 +860,9 @@ class Pk3:
         L += ['perShot = %d; chargeTics = %d; wideDeg = %.3f; highDeg = %.3f; dice = %s;' % (g.use, g.charge, *g.scatter, 'true' if g.dice else 'false')]
         L += ['bareFist = %s;' % ('true' if g.works == 'fist' else 'false')]
         L += ["trick = '%s'; smokes = %s; trigAt = %s;" % (g.trick or 'None', 'true' if smokes(g) else 'false', vec(np.array(g.grips['main'].trigger or (0, 0, 0), float) + self.shift))]
+        BOOM = dict(rocket=4, plasma=5, bfg=6)
+        L += ['boom = %d;' % (next((v for k, v in BOOM.items() if k in g.missile.lower()), 4) if g.missile else 2 if g.works == 'break' else 1 if g.pellets > 1 else 3 if g.spin else 0),
+              'loud = ",%s,";' % ','.join(k.split('/')[1] for k in self.fx()['sounds'] if k.split('/')[0] == n and k not in ('plasma/hit', 'bfg/boom'))]
         L += ['doom2s = ",%s,";' % ','.join(ev for ev in needs(g) if any(('/%s_1 ' % ev) in x and ('/%s/' % n) in x for x in self.snd))]
         if g.spin:
             L += ['spinRate = %.2f; spinAt = %s;' % (g.spin[1], vec(np.array(g.spin[0], float) + self.shift))]
@@ -885,6 +891,9 @@ class Pk3:
                     self.snd.append('%s/doom1/%s "sounds/doom1_%s.wav"' % (self.p, to, to))
                 self.snd.append('$alias %s/%s/%s_1 %s/doom1/%s' % (self.p, n, ev, self.p, to))
             name, files = '%s/%s/%s' % (self.p, n, ev), g.sounds.get(ev)
+            if ev == 'case' and not files and self.s.effects:
+                self.snd.append('$alias %s %s/fx/case_%s' % (name, self.p, 'shell' if g.works in ('pump', 'break') else 'medium' if g.spin else 'small'))
+                continue
             if isinstance(files, str) and files.startswith('doom:'):              # one of the game's own, by its SNDINFO name
                 self.snd.append('$alias %s %s' % (name, files[5:]))
                 continue
@@ -914,12 +923,43 @@ class Pk3:
             if ev in ('case', 'tick'):
                 self.snd.append('$limit %s 5' % name)
 
+    def fx(self):
+        import json
+        return json.load(open(os.path.join(self.s.effects, 'fx.json'))) if self.s.effects else dict(pictures={}, sounds={})
+
+    def effects(self, w):
+        """The pictures of kit/fx.zs as textures, its flipbooks, and its sounds: <gun>/<event> is that gun's bigger sound, the rest are fx/<name>."""
+        F, SP, anim, guns = self.fx(), letters(self.s), [], {g.name.lower() for g in self.s.guns}
+        if not self.s.effects:
+            return
+        os.makedirs(os.path.join(self.dir, 'textures'), exist_ok=True)
+        os.makedirs(os.path.join(self.dir, 'sounds', 'fx'), exist_ok=True)
+        for code, (n, tics) in F['pictures'].items():
+            nm = [SP + 'X%s%02d' % (code, i) for i in range(n)]
+            for i, x in enumerate(nm):
+                shutil.copy(os.path.join(self.s.effects, '%s%02d.png' % (code, i)), os.path.join(self.dir, 'textures', x + '.png'))
+            if tics:
+                anim.append('texture %s\n' % nm[0] + ''.join('\tpic %s tics %d\n' % (x, tics) for x in nm))
+        w('ANIMDEFS.txt', '\n'.join(anim))
+        for name, files in F['sounds'].items():
+            g, _, ev = name.partition('/')
+            to = '%s/%s/x/%s' % (self.p, g, ev) if g in guns and name != 'plasma/hit' and name != 'bfg/boom' else '%s/fx/%s' % (self.p, name)
+            for i, f in enumerate(files):
+                shutil.copy(os.path.join(self.s.effects, f), os.path.join(self.dir, 'sounds', 'fx', f))
+                self.snd.append('%s%s "sounds/fx/%s"' % (to, i if len(files) > 1 else '', f))
+            if len(files) > 1:
+                self.snd.append('$random %s { %s }' % (to, ' '.join(to + str(i) for i in range(len(files)))))
+            if ev == 'fire':
+                self.snd += ['$limit %s 0' % to, '$pitchset %s 0.97 1.03' % to]
+            elif name.startswith(('hit', 'whine', 'case')):
+                self.snd += ['$limit %s 6' % to, '$pitchset %s 0.92 1.08' % to]
+
     def finish(self, out):
         P, p, SP = self.s.prefix, self.p, letters(self.s)
         w = lambda f, t: open(os.path.join(self.dir, f), 'w', newline='\n').write(t)
         names = [x.name for x in self.s.guns]
-        stamp = lambda t: t.replace('@P@', P).replace('@p@', p).replace('@S@', SP).replace('@GUNS@', ', '.join('"%s_%s"' % (P, x) for x in names)).replace('@COUNT@', str(len(names))).replace('@SUIT@', 'true' if self.sg else 'false')
-        files = [(f, open(os.path.join(KIT, f)).read()) for f in ('menu.zs', 'hand.zs', 'gun.zs', 'tricks.zs', 'melee.zs', 'extras.zs', 'bullets.zs')] + self.zs
+        stamp = lambda t: t.replace('@P@', P).replace('@p@', p).replace('@S@', SP).replace('@GUNS@', ', '.join('"%s_%s"' % (P, x) for x in names)).replace('@COUNT@', str(len(names))).replace('@SUIT@', 'true' if self.sg else 'false').replace('@FX@', 'true' if self.s.effects else 'false')
+        files = [(f, open(os.path.join(KIT, f)).read()) for f in ('menu.zs', 'hand.zs', 'gun.zs', 'tricks.zs', 'melee.zs', 'extras.zs', 'bullets.zs', 'fx.zs')] + self.zs
         for f, t in files:
             w('zscript/%s_%s' % (p, f), stamp(t))
         w('zscript.txt', 'version "4.14"\n' + ''.join('#include "zscript/%s_%s"\n' % (p, f) for f, _ in files))
@@ -932,6 +972,7 @@ class Pk3:
         tracer_picture(os.path.join(self.dir, 'graphics', self.p, 'tracer.png'))
         if any(self.gl):
             w('GLDEFS.txt', '// Written by forge2/gun.py: do not edit.\n' + '\n'.join(x for x in self.gl if x))
+        self.effects(w)
         w('SNDINFO.txt', '\n'.join(self.snd) + '\n')
         # the guns' pictures are loaded with the map, not the first time one is drawn (that would be a hitch in the headset)
         load = ['%s_%s' % (P, x.name) for x in self.s.guns] + ['%s_%sMag' % (P, x.name) for x in self.s.guns if x.loading == 'magazine'] + ['%s_%sCasing' % (P, x.name) for x in self.s.guns if x.port] + [P + '_FreeHand']
@@ -1066,7 +1107,7 @@ def make(design, out, draft=False, only=None, test=True, materials=None):
     pk3 = os.path.join(out, s.title.replace(' ', '_') + '.pk3')
     pk.finish(pk3)
     pickle.dump(dict(set=[(g.name, {k: v for k, v in vars(g).items() if k not in ('build', 'grips')}) for g in s.guns], prefix=s.prefix, title=s.title, pk3=pk3, fits=pk.fits,
-                     report=report, fell_back=pk.fell_back), open(os.path.join(work, 'made.pkl'), 'wb'))
+                     report=report, fell_back=pk.fell_back, loud={g.name: [k.split('/')[1] for k in pk.fx()['sounds'] if k.split('/')[0] == g.name.lower() and k not in ('plasma/hit', 'bfg/boom')] for g in s.guns} if s.effects else {}), open(os.path.join(work, 'made.pkl'), 'wb'))
     print('%s  %d KB' % (pk3, os.path.getsize(pk3) // 1024))
     for n, ev, to in pk.fell_back:
         print('   %s has no %s sound of its own: %s' % (n, ev, 'Doom\'s ' + to if to else 'silent'))

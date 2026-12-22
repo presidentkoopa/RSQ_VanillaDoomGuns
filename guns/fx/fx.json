@@ -1,0 +1,360 @@
+{
+ "pictures": {
+  "SG": [
+   12,
+   4
+  ],
+  "SK": [
+   12,
+   5
+  ],
+  "D1": [
+   12,
+   3
+  ],
+  "D2": [
+   12,
+   3
+  ],
+  "F1": [
+   16,
+   2
+  ],
+  "F2": [
+   16,
+   2
+  ],
+  "MU": [
+   18,
+   3
+  ],
+  "F4": [
+   8,
+   1
+  ],
+  "EC": [
+   8,
+   1
+  ],
+  "LX": [
+   10,
+   2
+  ],
+  "P6": [
+   12,
+   2
+  ],
+  "P9": [
+   4,
+   2
+  ],
+  "GB": [
+   7,
+   2
+  ],
+  "GL": [
+   4,
+   3
+  ],
+  "RD": [
+   6,
+   2
+  ],
+  "SP": [
+   7,
+   1
+  ],
+  "WI": [
+   8,
+   3
+  ],
+  "ST": [
+   4,
+   0
+  ],
+  "SU": [
+   4,
+   0
+  ],
+  "KB": [
+   1,
+   0
+  ],
+  "KT": [
+   1,
+   0
+  ],
+  "KE": [
+   1,
+   0
+  ],
+  "CH": [
+   4,
+   0
+  ],
+  "CL": [
+   4,
+   0
+  ],
+  "SL": [
+   4,
+   0
+  ],
+  "GS": [
+   4,
+   0
+  ],
+  "GW": [
+   1,
+   0
+  ],
+  "DT": [
+   1,
+   0
+  ],
+  "RG": [
+   1,
+   0
+  ]
+ },
+ "sounds": {
+  "pistol/fire": [
+   "pistol_fire_0.ogg",
+   "pistol_fire_1.ogg",
+   "pistol_fire_2.ogg"
+  ],
+  "shotgun/fire": [
+   "shotgun_fire_0.ogg",
+   "shotgun_fire_1.ogg",
+   "shotgun_fire_2.ogg",
+   "shotgun_fire_3.ogg"
+  ],
+  "super/fire": [
+   "super_fire_0.ogg",
+   "super_fire_1.ogg",
+   "super_fire_2.ogg"
+  ],
+  "chaingun/fire": [
+   "chaingun_fire_0.ogg",
+   "chaingun_fire_1.ogg",
+   "chaingun_fire_2.ogg"
+  ],
+  "rocket/fire": [
+   "rocket_fire_0.ogg",
+   "rocket_fire_1.ogg",
+   "rocket_fire_2.ogg",
+   "rocket_fire_3.ogg"
+  ],
+  "bfg/fire": [
+   "bfg_fire_0.ogg",
+   "bfg_fire_1.ogg",
+   "bfg_fire_2.ogg"
+  ],
+  "plasma/fire": [
+   "plasma_fire_0.ogg",
+   "plasma_fire_1.ogg",
+   "plasma_fire_2.ogg"
+  ],
+  "boom": [
+   "boom_0.ogg",
+   "boom_1.ogg",
+   "boom_2.ogg"
+  ],
+  "roll": [
+   "roll_0.ogg",
+   "roll_1.ogg",
+   "roll_2.ogg"
+  ],
+  "plasma/hit": [
+   "plasma_hit_0.ogg",
+   "plasma_hit_1.ogg",
+   "plasma_hit_2.ogg",
+   "plasma_hit_3.ogg"
+  ],
+  "bfg/boom": [
+   "bfg_boom_0.ogg",
+   "bfg_boom_1.ogg"
+  ],
+  "pistol/magout": [
+   "pistol_magout_0.ogg"
+  ],
+  "pistol/magin": [
+   "pistol_magin_0.ogg"
+  ],
+  "pistol/rack": [
+   "pistol_rack_0.ogg"
+  ],
+  "pistol/close": [
+   "pistol_close_0.ogg"
+  ],
+  "chaingun/magout": [
+   "chaingun_magout_0.ogg"
+  ],
+  "chaingun/magin": [
+   "chaingun_magin_0.ogg"
+  ],
+  "chaingun/spinup": [
+   "chaingun_spinup_0.ogg"
+  ],
+  "chaingun/spindown": [
+   "chaingun_spindown_0.ogg"
+  ],
+  "shotgun/magin": [
+   "shotgun_magin_0.ogg",
+   "shotgun_magin_1.ogg",
+   "shotgun_magin_2.ogg",
+   "shotgun_magin_3.ogg"
+  ],
+  "super/magin": [
+   "super_magin_0.ogg"
+  ],
+  "super/rack": [
+   "super_rack_0.ogg"
+  ],
+  "super/close": [
+   "super_close_0.ogg"
+  ],
+  "plasma/magout": [
+   "plasma_magout_0.ogg"
+  ],
+  "plasma/magin": [
+   "plasma_magin_0.ogg"
+  ],
+  "rocket/magin": [
+   "rocket_magin_0.ogg"
+  ],
+  "hit/stone": [
+   "hit_stone_0.ogg",
+   "hit_stone_1.ogg",
+   "hit_stone_2.ogg",
+   "hit_stone_3.ogg",
+   "hit_stone_4.ogg",
+   "hit_stone_5.ogg",
+   "hit_stone_6.ogg",
+   "hit_stone_7.ogg",
+   "hit_stone_8.ogg",
+   "hit_stone_9.ogg",
+   "hit_stone_10.ogg"
+  ],
+  "hit/metal": [
+   "hit_metal_0.ogg",
+   "hit_metal_1.ogg",
+   "hit_metal_2.ogg",
+   "hit_metal_3.ogg",
+   "hit_metal_4.ogg",
+   "hit_metal_5.ogg",
+   "hit_metal_6.ogg",
+   "hit_metal_7.ogg",
+   "hit_metal_8.ogg",
+   "hit_metal_9.ogg",
+   "hit_metal_10.ogg",
+   "hit_metal_11.ogg"
+  ],
+  "hit/electric": [
+   "hit_electric_0.ogg",
+   "hit_electric_1.ogg",
+   "hit_electric_2.ogg",
+   "hit_electric_3.ogg",
+   "hit_electric_4.ogg"
+  ],
+  "hit/glass": [
+   "hit_glass_0.ogg",
+   "hit_glass_1.ogg",
+   "hit_glass_2.ogg"
+  ],
+  "whine": [
+   "whine_0.ogg",
+   "whine_1.ogg",
+   "whine_2.ogg",
+   "whine_3.ogg",
+   "whine_4.ogg",
+   "whine_5.ogg",
+   "whine_6.ogg",
+   "whine_7.ogg",
+   "whine_8.ogg",
+   "whine_9.ogg",
+   "whine_10.ogg",
+   "whine_11.ogg",
+   "whine_12.ogg",
+   "whine_13.ogg",
+   "whine_14.ogg",
+   "whine_15.ogg"
+  ],
+  "case_small": [
+   "case_small_0.ogg",
+   "case_small_1.ogg",
+   "case_small_2.ogg",
+   "case_small_3.ogg",
+   "case_small_4.ogg",
+   "case_small_5.ogg",
+   "case_small_6.ogg",
+   "case_small_7.ogg",
+   "case_small_8.ogg"
+  ],
+  "case_medium": [
+   "case_medium_0.ogg",
+   "case_medium_1.ogg",
+   "case_medium_2.ogg",
+   "case_medium_3.ogg",
+   "case_medium_4.ogg",
+   "case_medium_5.ogg",
+   "case_medium_6.ogg",
+   "case_medium_7.ogg",
+   "case_medium_8.ogg"
+  ],
+  "case_shell": [
+   "case_shell_0.ogg",
+   "case_shell_1.ogg",
+   "case_shell_2.ogg",
+   "case_shell_3.ogg",
+   "case_shell_4.ogg",
+   "case_shell_5.ogg",
+   "case_shell_6.ogg",
+   "case_shell_7.ogg",
+   "case_shell_8.ogg"
+  ],
+  "tail/pistol_int": [
+   "tail_pistol_int_0.ogg"
+  ],
+  "tail/pistol_ext": [
+   "tail_pistol_ext_0.ogg"
+  ],
+  "tail/shotgun_int": [
+   "tail_shotgun_int_0.ogg"
+  ],
+  "tail/shotgun_ext": [
+   "tail_shotgun_ext_0.ogg"
+  ],
+  "tail/super_int": [
+   "tail_super_int_0.ogg"
+  ],
+  "tail/super_ext": [
+   "tail_super_ext_0.ogg"
+  ],
+  "tail/chaingun_int": [
+   "tail_chaingun_int_0.ogg"
+  ],
+  "tail/chaingun_ext": [
+   "tail_chaingun_ext_0.ogg"
+  ],
+  "tail/rocket_int": [
+   "tail_rocket_int_0.ogg"
+  ],
+  "tail/rocket_ext": [
+   "tail_rocket_ext_0.ogg"
+  ],
+  "hit/wood": [
+   "hit_wood_0.ogg",
+   "hit_wood_1.ogg",
+   "hit_wood_2.ogg",
+   "hit_wood_3.ogg",
+   "hit_wood_4.ogg"
+  ],
+  "shotgun/rack": [
+   "shotgun_rack_0.ogg"
+  ],
+  "shotgun/close": [
+   "shotgun_close_0.ogg"
+  ]
+ }
+}

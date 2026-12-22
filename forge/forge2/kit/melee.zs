@@ -41,11 +41,13 @@ class @P@_SawKind : @P@_Gun abstract
 	{
 		Vector3 a = @P@_At.At(p, 0, wellAt), b = @P@_At.At(p, 0, muzzleAt);
 		let v = @P@_Blow.Touch(p, a, b, 12);
+		let air = @P@_Game(EventHandler.Find("@P@_Game"));
 		if (v)
 		{
 			Vector3 at = a + (b - a) * clamp(((v.pos.xy - a.xy) dot (b.xy - a.xy)) / max(0.01, (b.xy - a.xy) dot (b.xy - a.xy)), 0.2, 1);
 			at.z = clamp(at.z, v.pos.z + 2, v.pos.z + max(4, v.height - 2));
 			@P@_Blow.Land(p, v, at, 2 * random[Saw](1, 10), 'Melee', (0, 0), 0);
+			if (air && air.fx) { if (v.bNoBlood) air.Grind(at, @P@_At.Way(p, 0, (-0.75, 0, 0.65))); else air.Bleed(v, at, @P@_At.Way(p, 0, (0.6, 0, -0.5)), 0.8); }
 			biting = true; since = 0; kick = 0.5; kickWas = 0.2;
 			@P@_At.Buzz(p, 0, 1.0, 4);
 			if (braced) @P@_At.Buzz(p, 1, 0.9, 4);
@@ -58,6 +60,7 @@ class @P@_SawKind : @P@_Gun abstract
 			if (p.LineTrace(VectorAngle(w.x, w.y), w.Length(), -VectorAngle(w.xy.Length(), w.z), TRF_THRUACTORS | TRF_ABSPOSITION, a.z, a.x, a.y, d) && d.HitType == TRACE_HitWall)
 			{
 				Actor.Spawn("BulletPuff", d.HitLocation - d.HitDir * 2, ALLOW_REPLACE);
+				if (air) air.Grind(d.HitLocation - d.HitDir * 2, @P@_At.Way(p, 0, (-0.75, 0, 0.65)));
 				biting = true; since = 0;
 				@P@_At.Buzz(p, 0, 0.8, 3);
 			}

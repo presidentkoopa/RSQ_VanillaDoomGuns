@@ -112,6 +112,7 @@ class @P@_Game : EventHandler
 	override void NetworkProcess(ConsoleEvent e) { if (e.Name ~== "@p@_grip" && e.Player >= 0 && e.Player < MAXPLAYERS) grips[e.Player] = e.Args[0]; }
 	override void WorldTick()
 	{
+		FxTick();
 		Fly();
 		for (int i = 0; i < MAXPLAYERS; i++)
 		{
@@ -125,6 +126,10 @@ class @P@_Game : EventHandler
 			{
 				static const String GUNS[] = { @GUNS@ };
 				for (int k = 0; k < @COUNT@; k++) { Name n = GUNS[k]; class<Inventory> c = n; if (c && !p.FindInventory(c) && !(@P@_Gun.Doom1() && Actor.GetReplacement("SuperShotgun") == c)) p.GiveInventory(c, 1); }
+				// every gun and nothing to put in them is no fun: as much as he can carry of all four, and every gun loaded besides
+				static const String KINDS[] = { "Clip", "Shell", "RocketAmmo", "Cell" };
+				for (int k = 0; k < 4; k++) { Name n = KINDS[k]; class<Ammo> c = n; if (!c) continue; if (!p.FindInventory(c)) p.GiveInventory(c, 1); let a = Ammo(p.FindInventory(c)); if (a) a.Amount = max(a.Amount, a.MaxAmount); }
+				for (let q = p.Inv; q; q = q.Inv) { let g = @P@_Gun(q); if (g && !g.Direct() && g.AmmoType1) g.TopUp(); }
 				WeaponSlots.SetupWeaponSlots(p);
 			}
 			let pl = players[i];

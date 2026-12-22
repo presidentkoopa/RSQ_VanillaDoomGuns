@@ -15,12 +15,12 @@ extend class @P@_Gun
 		bool ok = @P@_At.Good(p, 0), ok2 = @P@_At.Good(p, 1);
 		Vector3 a = Rel(p, p.AttackPos), b = Rel(p, p.OffhandPos);
 		mainGo = (0, 0, 0); freeGo = (0, 0, 0); nod = 0;
-		if (tracked && ok) { mainGo = a - mainWas; nod = Actor.deltaangle(pitWas, p.AttackPitch); }
+		if (tracked && ok) { mainGo = a - mainWas; nod = Actor.deltaangle(pitWas, @P@_At.Pitch(p)); }
 		if (tracked && ok2) freeGo = b - freeWas;
 		if (mainGo.Length() > 60) mainGo = (0, 0, 0);            // a hand that lost its tracking has not moved
 		if (freeGo.Length() > 60) freeGo = (0, 0, 0);
 		if (abs(nod) > 110) nod = 0;
-		mainWas = a; freeWas = b; pitWas = p.AttackPitch; tracked = ok;
+		mainWas = a; freeWas = b; pitWas = ok ? @P@_At.Pitch(p) : 0; tracked = ok;
 	}
 	void Fool(PlayerPawn p, bool byHand, bool trig, Vector3 hand)
 	{
@@ -98,7 +98,9 @@ extend class @P@_Gun
 		{
 			fumes--;
 			Vector3 m = @P@_At.At(p, 0, muzzleAt), d = m - p.pos;
-			if (fumes % 4 == 0) p.A_SpawnParticle(Color(120, 120, 118), 0, 30, 2.2, 0, d.x, d.y, d.z, frandom[Trick](-0.1, 0.1), frandom[Trick](-0.1, 0.1), 0.35, 0, 0, 0.01, 0.35 * min(1.0, fumes / 60.0), -1, 0.12);
+			let air = @P@_Game(EventHandler.Find("@P@_Game"));
+			if (air && air.fx) air.Wisp(m, fumes);
+			else if (fumes % 4 == 0) p.A_SpawnParticle(Color(120, 120, 118), 0, 30, 2.2, 0, d.x, d.y, d.z, frandom[Trick](-0.1, 0.1), frandom[Trick](-0.1, 0.1), 0.35, 0, 0, 0.01, 0.35 * min(1.0, fumes / 60.0), -1, 0.12);
 			Vector3 lips = m - (p.pos.xy, p.player.viewz - 4);
 			lips.z *= @P@_At.PS();
 			atLips = !shooting && lips.Length() < 28 * @P@_At.CmToMap() ? atLips + 1 : 0;
