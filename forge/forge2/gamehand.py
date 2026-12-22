@@ -49,6 +49,9 @@ class GameHand:
         self.v, self.t, self.uv, self.weld = d['v'], d['t'], d['uv'], d['weld']
         self.bi, self.bw = d['bi'], d['bw']
         self.cv, self.ct, self.cuv, self.cweld = d['cv'], d['ct'], d['cuv'], d['cweld']
+        if hand.long != 1:                                      # the skin goes with the bones that carry it
+            v = self.v.astype(float)
+            self.v = sum(self.bw[:, c:c + 1] * np.array([hand.stretch(p, KEYS[i]) for p, i in zip(v, self.bi[:, c])]) for c in range(self.bi.shape[1]))
         self.glove = np.full(len(self.v), -9.0)                 # cm inside the glove's edge (minus: bare skin)
         if style == 'glove':
             v = self.v.astype(float)

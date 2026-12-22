@@ -102,10 +102,11 @@ def build(s):
     s.lathe(t, 'bright', [(0, 1.9), (.5, 1.9), (.9, 1.5), (1.4, .9), (1.4, 0)], (X(52), 0, 0), (1, 0, 0), 20, .06)
     # ---- grip: wood in a steel frame. Drawn seven pixels deep; brought in to what a hand goes round
     g = P((3.7, 9.2), (8.45, 9.2), (8.1, 11.5), (8.35, 16.35), (5.4, 16.4), (4.4, 14.6), (4.3, 12.4), (4.0, 10.8))
-    s.plate(b, 'steel', g, 1.3, soft=.62, seg=5, corner=(.2, .3, 1.5, .5, .4, .9, 1.5, 1.2), edge=.08)
+    s.plate(b, 'steel', g, 1.4, soft=1.08, oval=1.6, seg=7, corner=(.2, .3, 1.5, .9, .9, .9, 1.5, 1.2), edge=.08, ends=[P((3, 8.8), (9, 8.8), (9, 9.7), (3, 9.7))])
+    hold = s.over
     for y in (1, -1):
-        s.plate(b, 'wood', P((4.75, 10.6), (7.7, 10.6), (7.7, 15.7), (5.75, 15.7), (4.95, 14.4)), .26, y=y * 1.18, soft=.2, seg=4, corner=(.4, .4, .4, .4, .8), edge=.05)
-        s.screw(b, 'brass', (X(6.3), y * 1.42, Z(13.1)), (0, y, 0), .28)
+        s.plate(b, 'wood', P((4.75, 10.6), (7.7, 10.6), (7.7, 15.7), (5.75, 15.7), (4.95, 14.4)), .18, y=y, on=hold, soft=.15, oval=.4, seg=4, corner=(.4, .4, .6, .6, .8), edge=.05)
+        s.screw(b, 'brass', (X(6.3), y * (float(hold(X(6.3), Z(13.1))) + .14), Z(13.1)), (0, y, 0), .28)
     s.pipe(b, 'black', fillet(P((8.0, 12.0), (8.6, 12.0), (12.4, 12.0), (13.2, 11.2), (13.2, 9.3)), .8), .6, .44, edge=.08)
     s.pipe('trigger', 'steel', fillet(P((8.75, 9.1), (8.5, 10.4), (9.1, 11.5)), 1.2, 6), .36, .44, edge=.10)
     # ---- the ammo box: steel, two pressed ribs a side, the belt showing at its mouth

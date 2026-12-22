@@ -9,15 +9,21 @@ class @P@_FreeHand : Weapon
 		Weapon.AmmoUse 0; Weapon.SelectionOrder 9999; Weapon.BobStyle "InverseSmooth";
 		+WEAPON.OFFHANDWEAPON +WEAPON.NOALERT +WEAPON.NOAUTOFIRE +WEAPON.WIMPY_WEAPON +WEAPON.NOAUTOSWITCHTO +WEAPON.CHEATNOTWEAPON +INVENTORY.UNDROPPABLE
 	}
-	void Show(PlayerPawn p, int look, @P@_Gun g)
+	int looks; @P@_Gun gun;                                     // as the gun last asked
+	void Show(PlayerPawn p, int look, @P@_Gun g) { looks = look; gun = g; Wear(p); }
+	// this hand's own state puts its first sprite back every tic, and it may tick after the gun: so it dresses itself again
+	action void A_Dress() { let p = PlayerPawn(self); if (!(player.ReadyWeapon is "@P@_Gun")) { invoker.looks = 0; invoker.gun = null; } invoker.Wear(p); }
+	void Wear(PlayerPawn p)
 	{
+		int look = looks; let g = gun;
 		let ps = p.player.FindPSprite(PSP_OFFHANDWEAPON);
 		bool with = g && look == 2;
 		if (ps && ps.Caller == self)
 		{
-			Name n = look >= 3 ? "TNT1" : with ? g.code .. "K" : "@S@XF";
+			int suit = @P@_At.Suit(p);
+			Name n = look >= 3 ? "TNT1" : with ? g.code .. (suit ? "W" : "K") : suit ? "@S@XG" : "@S@XF";
 			ps.Sprite = GetSpriteIndex(n);
-			ps.Frame = look == 1 ? 1 : 0;
+			ps.Frame = (look == 1 ? 1 : 0) + (suit && look < 3 ? (suit == 2 ? 2 : 0) + (@P@_At.LeftHanded() ? 4 : 0) : 0);
 		}
 		let h = p.player.FindPSprite(L_HELD);
 		if (!with) { if (h) p.player.SetPsprite(L_HELD, null); return; }
@@ -37,12 +43,12 @@ class @P@_FreeHand : Weapon
 	States
 	{
 	Spawn: TNT1 A -1; Stop;
-	Select: @S@XF A 1 A_Raise(24); Loop;
-	Deselect: @S@XF A 1 { player.SetPsprite(L_HELD, null); A_Lower(24); } Loop;
-	Ready: @S@XF A 1 { A_WeaponReady(WRF_NOFIRE); if (!(player.ReadyWeapon is "@P@_Gun")) invoker.Show(PlayerPawn(self), 0, null); } Loop;
+	Select: @S@XF A 1 { A_Raise(24); A_Dress(); } Loop;
+	Deselect: @S@XF A 1 { invoker.looks = 0; invoker.gun = null; A_Dress(); A_Lower(24); } Loop;
+	Ready: @S@XF A 1 { A_WeaponReady(WRF_NOFIRE); A_Dress(); } Loop;
 	Fire: AltFire: Goto Ready;
 	Held: TNT1 A -1; Stop;
-	Names: @S@XF B 0; Stop;
+	Names: @S@XF B 0; @S@XG ABCDEFGH 0; Stop;
 	}
 }
 
@@ -69,6 +75,33 @@ class @P@_Game : EventHandler
 {
 	Weapon before[MAXPLAYERS];
 	bool grips[MAXPLAYERS];
+	PlayerPawn body[MAXPLAYERS]; int since[MAXPLAYERS];         // who has just come into the game, or back from the dead
+	// what a player starts with is not replaced by the game, only what lies on the floor: so it is changed here, bullet for bullet
+	void Swap(PlayerPawn p)
+	{
+		Array<Weapon> old;
+		for (let i = p.Inv; i; i = i.Inv) { let w = Weapon(i); if (w && !(w is "@P@_Gun") && Actor.GetReplacement(w.GetClass()) is "@P@_Gun") old.Push(w); }
+		let pl = p.player;
+		for (int k = 0; k < old.Size(); k++)
+		{
+			class<Actor> r = Actor.GetReplacement(old[k].GetClass());
+			class<Weapon> c = r.GetClassName();
+			if (!c) continue;
+			let kind = GetDefaultByType(c).AmmoType1;
+			let a = kind ? Ammo(p.FindInventory(kind)) : null;
+			int had = a ? a.Amount : 0;
+			bool held = pl.ReadyWeapon == old[k] || pl.PendingWeapon == old[k];
+			if (!p.FindInventory(c)) p.GiveInventory(c, 1);
+			let g = @P@_Gun(p.FindInventory(c));
+			if (!g) continue;
+			a = kind ? Ammo(p.FindInventory(kind)) : null;
+			if (a) a.Amount = max(0, had - g.rounds - (g.chamber ? 1 : 0));
+			if (held) { pl.ReadyWeapon = null; pl.SetPsprite(PSP_WEAPON, null); pl.PendingWeapon = g; }
+			old[k].Destroy();
+			if (held) p.BringUpWeapon();
+		}
+		WeaponSlots.SetupWeaponSlots(p);
+	}
 	static bool Grip(PlayerPawn p) { let g = @P@_Game(EventHandler.Find("@P@_Game")); return g && p.player && g.grips[p.PlayerNumber()]; }
 	// the off hand's grip, by its key codes in QuestZDoom (443; 436 while the main grip is held)
 	override bool InputProcess(InputEvent e)
@@ -82,9 +115,12 @@ class @P@_Game : EventHandler
 		for (int i = 0; i < MAXPLAYERS; i++)
 		{
 			let p = playeringame[i] ? players[i].mo : null;
-			if (!p || p.Health <= 0 || players[i].playerstate != PST_LIVE || level.maptime < 5) continue;
+			if (!p || p.Health <= 0 || players[i].playerstate != PST_LIVE) continue;
+			if (body[i] != p) { body[i] = p; since[i] = 0; }
+			if (++since[i] == 1) Swap(p);
+			if (since[i] < 5) continue;
 			let cv = CVar.GetCVar("@p@_start", players[i]);
-			if (level.maptime == 5 && (!cv || cv.GetBool()))
+			if (since[i] == 5 && (!cv || cv.GetBool()))
 			{
 				static const String GUNS[] = { @GUNS@ };
 				for (int k = 0; k < @COUNT@; k++) { Name n = GUNS[k]; class<Inventory> c = n; if (c && !p.FindInventory(c)) p.GiveInventory(c, 1); }

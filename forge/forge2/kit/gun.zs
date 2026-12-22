@@ -40,7 +40,7 @@ class @P@_Gun : Weapon abstract
 	int snap;          // a pump worked with one hand
 	int tossing, tossClock; double toss, tossWas;   // thrown up and caught by the pump: 0 in the grip, 1 hanging by it
 	double shake, turn, turnWas, turnBy, heat, heatWas, recoil, assist;
-	int cycle, building;
+	int cycle, building; bool bareFist;
 	int flash, flashTurn;
 	class<Ammo> feed;
 
@@ -371,6 +371,19 @@ class @P@_Gun : Weapon abstract
 	}
 	void LoadShells(PlayerPawn p, bool byHand, bool press, bool relPress, bool off, Vector3 hand)
 	{
+		if (justIn > 0)
+		{
+			justIn--;
+			if (trick == 'ram' && Fun(p) && shove > RAM_CM && rounds < clipSize && (phase == IDLE || phase == CARRY))      // rammed, straight in: the rest go in behind it
+			{
+				int more = phase == CARRY ? min(clock, clipSize - rounds) : 0;
+				rounds += more;
+				if (phase == CARRY) { GiveBack(clock - more); clock = 0; phase = IDLE; }
+				rounds += Take(clipSize - rounds);
+				justIn = 0; tricks++;
+				Say(p, "clang", 0.9); @P@_At.Buzz(p, 0, 1.0, 4); kick = max(kick, 0.25);
+			}
+		}
 		switch (phase)
 		{
 		case IDLE:
@@ -391,14 +404,7 @@ class @P@_Gun : Weapon abstract
 			{
 				int put = min(clock, clipSize - rounds, clamp(@P@_At.Opt(p, "shells", 1), 1, 4));
 				away = false; rounds += put; clock -= put;
-				if (trick == 'ram' && Fun(p) && (freeGo - mainGo).Length() > RAM_CM && rounds < clipSize)      // rammed: the rest go in behind it
-				{
-					int more = min(clock, clipSize - rounds);
-					rounds += more; clock -= more;
-					rounds += Take(clipSize - rounds);
-					GiveBack(clock); clock = 0; tricks++;
-					Say(p, "clang", 0.9); @P@_At.Buzz(p, 0, 1.0, 4); kick = max(kick, 0.25);
-				}
+				justIn = 5;
 				if (!hasRack) Feed1();
 				Say(p, "magin"); @P@_At.Buzz(p, 1, 0.8, 3); @P@_At.Buzz(p, 0, 0.3, 2);
 				if (clock <= 0) { clock = 0; phase = IDLE; }
@@ -619,16 +625,27 @@ class @P@_Gun : Weapon abstract
 		ps.oldx = g ? g.oldx : 0; ps.oldy = g ? g.oldy : WEAPONTOP;
 		if (frame >= 0) ps.Frame = frame;
 	}
+	void Wear(PlayerPawn p, int id, String hand, int frame)
+	{
+		let ps = p.player.FindPSprite(id);
+		if (!ps || ps.Caller != self) return;
+		Name n = code .. hand;
+		ps.Sprite = GetSpriteIndex(n); ps.Frame = frame;
+	}
 	void Layers(PlayerPawn p, int look)
 	{
 		bool sq = p.player.cmd.buttons & BT_ATTACK;
+		int suit = @P@_At.Suit(p), blue = !suit ? 0 : (suit == 2 ? 2 : 0) + (@P@_At.LeftHanded() ? 4 : 0);
 		Layer(p, L_HAND, "PartHand", true, sq ? 1 : 0);
+		Wear(p, L_HAND, suit ? "U" : "H", (sq ? 1 : 0) + blue);
 		Layer(p, L_MAG, "PartMag", hasMag && (works == BREAKS ? rounds > 0 || spent : magIn));
 		Layer(p, L_BOLT, "PartBolt", hasBolt);
 		Layer(p, L_RACK, "PartRack", hasRack);
 		Layer(p, L_TRIG, "PartTrigger", hasTrig, sq ? 1 : 0);
 		Layer(p, L_SEL, "PartSelector", hasSel, full ? 1 : 0);
 		Layer(p, L_OFF, "PartOff", look >= 3, look == 3 ? 1 : 0);
+		if (look >= 3) Wear(p, L_OFF, suit ? "V" : "O", (look == 3 ? 1 : 0) + blue);
+		if (suit && bareFist) { let ps = p.player.FindPSprite(PSP_WEAPON); if (ps) ps.Sprite = GetSpriteIndex("TNT1"); }      // the knuckles are a glove's size
 		Layer(p, L_GLASS, "PartGlass", hasGlass);
 		Layer(p, L_FLASH, "PartFlash", flash > 0, flashTurn);
 		Layer(p, L_HEAT, "PartHeat", hasHeat && heat > 0.01);

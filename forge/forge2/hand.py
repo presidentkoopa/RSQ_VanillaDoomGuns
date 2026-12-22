@@ -26,8 +26,10 @@ SOFT = 0.035                # share of a segment's skin cubes that may sink in: 
 # A thumb's base joint moves two ways before the thumb closes: it swings across the palm, and it opens away from it (which
 # is what lets a handle in between). Degrees, every pair of them tried.
 THUMB = tuple((c, o) for c in range(-30, 61, 15) for o in range(-10, 61, 10))
+THUMB += tuple((c, o) for c in range(-40, 61, 10) for o in range(-15, 76, 5))     # and closer together, for laying it down at rest
 LIFT = (0, 8, 16, 24)       # degrees the trigger finger may angle up, away from the middle finger, to reach a trigger
 PALM_SOFT = 0.02            # the same for the palm, a much bigger piece
+THUMB_WORTH = 1.5           # a thumb that lies well, against one more finger bone that touches
 SKIN, SKIN_DARK = (214, 158, 118), (150, 96, 66)
 CUFF, CUFF_DARK, STUD = (92, 58, 34), (54, 33, 20), (196, 156, 70)
 
@@ -248,6 +250,32 @@ class Hand:
             self.skin[key] = (i + sg.lo + 0.5) * CELL
         self.all_skin, self.some_skin = self.skin, {k: v[::3] for k, v in self.skin.items()}
 
+    long = 1.0
+
+    def lengthen(self, k):
+        """Every finger bone k times as long, along its own length and no thicker (RS_Avatar's VRHANDFIT): a hand that has to come
+        round a grip and still reach the trigger. Before anything is solved or drawn with it."""
+        if k == 1:
+            return self
+        self.long, self.was = k, (dict(self.joint), {})
+        for f, _ in FINGERS:
+            ends = [self.joint[(f, j)] for j in range(3)] + [self.open[f]]
+            at = ends[0]
+            for j in range(3):
+                self.joint[(f, j)] = at
+                at = at + (ends[j + 1] - ends[j]) * k
+            self.open[f] = at
+        for f, _ in FINGERS:
+            for j in range(3):
+                self.was[1][(f, j)] = np.eye(3) + (k - 1) * np.outer(self.frame[(f, j)][:, 0], self.frame[(f, j)][:, 0])
+        self.skin = {q: p if q is None else self.stretch(p, q) for q, p in self.skin.items()}
+        self.all_skin, self.some_skin = self.skin, {q: p[::3] for q, p in self.skin.items()}
+        return self
+
+    def stretch(self, p, key):
+        """Points of the open hand as it was, carried by the bone `key`, where the longer finger has them."""
+        return p if key is None or self.long == 1 else (p - self.was[0][key]) @ self.was[1][key].T + self.joint[key]
+
     # ---- posing
     def _turn(self, fn, j, s):
         """A joint's turn. `s` is the finger's (s1, s2, s3), for the thumb a 4th: which THUMB it
@@ -358,30 +386,53 @@ class Hand:
                 score += {0: -4}.get(len(hit), 1.0 + 1.5 * (2 in hit) + 0.8 * (1 in hit) + 0.5 * (0 in hit))
             if grip.trigger is not None:                        # the trigger comes before a comfortable palm
                 got['index'], miss = self._to_trigger(solid, seat, np.asarray(grip.trigger, float))
-                score -= 9 * max(0, miss - 0.2)
+                score -= 9 * max(0, miss - 0.2) + (60 * max(0, miss - .81) if grip.rest is not None else 0)
+            if grip.rest is not None:                           # chosen with the thumb, below
+                pool.append((score, seat, got, yaw, back, up, tilt))
+                return
             if best is not None and score + 2 + far <= best[0]:
                 return
             got['thumb'], plus = self._thumb(solid, seat, got, want, far)
             if best is None or score + plus > best[0]:
                 best = (score + plus, seat, got, yaw, back, up, tilt)
 
+        pool = []
         lean = (0,) if arm is None else (-60, -45, -30, -15, 0, 15, 30, 45, 60)     # a support hand lies across the barrel
         for yaw in range(-60, 31, 10) if arm is None else range(-60, 61, 15):
             for back in np.arange(-5.0, 2.6, 0.75):             # the hollow of the palm .. the first finger bones
                 for up in np.arange(grip.slip[0], grip.slip[1] + 0.01, 0.5 if arm is None else 1.5):
                     for tilt in lean:
                         attempt(yaw, back, up, tilt)
+        def with_thumb():
+            nonlocal best
+            pool.sort(key=lambda q: -q[0])
+            picked = []
+            for q in pool:                                      # the best holds that are not each other's neighbours
+                if len(picked) < 60 and all(abs(q[3] - p[3]) > 9 or abs(q[4] - p[4]) > .7 or abs(q[5] - p[5]) > .9 for p in picked) or best is not None:
+                    picked.append(q)
+            for q in picked:
+                s, plus = self.rest_thumb(solid, q[1], q[2], grip.at, grip.rest, True)
+                if s is not None and (best is None or q[0] + THUMB_WORTH * plus > best[0]):
+                    best = (q[0] + THUMB_WORTH * plus, q[1], dict(q[2], thumb=s), *q[3:])
+            pool.clear()
+
+        if grip.rest is not None:
+            with_thumb()
         if best is not None:
             _, _, _, yaw, back, up, tilt = best
             for dy in (-5, 0, 5):
                 for db in (-0.35, 0, 0.35):
                     for du in (-0.25, 0, 0.25):
                         attempt(yaw + dy, back + db, up + du, tilt)
+            if grip.rest is not None:
+                with_thumb()
         if best is None:
             raise ValueError('no way to seat the hand on this grip')
         score, seat, got, yaw, _, _, _ = best
         self.skin = self.all_skin
         for fn in got:
+            if fn == 'thumb' and grip.rest is not None:
+                continue
             if fn != 'index' or grip.trigger is None:
                 s = self.close(fn, solid, seat, *got[fn][3:])
                 got[fn] = s[0] if s[1] is not None else got[fn]
@@ -394,7 +445,7 @@ class Hand:
         P = self.place(dict({f: (0, 0, 0) for f, _ in FINGERS}, **got))
         others = cKDTree(np.concatenate([self.skin[k] @ P[k][0].T + P[k][1] for k in P if k and k[0] != 'thumb']))
         best = ((0, 0, 0, 0), -25.0)
-        for c in range(len(THUMB)):
+        for c in range(56):
             s, hit = self.close('thumb', solid, seat, c)
             if hit is None:
                 continue
@@ -405,6 +456,56 @@ class Hand:
             plus += far * np.clip(self.thumb_across(s, seat, middle) / 1.2, -1, 1)
             if plus > best[1]:
                 best = (s, plus)
+        return best
+
+    def rest_thumb(self, solid, seat, got, middle, wish, rough=False):
+        """Lay the thumb down the way a thumb lies: along `wish` (model space), hardly bent, touching, on the far side of
+        what is held. `_thumb` only asks that it closes on something, and that can hurt to look at."""
+        full = dict({f: (0, 0, 0) for f, _ in FINGERS}, **got)
+        P = self.place(full)
+        others = cKDTree(np.concatenate([self.skin[k] @ P[k][0].T + P[k][1] for k in P if k and k[0] != 'thumb']))
+        w = seat[0].T @ _unit(np.asarray(wish, float))
+        J, tip = [self.joint[('thumb', j)] for j in range(3)], self.open['thumb']
+        skin = [self.skin[('thumb', j)] for j in range(3)]
+        skin = [p[::max(1, len(p) // 160)] for p in skin]
+        near = .28 * np.r_[np.eye(3), -np.eye(3)]
+        inside = lambda p: solid(p @ seat[0].T + seat[1])
+        best = (None, -1e9)
+        S1, S2, S3 = ((0, 12, 24), (0, 10, 22), (0, 10)) if rough else ((0, 6, 12, 18, 24), (0, 5, 10, 16, 22, 30), (0, 5, 10, 16, 22))
+        for c in range(56, len(THUMB)):
+            sw, op = THUMB[c]
+            if rough and (sw % 20 or op % 10):
+                continue
+            for s1 in S1:
+                for s2 in S2:
+                    for s3 in S3:
+                        if s3 > s2 + 6:
+                            continue                             # a last joint does not bend by itself
+                        s = (s1, s2, s3, c)
+                        R, t, B = np.eye(3), np.zeros(3), []
+                        for j in range(3):
+                            T = self._turn('thumb', j, s)
+                            t = R @ (J[j] - T @ J[j]) + t
+                            R = R @ T
+                            B.append((R, t))
+                        a, b, e = B[1][0] @ J[1] + B[1][1], B[2][0] @ J[2] + B[2][1], B[2][0] @ tip + B[2][1]
+                        d1, d2 = _unit(b - a), _unit(e - b)
+                        score = 14 * (d2 @ w - 1) + 7 * (d1 @ w - 1) - .025 * max(0, s2 - 10) - .03 * max(0, s3 - 10) - .04 * max(0, s1 - 10)
+                        score -= .015 * abs(sw) + .01 * max(0, op - 30) + .03 * max(0, -op)
+                        mid = seat[0] @ ((b + e) / 2) + seat[1]
+                        score += 7 * float(np.clip((mid - np.asarray(middle, float)) @ seat[0][:, 1] / 1.2, -1, 1))
+                        if score + 4 <= best[1]:
+                            continue
+                        q = [p @ r.T + u for p, (r, u) in zip(skin, B)]
+                        if any(inside(p).sum() > max(2, k * len(p)) for p, k in zip(q, (.15, .07, .045))):      # flesh gives most at its root
+                            continue
+                        for p, worth in ((q[2], 4.0), (q[1], 1.6)):
+                            n = max(inside(p + d).mean() for d in near)
+                            score += worth * min(1, n / .12)
+                        m = np.concatenate(q[1:])
+                        score -= 14 * (others.query(m, distance_upper_bound=.25)[0] < .25).mean()
+                        if score > best[1]:
+                            best = (s, score)
         return best
 
     def thumb_across(self, s, seat, middle):

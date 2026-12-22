@@ -48,14 +48,14 @@ def build(s):
     b = 'body'
     RUST, MOSS = (.088, .040, .011), (.060, .075, .038)
     # ---- the shell: one long black box, its back cut away above and below
-    shell = s.plate(b, 'black', P((0, 3.9), (1.9, 2), (23.9, 2), (23.9, 10.6), (14.6, 10.6), (14.6, 9), (1.1, 9), (0, 8.4)), HW, soft=.55, seg=4, corner=(.5, .7, .2, .1, .1, .1, .5, .4), edge=.07)
+    shell = s.plate(b, 'black', P((0, 3.9), (1.9, 2), (23.9, 2), (23.9, 10.6), (14.6, 10.6), (14.6, 9), (1.1, 9), (0, 8.4)), HW, soft=.95, oval=1.05, seg=6, corner=(1.0, 1.1, .2, .1, .1, .1, .8, .7), edge=.07, ends=[P((23.3, 0), (25, 0), (25, 12), (23.3, 12))])
     # the long shoulder that catches the light, and the seam under it
     for y in (1, -1):
         ledge = s.plate(b, 'dark', P((1.4, 3.1), (23.6, 3.1), (23.6, 4.5), (2.2, 4.5)), .14, y=y * HW, soft=.06, corner=.3, edge=.06)
         s.cut(ledge, s.tool(s.plate, pill(13.85, 18.2, 3.15, 4.1), 1, y=y * HW))
         s.box(b, 'ink', X(6.8), X(23.2), y * HW - .03, y * HW + .03, Z(6.12), Z(5.95), edge=0)
     # ---- the frame: grip and lower arm are one bent casting, proud of the shell, with a leg down its front
-    arm = s.plate(b, 'dark', P((3.1, 6.2), (23.9, 6.2), (23.9, 11), (21.9, 11), (21.4, 8.85), (8.6, 8.85), (7.9, 9.7), (7.9, 10.2), (3.6, 10.2), (3.1, 9)), HW + .34, soft=.4, seg=4,
+    arm = s.plate(b, 'dark', P((3.1, 6.2), (23.9, 6.2), (23.9, 11), (21.9, 11), (21.4, 8.85), (8.6, 8.85), (7.9, 9.7), (7.9, 10.2), (3.6, 10.2), (3.1, 9)), HW + .34, soft=.6, seg=5,
                   corner=(3.0, .15, .15, .15, .9, .9, .3, .1, .4, .4), edge=.09)
     for y in (1, -1):
         f = y * (HW + .34)
@@ -95,7 +95,7 @@ def build(s):
     # the light ring that ends the shell
     across(s, b, 'steel', boxy(HW + .42, Z(11.05), Z(1.95), .95, .4), X(23.3), X(24.1), .10)
     # ---- the low handle on top, daylight under it (columns 11 to 18)
-    grip = s.plate(b, 'dark', P((5.9, 2.2), (5.9, .1), (20.9, .1), (20.9, 2.2)), 1.0, soft=.3, corner=(.05, 2.3, .15, .05), edge=.07)
+    grip = s.plate(b, 'dark', P((5.9, 2.2), (5.9, .1), (20.9, .1), (20.9, 2.2)), 1.0, soft=.65, oval=.7, seg=5, corner=(.05, 2.3, .15, .05), edge=.07)
     s.cut(grip, s.tool(s.plate, fillet(P((10.9, .95), (18.05, .95), (18.05, 1.95), (10.9, 1.95)), .15), 3))
     for y in (1, -1):
         s.pipe(b, 'dark', P((10.6, 1.98), (10.6, .75), (18.4, .75), (18.4, 1.98)), .07, .3, edge=.04)
@@ -132,12 +132,12 @@ def build(s):
         s.rod(b, 'moss', (X(26), y * (COIL - .75), Z(9.0)), (X(41), y * (COIL - .75), Z(9.0)), .34, 10, 0)
     for i in range(8):
         a, c = X(25.95 + i * 2), X(27.05 + i * 2) + .32
-        across(s, b, 'tan', boxy(COIL, lo, hi, cut, .8, .3), a, c, .13)
+        across(s, b, 'tan', boxy(COIL, lo, hi, cut, .8, .85), a, c, .13)
         for y in (1, -1):
             m = np.array([y * (COIL - cut / 2), hi - cut / 2])
             d, n = np.array([y, -1.0]) / 2 ** .5, np.array([y, 1.0]) / 2 ** .5
             across(s, b, 'silver', [tuple(m + d * u + n * w) for u, w in ((-.50, -.3), (.50, -.3), (.50, .10), (-.50, .10))], a + .16, c - .16, .08)
-    across(s, b, 'tan', boxy(COIL + .1, lo - .05, hi + .06, cut, .8, .3), X(40.72), X(41.1), .06)
+    across(s, b, 'tan', boxy(COIL + .1, lo - .05, hi + .06, cut, .8, .85), X(40.72), X(41.1), .06)
     s.stain(MOSS, (X(28.5), 0, Z(7)), (4.5, 6, 9), .62, 1.7)
     s.stain(MOSS, (X(35.5), 0, Z(10.5)), (7, 6, 4), .55, 1.7)
     # ---- the head: a hood with four slots over its rounded top, a spine down the middle, a black gap, a smooth jaw
@@ -160,11 +160,11 @@ def build(s):
             s.box(b, 'silver', X(44.6 + i * 1.95) - .14, X(44.6 + i * 1.95) + .14, y * .82 - .12, y * .82 + .12, Z(2.05), Z(1.86), edge=.04)
         s.plate(b, 'steel', P((44.6, 8.15), (51.6, 8.15), (51.6, 8.65), (44.6, 8.65)), .16, y=y * (HEAD - .06), corner=.3, edge=.07)
         s.screw(b, 'steel', (X(50.9), y * (HEAD - .03), Z(9.9)), (0, y, 0), .30)
-    across(s, b, 'black', boxy(HEAD - .02, lo, Z(8.0), .15, .95, .5), X(43.6), X(52.6), .10)
+    across(s, b, 'black', boxy(HEAD - .02, lo, Z(8.0), .15, 1.1, 1.0), X(43.6), X(52.6), .10)
     s.stain(RUST, (X(47), 0, Z(10.8)), (5, 6, 1.6), .7, 1.4)
     s.plate(b, 'dark', P((43.6, 1.8), (52.5, 1.8), (52.5, 2.6), (43.6, 2.6)), .6, soft=.12, edge=.06)
     ring = across(s, b, 'steel', dome(HEAD + .12, lo - .02, hi + .08), X(52.1), X(53), .12)
-    nose = across(s, b, 'steel', boxy(2.9, Z(6), Z(3), .8, .8, .45), X(52.6), X(54), .12)
+    nose = across(s, b, 'steel', boxy(2.9, Z(6), Z(3), .8, .8, .8), X(52.6), X(54), .12)
     for o in (ring, nose):
         s.cut(o, across(s, '_', 'ink', boxy(2.25, Z(5.6), Z(3.4), .55, .55, .3), X(51), X(55), 0))
     across(s, b, 'ink', boxy(2.3, Z(5.7), Z(3.3), .5, .5, .3), X(51.2), X(51.6), 0)
@@ -175,11 +175,12 @@ def build(s):
             s.screw(b, 'dark', (X(52.96), y * 2.55 if q < 5 else y * 2.7, Z(q)), (1, 0, 0), .26)
     s.items = [i for i in s.items if i[0] != '_']
     # ---- grip, guard, trigger. Drawn five pixels deep; its back is brought in one so that a hand goes round it
-    s.plate(b, 'dark', P((3.4, 8.4), (8.0, 8.4), (7.7, 11), (7.95, 15.95), (5.0, 16), (4.0, 14.2), (3.95, 12), (3.65, 10.4)), 1.35, soft=.8, seg=5, corner=(.2, .3, 1.5, .5, .3, .8, 1.5, 1.2), edge=.08)
+    s.plate(b, 'dark', P((3.4, 8.4), (8.0, 8.4), (7.7, 11), (7.95, 15.95), (5.0, 16), (4.0, 14.2), (3.95, 12), (3.65, 10.4)), 1.42, soft=1.12, oval=1.7, seg=7, corner=(.2, .3, 1.5, .9, .9, .8, 1.5, 1.2), edge=.08, ends=[P((3, 8), (9, 8), (9, 8.9), (3, 8.9))])
+    hold = s.over
     for y in (1, -1):
         for i, (q0, q1) in enumerate(((10.9, 14.6), (11.1, 15.0), (11.3, 15.2))):       # the flutes drawn down its side
-            s.plate(b, 'rubber', pill(4.75 + i * .95, 5.3 + i * .95, q0, q1), .11, y=y * 1.31, soft=.06, edge=.05)
-    s.plate(b, 'rubber', P((4.9, 15.75), (8.05, 15.75), (8.05, 16.15), (5.15, 16.15)), 1.25, soft=.15, corner=.15, edge=.06)
+            s.plate(b, 'rubber', pill(4.75 + i * .95, 5.3 + i * .95, q0, q1), .09, y=y, on=hold, soft=.07, edge=.05)
+    s.plate(b, 'rubber', P((4.9, 15.75), (8.05, 15.75), (8.05, 16.15), (5.15, 16.15)), 1.2, soft=.5, oval=.8, seg=4, corner=.25, edge=.06)
     s.pipe(b, 'dark', fillet(P((7.7, 11.55), (8.3, 11.55), (13.2, 11.55), (14.7, 10.5)), .8), .55, .42, edge=.08)
     s.pipe('trigger', 'steel', fillet(P((8.35, 8.7), (8.15, 10.0), (8.7, 11.05)), 1.2, 6), .34, .42, edge=.10)
     # ---- the cell: a black wedge with three round-ended ribs; it goes up into the gun

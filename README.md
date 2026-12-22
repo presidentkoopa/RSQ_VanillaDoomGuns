@@ -1,7 +1,7 @@
 # RSQ Vanilla Doom Guns
 
 **The guns of Doom 2, rebuilt as real 3D VR weapons for stock [QuestZDoom 17.3](https://github.com/emawind84/QuestZDoom).**
-Traced from the game's own sprites, held in black fingerless gloves, reloaded by hand, and worn like they have been through hell.
+Traced from the game's own sprites, held in your own two hands, reloaded by hand, and worn like they have been through hell.
 
 | | |
 |:---:|:---:|
@@ -52,18 +52,30 @@ Every gun has one. None of them changes how hard it hits. The **Tricks** switch 
 Reload by hand, let the button do it, or turn reloading **off** for classic Doom. Also: reload gesture, what grabs ammo, where ammo comes from,
 shells per push, pumping (by hand or by itself), one-hand action, tricks, reload assist, bullet spread (steady, or Doom's), recoil, muzzle light, casings, instant switch.
 
+## Whose hands
+
+| | |
+|---|---|
+| **On its own** | Black fingerless gloves |
+| **With [RSQ Avatar](https://github.com/presidentkoopa/RSQ_UBQSeries) loaded and its body on** | The suit's own gauntlets, fitted to every gun finger by finger. Its forearms run into them, and they turn blue with blue armour |
+
+![Held in the avatar's own gauntlets, in QuestZDoom](pictures/with_rsq_avatar.jpg)
+
+**Hands** in the options keeps the gloves with the avatar on. Left-handed play works with both.
+
+## Get it
+
+[`pk3/Vanilla_Doom_VR_Test_1.pk3`](pk3/Vanilla_Doom_VR_Test_1.pk3): load it with your `doom2.wad`, and with `RSQ_Avatar.pk3` if you want the body. A new game starts
+with every gun in hand; turn **Start With All Guns** off for a real game.
+
 ## Where it stands (2026-12-21)
 
-**Work in progress. There is no finished pk3 here yet, and nothing has been in a headset yet.** "Tested" means a robot with two scripted hands
-played it in the real QuestZDoom.
+**First test build. Nobody has worn it in a headset yet.** A robot with two scripted hands plays the whole set in the real QuestZDoom 17.3: 162 checks, all passed,
+on all nine guns. Seen with RSQ Avatar on, off, in blue armour, and left-handed.
 
-| | State |
-|---|---|
-| All nine guns | Built, in full paint |
-| Robot test of the whole set | Eight guns pass. The rocket launcher has one thing left: its hard-ram trick goes off on a gentle load too |
-| The tricks | Every one works in the robot's hands |
+Not known yet: how it feels, whether the grips suit real controllers, and the frame rate on a standalone Quest (the pk3 is 80 MB).
 
-Next: that fix, then the first pk3.
+Next: a deeper finish. Layered paint, real dents, wet and dried blood, detail that holds up at your nose.
 
 ## Building it
 
@@ -81,5 +93,7 @@ $F2PY -m forge2.gun ../guns/set.py -o ../out
 
 - **Doom 2** and its guns: id Software. No picture or sound of the game is in this repository.
 - **Reference for the fine details:** MarcelusSK's *Enhanced classic weapons sprites* (ModDB). None of its pictures are in here.
-- **Hands:** RS Avatar's, posed and painted by Forge². **Forge²:** MIT, see `LICENSE`.
+- **Gloved hands:** RS Avatar's FBX hand, posed and painted by Forge². **Forge²:** MIT, see `LICENSE`.
+- **Gauntlets:** the body's own in RSQ Avatar: id Software's Doom Slayer in Praetor armour, a Source player model whose folder names its porter as pechenko_121.
+  They are posed in the pk3 and drawn in that pack's own skin. The source here does not hold the model: `forge2/suit.py` reads it from RS_Avatar.
 - Directed by PresidentKoopa. Modelled and coded by Claude.

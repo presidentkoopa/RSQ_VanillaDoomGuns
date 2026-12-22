@@ -11,7 +11,7 @@ from shapes import RUST, SOOT
 U, A = np.array([.638, 0, .770]), np.array([.770, 0, -.638])      # the handle of a controller held level, and where the knuckles point
 N = np.cross(U, A)
 at = lambda q: A * q[0] + N * q[1] + U * q[2]
-BONES = dict(index=((.50, -1.90, 1.92), (3.30, -1.06, 1.80)), middle=((.50, -2.34, -.10), (2.32, .26, -.38)), ring=((.23, -2.23, -2.16), (2.29, -.39, -2.40)), pinky=((-.22, -1.90, -3.82), (1.84, -1.22, -4.20)))
+BONES = dict(index=((-0.68, -1.85, 1.42), (2.92, -2.46, 1.23)), middle=((-0.93, -2.2, -0.6), (2.79, -0.85, -0.95)), ring=((-1.09, -1.96, -2.66), (2.31, -1.35, -2.93)), pinky=((-1.28, -1.43, -4.32), (1.39, -1.98, -4.79)))
 
 
 def build(s):

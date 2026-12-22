@@ -90,6 +90,79 @@ def like(picture, art, mask=None, strength=1.0):
     return dict(zip(q.tolist(), zip(a.round().tolist(), b.round().tolist())))
 
 
+def pillow(pts, right, left, y, soft, oval, seg, ends=(), grid=0):
+    """A slab whose faces fall away toward the outline along a quarter of an ellipse: `soft` deep, reaching `oval` in. The rounding is
+    measured from the outline itself, so a tight corner somewhere does not make it smaller everywhere."""
+    import shapely
+    from mathutils.geometry import delaunay_2d_cdt
+    poly = shapely.Polygon(pts).buffer(0)
+    if poly.geom_type != 'Polygon':
+        poly = max(poly.geoms, key=lambda g: g.area)
+    line = poly.exterior
+    for e in ends:                                              # where it runs into something else its face stays up
+        line = line.difference(shapely.Polygon(e))
+    inset = (lambda d: poly.buffer(-d, join_style='round', quad_segs=3)) if not len(ends) else (lambda d: poly.difference(line.buffer(d, cap_style='round', quad_segs=5)))
+    lo, hi = 0.0, oval
+    if inset(oval).is_empty:                             # narrower than that: as far in as there is
+        for _ in range(12):
+            m = (lo + hi) / 2
+            lo, hi = (lo, m) if inset(m).is_empty else (m, hi)
+        oval = lo * .999
+    soft = min(soft, right, left)
+    P, E = [], []
+
+    def loop(g, first=False):
+        for q in ([g] if g.geom_type == 'Polygon' else list(getattr(g, 'geoms', []))):
+            c = np.array(q.exterior.coords)[:-1]
+            keep = np.linalg.norm(c - np.roll(c, 1, 0), axis=1) > 2e-3
+            c = c[keep]
+            if len(c) < 3:
+                continue
+            k, own = len(P), np.zeros(len(c), bool)
+            if not first:                                       # where a ring runs along the outline (at an end) it is the outline
+                s = shapely.points(c)
+                own = shapely.distance(poly.exterior, s) < .02
+                c[own] = shapely.get_coordinates(shapely.line_interpolate_point(poly.exterior, shapely.line_locate_point(poly.exterior, s[own])))
+                near = np.linalg.norm(c[:, None] - np.array(P[:n0])[None], axis=2)
+                for i in np.flatnonzero(own & (near.min(1) < .03)):         # and at its corners it is that corner
+                    c[i] = P[near[i].argmin()]
+            P.extend(c.tolist())
+            E.extend((k + i, k + (i + 1) % len(c)) for i in range(len(c)) if not (own[i] and own[(i + 1) % len(c)]))
+    loop(poly, True)
+    n0 = len(P)
+    for i in range(1, seg + 1):
+        loop(inset(oval * (1 - math.cos(math.radians(90 * i / seg)))).simplify(.008))
+    if grid:                                                    # it will lie on something curved: corners all over it
+        x0, z0, x1, z1 = poly.bounds
+        q = np.array([(x, z) for x in np.arange(x0, x1, grid) + grid / 2 for z in np.arange(z0, z1, grid) + grid / 2])
+        P += q[shapely.contains_xy(poly.buffer(-grid * .3), *q.T)].tolist() if len(q) else []
+    v, _, f, *_ = delaunay_2d_cdt([tuple(p) for p in P], E, [], 0, 5e-4)
+    v = np.array([tuple(p) for p in v])
+    f = np.array([tuple(t) for t in f])
+    f = f[shapely.contains_xy(poly.buffer(2e-3), *v[f].mean(1).T)]
+    a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]
+    area = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    f = np.where((area > 0)[:, None], f, f[:, ::-1])
+    used, inv = np.unique(f, return_inverse=True)
+    v, f = v[used], inv.reshape(-1, 3)
+
+    def drop(p):
+        p = np.atleast_2d(p)
+        d = np.where(shapely.contains_xy(poly.buffer(1e-4), *p.T), shapely.distance(line, shapely.points(p)), 0)
+        d = np.minimum(d, oval) / oval
+        return soft * (1 - np.sqrt(np.clip(1 - (1 - d) ** 2, 0, 1)))
+    s, n = drop(v), len(v)
+    V = [(p[0], y - right + q, p[1]) for p, q in zip(v, s)] + [(p[0], y + left - q, p[1]) for p, q in zip(v, s)]
+    F = [tuple(t) for t in f] + [tuple(t[::-1] + n) for t in f]
+    sides = set((t[i], t[(i + 1) % 3]) for t in f.tolist() for i in range(3))
+    if min(right, left) - soft > 1e-4:
+        F += [(b, a, a + n, b + n) for a, b in sides if (b, a) not in sides]
+    else:                                                       # no flat side at all: the two faces meet
+        rim = {a: a for e in sides if (e[1], e[0]) not in sides for a in e}
+        F = F[:len(f)] + [tuple((i - n) if (i - n) in rim else i for i in t) for t in F[len(f):]]
+    return V, F, lambda x, z: left - drop(np.stack(np.broadcast_arrays(np.asarray(x, float), z), -1))
+
+
 class Shop:
     def __init__(self):
         import bpy
@@ -139,27 +212,32 @@ class Shop:
         self.items.append([part, mat, ob, edge, seg])
         return ob
 
-    def plate(self, part, mat, pts, half, soft=0.0, seg=3, y=0.0, edge=.06, corner=0.0, taper=1.0):
+    def plate(self, part, mat, pts, half, soft=0.0, seg=3, y=0.0, edge=.06, corner=0.0, taper=1.0, oval=0.0, ends=(), on=None):
         """The outline pts (x, z) cut from a slab from y - half to y + half. half: a number or (right, left). soft: how far its two
-        faces are rounded over."""
+        faces are rounded over. oval: how far in from the outline that rounding reaches (none: as far as it drops): a stock or a
+        grip is an egg in section, not a plank with sanded edges. ends: outlines inside which its edge is
+        not rounded, because it runs into something there. Afterwards self.over(x, z) is how far out its face is. on: such an `over`, to lie
+        on; y is then the side, 1 or -1."""
         pts = fillet(pts, corner) if (np.any(corner)) else pts
         r, l = (half, half) if np.isscalar(half) else half
         n = len(pts)
         c = np.mean(pts, 0)
         k = lambda p, t: (c[0] + (p[0] - c[0]) * t, c[1] + (p[1] - c[1]) * t)
+        if on and not soft:
+            soft = min(r, l) * .5
+        if soft:
+            seg = min(seg, 2) if soft < .15 else seg
+            vs, fs, over = pillow([k(p, taper) for p in pts], r, l, 0 if on else y, soft, oval or soft, seg, ends, .55 if on and max(np.ptp(np.array(pts), 0)) > 1.6 else 0)
+            if on:
+                v = np.array(vs)
+                v[:, 1] += y * on(v[:, 0], v[:, 2])
+                vs = v.tolist()
+            else:
+                self.over = over
+            return self.add(part, mat, self._mesh(vs, fs), edge)
         vs = [(k(p, taper)[0], y - r, k(p, taper)[1]) for p in pts] + [(k(p, taper)[0], y + l, k(p, taper)[1]) for p in pts]
         fs = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
         ob = self._mesh(vs, fs)
-        if soft:
-            import bmesh
-            bm = bmesh.new()
-            bm.from_mesh(ob.data)
-            rim = [e for e in bm.edges if len(e.link_faces) == 2 and sum(abs(f.normal.y) > .9 for f in e.link_faces) == 1]
-            bmesh.ops.bevel(bm, geom=rim, offset=soft, segments=seg, profile=.5, affect='EDGES', clamp_overlap=True)
-            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-            bm.to_mesh(ob.data)
-            bm.free()
         return self.add(part, mat, ob, edge)
 
     def box(self, part, mat, x0, x1, y0, y1, z0, z1, edge=.06, turn=None):

@@ -3,8 +3,8 @@ extend class @P@_Gun
 {
 	Name trick; bool smokes; Vector3 trigAt;                    // from the design
 	Vector3 mainWas, freeWas, mainGo, freeGo;                   // how each hand moved this tic: cm, level with the room, seen from the player
-	double pitWas, nod, twirl, twirlWas, twirlBy, nearWas;
-	bool tracked, byPalm; int fumes, atLips, lamp, opens, tricks;
+	double pitWas, nod, twirl, twirlWas, twirlBy, nearWas, shove, shoveWas;    // shove: how hard the free hand pushes into the gun, two tics running (one could be a dropped frame)
+	bool tracked, byPalm; int fumes, atLips, lamp, opens, tricks, justIn;
 	Vector3 fling;
 	const FLICK = 15.0; const THROW_CM = 4.5; const RAM_CM = 4.5; const THUMP_CM = 3.0;
 
@@ -29,6 +29,8 @@ extend class @P@_Gun
 		bool shooting = p.player.cmd.buttons & BT_ATTACK;
 		Vector3 at, fw, lf, up;
 		[at, fw, lf, up] = @P@_At.Axes(p, 0);
+		double push = (freeGo - mainGo) dot @P@_At.Way(p, 0, -magWay);
+		shove = min(push, shoveWas); shoveWas = push;
 
 		// a flick of the wrist, and it goes round the trigger finger
 		if (trick == 'twirl')

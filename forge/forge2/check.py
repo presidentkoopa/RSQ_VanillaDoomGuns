@@ -267,8 +267,8 @@ def reloading(made, n, g, fit):
     p.say(t + 12, 'again')
     if g['works'] == 'pump':
         t += g['tics']
-        p.shoot(t + 10)
-        p.say(t + 18, 'dry')
+        p.shoot(t + 8, 3), p.shoot(t + 16, 3)
+        p.say(t + 22, 'dry')
     if g['loading'] == 'shells' and g['works'] != 'pump':     # to the last one, and then a dry pull
         for i in range(g['clip'] + 2):
             t += g['tics'] + 3
@@ -490,9 +490,32 @@ def static(made, n, g):
     r, out = made['report'][n], []
     out.append((r['triangles'] <= gunmod.BIG, '%d triangles' % r['triangles']))
     for h, q in r['hands'].items():
-        out.append((q['touch'] >= (3 if h == 'mag' else 4), '%s hand: %d of 5 fingers touch it' % (h, q['touch'])))
+        on = q['pad'] is not None and q['pad'] < .85             # the finger on the trigger is holding it too
+        out.append((q['touch'] + on >= (3 if h == 'mag' else 4), '%s hand: %d of 5 fingers touch it%s' % (h, q['touch'], ', and one the trigger' if on else '')))
         if q['pad'] is not None:
             out.append((q['pad'] < .85, 'the index finger is %.1f mm from the trigger' % (q['pad'] * 10)))
+    return out
+
+
+def whole(made):
+    """The set in a game: what a player starts with, and what lies on the floor, are its guns and not Doom's."""
+    guns = {'%s_%s' % (made['prefix'], n): dict(g)['replaces'] for n, g in made['set'] if dict(g).get('replaces')}
+    if not guns:
+        return []
+    r = Robot(IWAD, [made['pk3']])
+    r.hand('R', 0, r.gun()), r.hand('L', 0, at_gun(AWAY))
+    r.do(2, 'say start')
+    for i, k in enumerate(guns.values()):
+        r.do(20, 'spawn %s %d %d' % (k, 150 + i * 10, -35 + i * 10))
+    r.do(34, 'say floor')
+    log = r.run('whole', 40, console='%s_start 0' % made['prefix'].lower())
+    s, floor = states(log), re.findall(r'^ROBOT   (\S+) hp', log, re.M)
+    if 'floor' not in s:
+        return [(False, 'a new game could be played')]
+    out = [(sorted(floor) == sorted(guns), 'on the floor, %d of %d are ours' % (len(set(floor) & set(guns)), len(guns)))]
+    if 'Pistol' in guns.values():
+        a = s['floor']
+        out.append((a['main'] in guns and a.get('rounds', 0) + a.get('chamber', 0) + a.get('spare', 0) == 50, 'a new game starts with our pistol and 50 bullets (%s, %d)' % (a['main'], a.get('rounds', 0) + a.get('chamber', 0) + a.get('spare', 0))))
     return out
 
 
@@ -553,6 +576,11 @@ def main(out, workers=2):
             pic = os.path.join(d, 'pictures_%s.png' % n.lower())
             shots(frames, pic)
             text.append('  LOOK  %s' % pic)
+    rows = whole(made)
+    text += ['The set in a game'] * bool(rows)
+    for ok, what in rows:
+        fails += not ok
+        text.append('  %s  %s' % ('ok  ' if ok else 'FAIL', what))
     text.append('')
     text.append('FAIL: %d' % fails if fails else 'PASS. Now look at the pictures: the robot cannot tell a wrong hold from a right one.')
     open(os.path.join(d, 'report.txt'), 'w').write('\n'.join(text) + '\n')

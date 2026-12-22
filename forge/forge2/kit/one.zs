@@ -75,7 +75,7 @@ class @P@_@N@ : @P@_@BASE@@REPLACES@
 	PartHeat:     @G@Q A -1 Bright; Stop;
 	PartSpin:     @G@R A -1; Stop;
 	Names:
-		@G@K A 0; @G@J A 0; @G@H B 0; @G@T B 0; @G@S B 0; @G@O B 0; @G@F BC 0; @G@R BCD 0;
+		@G@K A 0; @G@J A 0; @G@H B 0; @G@T B 0; @G@S B 0; @G@O B 0; @G@F BC 0; @G@R BCD 0; @G@U ABCDEFGH 0; @G@V ABCDEFGH 0; @G@W ABCDEFGH 0;
 		Stop;
 	}
 }

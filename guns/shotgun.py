@@ -21,23 +21,24 @@ HW = 1.95
 def build(s):
     b = 'body'
     # ---- the stock: wood, a black pad, a dark pistol knob under the wrist. The wrist is waisted a little for the thumb
-    s.plate(b, 'wood', P((.9, 4.75), (9.6, 3.35), (12.4, 3.7), (14.4, 4.0), (17.4, 2.6), (17.4, 6.1), (16.4, 6.85), (15.5, 8.2), (14.5, 9.15), (12.3, 8.35), (11.9, 8.0), (3.0, 11.5)), 1.45, soft=1.1, seg=6,
+    s.plate(b, 'wood', P((.9, 4.75), (9.6, 3.35), (12.4, 3.7), (14.4, 4.0), (17.4, 2.6), (17.4, 6.1), (16.4, 6.85), (15.5, 8.2), (14.5, 9.15), (12.3, 8.35), (11.9, 8.0), (3.0, 11.5)), 1.5, soft=1.32, oval=2.5, seg=8, ends=[P((17.15, 1), (18, 1), (18, 7), (17.15, 7)), P((.3, 5.2), (1.7, 5.2), (3.6, 10.9), (2.2, 10.9))],
             corner=(.4, 2.0, 2.5, 2.5, .3, .3, 1.2, 1.5, .9, .8, .8, .5), edge=.05)
-    s.plate(b, 'rubber', P((.15, 4.65), (1.05, 4.7), (1.9, 7.0), (2.65, 9.5), (3.1, 11.45), (2.35, 11.9), (1.6, 8.4), (.9, 6.4)), 1.5, soft=.5, corner=(.3, .1, .8, .8, .1, .4, 1.0, 1.0), edge=.06)
+    stock = s.over
+    s.plate(b, 'rubber', P((.15, 4.65), (1.05, 4.7), (1.9, 7.0), (2.65, 9.5), (3.1, 11.45), (2.35, 11.9), (1.6, 8.4), (.9, 6.4)), 1.54, soft=1.32, oval=2.3, seg=7, corner=(.3, .1, .8, .8, .1, .4, 1.0, 1.0), edge=.06, ends=[P((-1, 5.3), (5, 5.3), (5, 11.1), (-1, 11.1))])
     for i in range(5):
         s.box(b, 'black', X(.55 + i * .36), X(.75 + i * .36), -1.45, 1.45, Z(6.15 + i * 1.15), Z(5.85 + i * 1.15), edge=.04, turn=((0, 1, 0), 16))
     for y in (1, -1):
-        s.screw(b, 'brass', (X(13.2), y * 1.40, Z(5.7)), (0, y, 0), .30)
+        s.screw(b, 'brass', (X(13.2), y * (float(stock(X(13.2), Z(5.7))) - .05), Z(5.7)), (0, y, 0), .30)
         for i in range(6):                              # chequering where the hand is
             for j in range(3):
                 px, q = 13.3 + i * .34 + j * .5, 8.0 - i * .55 + j * .28
-                s.plate(b, 'wood', P((px, q), (px + .22, q - .32), (px + .44, q), (px + .22, q + .32)), .08, y=y * 1.40, edge=.04)
+                s.plate(b, 'wood', P((px, q), (px + .22, q - .32), (px + .44, q), (px + .22, q + .32)), .10, y=y, on=stock, soft=.07, edge=.03)
         s.stain((.012, .008, .005), (X(3.5), y * 1.7, Z(10.8)), (7, 1.4, 1.8), .75, 1.4)
         s.stain((.012, .008, .005), (X(14.4), y * 1.5, Z(8.4)), (3.2, 1.6, 1.3), .75, 1.2)
         s.stain((.35, .17, .07), (X(9), y * 1.5, Z(4.4)), (12, 1.4, 1.2), .35, 1.0)
     s.lathe(b, 'steel', [(-.1, .42), (.45, .42), (.7, .3), (.7, 0)], (X(6.5), 0, Z(10.0)), (-.3, 0, -1), 16, .04)
     # ---- the receiver: a flat black block, rounded on top, with a step behind
-    rec = s.plate(b, 'black', P((17.0, 2.0), (18.0, 1.6), (20.0, .95), (31.05, .95), (31.05, 6.1), (17.2, 6.1), (16.95, 5.6)), HW, soft=.55, seg=4, corner=(.4, .5, .6, .15, .15, .4, .3), edge=.08)
+    rec = s.plate(b, 'black', P((17.0, 2.0), (18.0, 1.6), (20.0, .95), (31.05, .95), (31.05, 6.1), (17.2, 6.1), (16.95, 5.6)), HW, soft=.75, oval=.9, seg=6, corner=(.4, .9, .9, .15, .15, .4, .3), edge=.08)
     s.plate(b, 'dark', P((17.6, 5.45), (31.1, 5.45), (31.1, 6.15), (17.6, 6.15)), HW + .05, soft=.2, corner=.15, edge=.07)
     s.plate(b, 'dark', P((30.2, .85), (31.2, .85), (31.2, 6.2), (30.2, 6.2)), HW + .07, soft=.5, seg=3, corner=.15, edge=.07)
     # the port, right side: cut in, the bolt in it, a brass head showing
@@ -108,7 +109,7 @@ GUN = Gun(
     name='Shotgun', tag='Shotgun', pickup='You got the shotgun!', build=build, slot=3, order=1300, art=art('SHOTA0'), likeness=.6,
     replaces='Shotgun', give=8, ammo=('Shell',), dice=True, damage=5, pellets=7, scatter=(5.6, 0),
     grips=dict(
-        main=Grip(at=(X(14.4), 0, Z(6.3)), up=(.85, 0, 1), ahead=(1, 0, 0), trigger=(X(18.6), 0, Z(7.25)), slip=(-1.5, 1.8)),
+        main=Grip(at=(X(14.4), 0, Z(6.3)), up=(.85, 0, 1), ahead=(1, 0, 0), trigger=(X(18.6), 0, Z(7.25)), thumb=(.75, 0, -.65), slip=(-1.5, 1.8)),
         support=Grip(at=(X(43.7), 0, Z(4)), slip=(-1.5, 1.5), part='charge', **UNDER),
         mag=Grip(at=tuple(_t - _d * 3.6), up=tuple(_d), ahead=(0, -1, 0), hand='L', slip=(-1.5, 1.5), wrap=False)),
     muzzle=(X(63), 0, 0), port=(X(24.5), -HW - .2, Z(2.5)),

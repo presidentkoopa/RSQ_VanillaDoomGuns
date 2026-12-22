@@ -6,6 +6,21 @@ What this was, and everything done to it since. Newest first.
 
 Directed by presidentkoopa, coded by Claude.
 
+### Hands on things that are not guns
+- `python -m forge2.hold out props.py`: five kinds of hold (pinch, bail, wrap, palm, edge) on any object, each with a check written
+  as code, and two hands on one object. Proved on stand-ins: a lamp, a book, a key, a matchbox, an orb, a candle.
+- A new kind in the contract, `prop`: no muzzle, no trigger, holds in place of grips.
+- `<name>.vrhold` for VRealms: metres, its own hand frame and joint turns. [How it all works](docs/HOLDS.md).
+- **A live solver** (`forge2/live/vrgrab.c`, plain C): closes the hand from wherever it grabs, under 1 ms at the middle, and says no when
+  nothing would be held. `python -m forge2.live` writes the hand, each object's distance grid and 1,000 test vectors.
+- **Parts a finger works** (`forge2/work.py`): a dial with clicks, a book's two covers, a matchbox tray. A hand rides the part, or a
+  thumb follows it, and the finger is measured on the part at 13 stages of its travel.
+- **Hands on a finished model** (`python -m forge2.model out lamp.glb --size 0.33`): GLB, OBJ, IQM, MD3. Holds marked in the model
+  are used; with none, up to three are proposed from its shape and checked.
+- `forge2.fit` reads the sign of the MODELDEF scale. A gun shown in a mirror (a positive scale, as Vanilla+) gets each hand made as the
+  other hand, so it shows as the right one. The Vanilla+ example hands are rebuilt.
+- The test pistol still rebuilds byte for byte.
+
 ### The repo
 - Renamed from `blender-cubekit` to **Forge²**.
 - The older cube tool moved, whole and unchanged, into `cubekit/`. The top of the repo is only Forge² now.

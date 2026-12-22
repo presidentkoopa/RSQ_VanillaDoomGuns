@@ -102,14 +102,15 @@ def build(s):
         for px in (34.2, 37.8):
             s.screw(b, 'steel', (X(px), y * (R + .66), Z(6.45)), (0, y, 0), .3)
     # ---- grip with its diamond panels, guard, trigger
-    s.plate(b, 'black', P((13.9, 10.6), (19.4, 10.6), (18.2, 13), (16.9, 16.9), (13.3, 16.9), (13.35, 14.2), (13.75, 12.2)), 1.42, soft=.72, seg=5, corner=(.2, .2, 1.0, .7, .9, 1.6, 1.2), edge=.08)
+    s.plate(b, 'black', P((13.9, 10.6), (19.4, 10.6), (18.2, 13), (16.9, 16.9), (13.3, 16.9), (13.35, 14.2), (13.75, 12.2)), 1.46, soft=1.14, oval=1.65, seg=7, corner=(.2, .2, 1.0, 1.0, 1.0, 1.6, 1.2), edge=.08, ends=[P((13, 10), (20, 10), (20, 11.1), (13, 11.1))])
+    hold = s.over
     for y in (1, -1):
-        s.plate(b, 'rubber', P((14.55, 11.6), (17.9, 11.6), (16.3, 16.1), (14.2, 16.1), (14.3, 14)), .12, y=y * 1.38, corner=.3, edge=.05)
+        s.plate(b, 'rubber', P((14.55, 11.6), (17.9, 11.6), (16.3, 16.1), (14.2, 16.1), (14.3, 14)), .10, y=y, on=hold, soft=.08, corner=.3, edge=.05)
         for i in range(5):
             for j in range(3):
                 px, q = 14.75 + j * .98 - i * .12 + (i % 2) * .3, 12.15 + i * .85
                 if px < 17.6 - (q - 11.6) * .36:
-                    s.plate(b, 'dark', P((px, q), (px + .42, q - .4), (px + .84, q), (px + .42, q + .4)), .1, y=y * 1.49, edge=.07)
+                    s.plate(b, 'dark', P((px, q), (px + .42, q - .4), (px + .84, q), (px + .42, q + .4)), .17, y=y, on=hold, soft=.09, edge=.05)
     s.pipe(b, 'black', fillet(P((17.6, 14.5), (18.6, 14.5), (21.3, 14.4), (23.8, 11.1)), .9), .62, .55, edge=.09)
     s.pipe('trigger', 'steel', fillet(P((18.55, 10.8), (18.2, 12.3), (18.75, 13.7)), 1.2, 6), .36, .44, edge=.10)
     # ---- the rocket (ROCKA0): brown, a blunt nose, four fins, a green band of old paint

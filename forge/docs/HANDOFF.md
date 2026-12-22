@@ -80,7 +80,43 @@ Keep the simulation in the game's own 35 steps a second, so netplay stays in ste
 
 RS_Castlevania's VR set runs in QuestZDoom 17.3 with these models and the detailed hand (its `vr/HANDOFF.md`).
 
-**A fault this showed in `forge2.fit`, not fixed yet:** the engine draws a held model's +y to the RIGHT unless its MODELDEF Scale starts with
+**A fault this showed in `forge2.fit`, fixed the same day (see the end of this page):** the engine draws a held model's +y to the RIGHT unless its MODELDEF Scale starts with
 a negative number (models.cpp RenderHUDModel turns it 90 degrees after a mirrored view). The Vanilla+ guns use `Scale 1.35 1.35 1.35`, so
 their models are made mirrored, and the hands fitted to them here as right hands will show as left ones. `fit.py` has to read the sign
 of the scale and swap the hand.
+
+## 2026-12-21: hands on things that are not guns
+
+Asked for by the VRealms lane; the owner put the Vanilla Doom set and the other Forge² work on hold for it. Everything
+about it, the pass marks and what is left: [HOLDS.md](HOLDS.md).
+
+- **Done, part 1:** pinch, bail, wrap, palm and edge holds on stand-in objects, two hands on one object, and a `.vrhold`
+  file in VRealms' own hand frame (`forge2/hold.py`).
+- **Done, part 3:** a live solver that closes the hand from wherever it grabs, in plain C that VRealms compiles as it
+  stands (`forge2/live/vrgrab.c`, `forge2/live.py`), with 1,000 test vectors. 0.7 to 0.8 ms at the middle; 3.3 to 3.7 ms at
+  the worst against a target of 2.
+- **Done, part 4:** two hands on one object and the hand-over, one way (the hand solved first lets go).
+- **Done, part 5:** parts a finger works (`forge2/work.py`): a wick dial, a book's two covers, a matchbox tray.
+- **Done, part 2:** holds on finished models, GLB, OBJ, IQM and MD3 (`forge2/model.py`): marks read from the model, or up
+  to three holds proposed from its shape. And `fit.py` reads the sign of the MODELDEF scale: the Vanilla+ hands in
+  `examples/built/vanillaplus_hands` are rebuilt as the other hand, which is what shows right in the game. Not seen in the
+  game yet.
+- **Nothing in VRealms reads any of this yet** (checked on its `lane/arrival-1221`, 2026-12-21 19:04): it has no `.vrhold`
+  loader and draws held items as the original's pictures, not 3D models. This pays off when it has item models.
+
+Weapon builds do not go through the new code. Checked: the test pistol rebuilds byte for byte, and so did the three
+Vanilla+ hands until `fit.py` was fixed to swap them.
+
+**Decided on the way.** A second note the same day said UZDXREMA already closes hands at run time with Quake VR's grasp
+solve, and asked whether Forge² should use it. It does not: the live solver here is Forge²'s own, because VRealms asked
+for one, it uses the same hand and closing rule as the holds, it keeps GPL code out of an MIT repo, and the Quake VR
+library could not be run or checked from where this was written. The rest of that note (a faster `seat_on`, failing a gun
+build whose thumb has nowhere to go, the four seat scripts) is not done.
+
+**Found on the way, not changed:**
+
+- `Hand.seat_on` cannot hold anything more than about 9 cm across: it backs the palm at most 5 cm off the middle.
+- The fist frame barely bends the thumb (17 and 18 degrees at its last two joints), and bends it sideways across the
+  palm. Anything that needs the thumb to press down onto a face has to move its base instead (`hold.thumb_press`).
+- `Root_joint` is 12.2 cm behind the middle knuckle with the hand at 19 cm: it is up the forearm, not at the wrist
+  crease. VRealms calls it the wrist; the two agree with each other, so nothing is wrong, but it is not where a wrist is.

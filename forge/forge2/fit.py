@@ -48,13 +48,41 @@ def handle(g, trigger, reach=(-10.5, -1.2), down=(1.6, 8.5), part=None):
     return (lean * z + at0, y, z), (lean, 0.0, 1.0)
 
 
+def drawn_mirrored(place):
+    """Whether the engine shows this model in a mirror. It draws a held model's +y to the RIGHT (models.cpp RenderHUDModel
+    turns it 90 degrees after a mirrored view) unless its MODELDEF Scale starts with a negative number. Forge 2's +y is the
+    gun's LEFT, so a gun placed with a positive Scale is seen mirrored, and was made mirrored to look right."""
+    for ln in place.split('\n'):
+        b = ln.split()
+        if b and b[0].lower() == 'scale' and len(b) > 1:
+            return float(b[1]) >= 0
+    return True                                                 # no Scale line is Scale 1 1 1
+
+
+def as_modelled(gr):
+    """A grip said as the player sees it (which hand, which way its knuckles and forearm go), for a model that is drawn
+    in a mirror: in the model's own space it is the other hand, and every direction's y is turned round. Places (at,
+    trigger) were measured on the model and stay where they are."""
+    f = lambda v: None if v is None else (v[0], -v[1], v[2])
+    return contract.Grip(gr.at, f(gr.up), f(gr.ahead), gr.trigger, 'L' if gr.hand == 'R' else 'R', gr.part, gr.slip, f(gr.arm), gr.wrap)
+
+
 def run(gun, out, hand, hm):
     surf = mesh.read_md3(gun.md3)
     g = grid.from_md3(gun.name, surf, gun.scale, gun.hide)
     grips = gun.grips(g) if callable(gun.grips) else gun.grips
     report, made = [], {}
+    mirrored = drawn_mirrored(gun.place)
     md = ['// Made by Forge 2 (forge2.fit): hands in this gun\'s own model space, so they take the gun\'s own placement.']
+    if mirrored:
+        md.append('// The Scale here is not negative, so the engine shows this model in a mirror: each hand is made as the OTHER hand in')
+        md.append('// the model\'s space, and is the right one on the screen.')
     for gname, gr in grips.items():
+        seen = gr.hand
+        if mirrored:
+            gr = as_modelled(gr)
+            report += [(True, '%s: the model is shown mirrored (Scale is not negative): made as a %s hand so it shows as the %s' % (
+                gname, 'left' if gr.hand == 'L' else 'right', 'left' if seen == 'L' else 'right'))]
         left = gr.hand == 'L'
         solids, grip = (make.MirrorGrid(g), make.mirror_grip(gr)) if left else (g, gr)
         seat, closed = hand.seat_on(solids, grip)
@@ -105,6 +133,8 @@ def scene(gun, surf, out, hands):
 
 def picture(gun, surf, out, made, report):
     ms = scene(gun, surf, out, made.values())
+    if drawn_mirrored(gun.place):                               # look at it as the game shows it
+        ms = [(V * (1, -1, 1), T[:, ::-1], UV, tex, tint) for V, T, UV, tex, tint in ms]
     guns = np.concatenate([m[0] for m in ms[:-len(made)]])
     mid, span = (guns.min(0) + guns.max(0)) / 2, max(np.linalg.norm(np.ptp(guns, 0)), 22)
     sheet = Image.new('RGB', (1680, 460 + 40 + 22 * ((len(report) + 2) // 3)), (28, 31, 38))

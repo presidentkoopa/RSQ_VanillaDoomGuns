@@ -9,4 +9,5 @@ What Forge 2 needs to close a hand on something.
 
 Both are copies out of the owner's RS_Avatar (`reference/fbx_hand_poses/iqm/hand_fbx_A.iqm` and
 `models/avatars/hands_only/textures/lambert1_Base_Color.png`), made from `hand_final.fbx` there. That is the source of record:
-if it changes, copy again. The FBX's own author and licence were never recorded.
+if it changes, copy again. The FBX's own author and licence were never recorded. Asked on 2026-12-21, the owner does not know where it came from and is
+content with that.

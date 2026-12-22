@@ -41,7 +41,59 @@ class Grip:
     slip: tuple = (-1.0, 1.0)   # how far the hand may move along `up` to find its seat, cm
     arm: tuple = None           # the way the forearm should leave the hand (a support hand: back, out and down)
     wrap: bool = True           # the thumb has to end up on the far side (False: something that lies in the palm)
+    rest: tuple = None          # a trigger hand of the detailed kind: the way its thumb lies, chosen together with the hold
+    thumb: tuple = field(default=None, repr=False)     # the way the thumb lies (none: forward along the gun)
     bends: bool = field(default=False, repr=False)      # the wrist may bend to send the forearm along `arm` (the detailed hand only)
+
+
+@dataclass
+class Dial:
+    """A part that turns on an axis and stops at clicks: a lamp's wick wheel. A hand turns it by a click or two, lets go and
+    takes it again, so `degrees` is one reach of the wrist, not the whole wheel."""
+    axis: tuple
+    pivot: tuple
+    stops: int = 12             # clicks in a whole turn
+    degrees: float = 60.0       # how far one hold of it turns it
+    through: tuple = ()
+    spring: bool = False
+
+
+@dataclass
+class Work:
+    """A moving part that a finger works while a hand is on the object (forge2/work.py).
+
+      ride True    the hand that has `hold` is ON the part and goes with it: a pinched dial, a book's cover
+      ride False   the hand holds something else and `fingers` follow the part through its travel: a thumb pushing a tray
+    """
+    part: str
+    hold: str
+    fingers: tuple = ('thumb',)
+    ride: bool = False
+    share: tuple = (0.0, 1.0)   # the stretch of the part's travel this covers. A hold that rides from part way along is
+                                # given (its `at`) and solved with the part where the stretch starts.
+
+
+HOLDS = ('pinch', 'bail', 'wrap', 'palm', 'edge')
+
+
+@dataclass
+class Hold:
+    """A hand on something that is not a gun (forge2/hold.py closes it). What `axis` and `out` mean goes by the type:
+
+      pinch   at: between the two pads, inside the thin part    axis: the thin way, thumb's side to index's    out: toward the wrist
+      bail    at: on the bar, where the middle of the hand is   axis: along the bar                          out: the way the object hangs
+      wrap    at: the middle of the handle                      axis: along it, toward the thumb             out: the way the knuckles point
+      palm    at: the middle of what lies in the palm           axis: from the palm through the object       out: the way the fingers point
+      edge    at: on the edge, half way through the slab        axis: out of the face the thumb is on        out: from the edge into the slab
+    """
+    type: str
+    at: tuple
+    axis: tuple
+    out: tuple
+    hand: str = 'R'
+    part: str = None            # the part it holds (bail: the bar, which the fingers must touch)
+    slip: tuple = (-1.0, 1.0)   # how far the hand may move along `axis` (wrap, bail) to find its seat, cm
+    other: str = None           # a two-handed hold: the name of the hold the other hand has at the same time
 
 
 NEEDS = {
@@ -54,6 +106,7 @@ NEEDS = {
     'melee':      dict(moves=(), spots=('tip', 'blade_base')),
     'throwable':  dict(moves=(), spots=('centre',)),
     'whip':       dict(moves=(), spots=('thong_root',)),
+    'prop':       dict(moves=(), spots=(), grip=False),         # anything that is not a weapon: no muzzle, no trigger, holds for grips
 }
 
 
@@ -66,6 +119,8 @@ class Weapon:
     spots: dict = field(default_factory=dict)
     grips: dict = field(default_factory=dict)
     notes: list = field(default_factory=list)
+    holds: dict = field(default_factory=dict)       # {name: Hold}: a prop's hands
+    works: dict = field(default_factory=dict)       # {name: Work}: moving parts a finger works
 
 
 def turn(axis, deg):
@@ -106,7 +161,15 @@ def check(w):
     for s in need['spots']:
         out.append((s in w.spots, 'place: ' + s))
     main = w.grips.get('main')
-    out.append((main is not None, 'main grip'))
+    if need.get('grip', True):
+        out.append((main is not None, 'main grip'))
+    else:
+        out.append((bool(w.holds), 'a hold'))
+        for n, h in w.holds.items():
+            out.append((h.type in HOLDS, 'hold %s: type %s' % (n, h.type)))
+            out.append((h.part is None or h.part in have, 'hold %s: its part is there' % n))
+        for n, k in w.works.items():
+            out.append((k.part in w.moves and k.hold in w.holds, 'work %s: its part moves and its hold is there' % n))
     if main:
         out.append((bool(w.grid.solid_at([main.at])[0]), 'the main grip is inside the model'))
         if need.get('trigger'):

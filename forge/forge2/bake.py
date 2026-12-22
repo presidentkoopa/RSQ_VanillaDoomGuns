@@ -65,7 +65,7 @@ def _over(uv, tri, val, size):
 def skin_detail(gh, size):
     """The skin itself, linear colour, before any light."""
     from scipy import ndimage as nd
-    path = os.path.join('/tmp', 'forge2_skin_%s_%d.npy' % (gh.style, size))
+    path = os.path.join('/tmp', 'forge2_skin_%s_%g_%d.npy' % (gh.style, gh.hand.long, size))
     if os.path.exists(path):
         return np.load(path)
     sys.path.insert(0, os.path.join(ROOT, 'examples', 'detailed_hand'))
