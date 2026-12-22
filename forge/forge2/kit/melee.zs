@@ -123,12 +123,12 @@ class @P@_FistKind : @P@_Gun abstract
 		{
 			if (wait[h] > 0) wait[h]--;
 			if (!@P@_At.Good(p, h) || (h == 1 && !(p.player.OffhandWeapon is "@P@_FreeHand"))) { had[h] = false; continue; }
-			Vector3 c = @P@_At.At(p, h, h == 0 ? muzzleAt : (3.4, 0, 0.5)), now = c - p.pos;
+			Vector3 c = @P@_At.At(p, h, h == 0 ? muzzleAt : (3.4, 0, 0.5)), now = @P@_Game.HandFrom(p, h) + c - (h ? p.OffhandPos : p.AttackPos);
 			double cm = max(0.01, @P@_At.CmToMap());
 			Vector3 go = now - was[h];
 			bool ok = had[h];
 			was[h] = now; had[h] = true;
-			if (!ok || wait[h] > 0) continue;
+			if (!ok || wait[h] > 0 || turned > 0) continue;
 			double v = go.Length() / cm;
 			if (v < FAST || v > 60 || (go dot (now.xy.Unit(), 0)) <= 0) continue;    // fast, and away from you
 			let hit = @P@_Blow.Touch(p, c - go, c + go * 0.5, 7);

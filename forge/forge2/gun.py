@@ -930,12 +930,14 @@ class Pk3:
     def effects(self, w):
         """The pictures of kit/fx.zs as textures, its flipbooks, and its sounds: <gun>/<event> is that gun's bigger sound, the rest are fx/<name>."""
         F, SP, anim, guns = self.fx(), letters(self.s), [], {g.name.lower() for g in self.s.guns}
+        self.early = dict(PrecacheTextures=[], PrecacheSounds=[])
         if not self.s.effects:
             return
         os.makedirs(os.path.join(self.dir, 'textures'), exist_ok=True)
         os.makedirs(os.path.join(self.dir, 'sounds', 'fx'), exist_ok=True)
         for code, (n, tics) in F['pictures'].items():
             nm = [SP + 'X%s%02d' % (code, i) for i in range(n)]
+            self.early['PrecacheTextures'] += nm
             for i, x in enumerate(nm):
                 shutil.copy(os.path.join(self.s.effects, '%s%02d.png' % (code, i)), os.path.join(self.dir, 'textures', x + '.png'))
             if tics:
@@ -947,6 +949,7 @@ class Pk3:
             for i, f in enumerate(files):
                 shutil.copy(os.path.join(self.s.effects, f), os.path.join(self.dir, 'sounds', 'fx', f))
                 self.snd.append('%s%s "sounds/fx/%s"' % (to, i if len(files) > 1 else '', f))
+                self.early['PrecacheSounds'].append('%s%s' % (to, i if len(files) > 1 else ''))
             if len(files) > 1:
                 self.snd.append('$random %s { %s }' % (to, ' '.join(to + str(i) for i in range(len(files)))))
             if ev == 'fire':
@@ -976,7 +979,8 @@ class Pk3:
         w('SNDINFO.txt', '\n'.join(self.snd) + '\n')
         # the guns' pictures are loaded with the map, not the first time one is drawn (that would be a hitch in the headset)
         load = ['%s_%s' % (P, x.name) for x in self.s.guns] + ['%s_%sMag' % (P, x.name) for x in self.s.guns if x.loading == 'magazine'] + ['%s_%sCasing' % (P, x.name) for x in self.s.guns if x.port] + [P + '_FreeHand']
-        w('MAPINFO.txt', 'GameInfo\n{\n\tAddEventHandlers = "%s_Game"\n\tPrecacheClasses = %s\n}\n' % (P, ', '.join('"%s"' % x for x in load)))
+        w('MAPINFO.txt', 'GameInfo\n{\n\tAddEventHandlers = "%s_Game"\n\tPrecacheClasses = %s\n%s}\n' % (P, ', '.join('"%s"' % x for x in load),
+                                                ''.join('\t%s = %s\n' % (k, ', '.join('"%s"' % x for x in v)) for k, v in self.early.items() if v)))      # and what a shot looks and sounds like: loaded with the map, not at the first shot
         cv, mn, tips = settings(self.s)
         w('CVARINFO.txt', cv)
         w('MENUDEF.txt', mn)

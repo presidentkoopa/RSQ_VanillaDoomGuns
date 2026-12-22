@@ -13,12 +13,17 @@ Every picture here is QuestZDoom itself.
 
 ![From the player's own eyes](pictures/from_your_eyes.jpg)
 
+![Ballistics at Max](pictures/ballistics_max.jpg)
+
 ## What they do
 
 - **Doom's own numbers, measured.** Every gun was shot beside the game's own on the same range: rate, damage, pellets and spread match, in Doom and in Doom 2.
   The sounds play from your own wad.
 - **Guns with a past.** Bluing worn thin where hands go, chips down to primer, dents, old scratches, rust weeping from the screws, soot at the muzzle,
   a little blood, and thirteen notches in the shotgun's stock. The metal shines as you turn it.
+- **Ballistics: None, Low or Max.** At Max every shot is a ball of fire, sparks, smoke and an echo that knows whether you are indoors, no two alike.
+  Metal showers sparks, brick and stone burst into dust and chips, wood splinters, computers short out, bodies bleed, rockets leave a real explosion
+  behind them, and the BFG drags lightning into its mouth before it lets go. None is Doom as it was in 1993.
 - **True Bullets, if you want them.** Your shots fly as real glowing rounds instead of landing at once. Same damage, same spread.
 - **Everything moves.** Barrels spin, the slide cycles, the saw's chain runs, the BFG's lamps come on as it builds up.
 
@@ -32,7 +37,7 @@ Every picture here is QuestZDoom itself.
 | Chaingun | Ammo box underneath, and a carrying bar for the other hand (the drawing has none: the drum is too fat to hold) |
 | Rocket launcher | Rockets go in the back of the tube |
 | Plasma rifle | Swap the cell |
-| BFG 9000 | Never reloads. Hold on |
+| BFG 9000 | Never reloads, it drinks straight from your cells: 40 a shot. Hold on |
 
 ## Something for your hands
 
@@ -51,7 +56,7 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 | BFG 9000 | Thump its side |
 | Pistol, shotguns, chaingun | Bring the smoking barrel to your mouth |
 
-**Pumping the shotgun:** put your free hand on the pump and move it back and forward, no button needed. Or snap the gun down and up with one hand. Or the toss, above. Or let it pump itself, in the options.
+**Pumping the shotgun:** hold it by the pump with your grip button, or just put your hand on the pump, and move it back and forward. Or snap the gun down and up with one hand. Or the toss, above. Or let it pump itself, in the options.
 
 ## Options
 
@@ -62,7 +67,7 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 | | |
 |---|---|
 | **Reloading** | By hand, by the button, or **off** for classic Doom. Reload gesture, what grabs ammo, where it comes from, shells per insert, the pump, one-hand action |
-| **Combat** | Bullet spread (steady, or Doom's), **True Bullets**, recoil, instant switch |
+| **Combat** | **Ballistics** (None, Low, Max), bullet spread (steady, or Doom's), **True Bullets**, recoil, instant switch |
 | **Weapons** | Tricks, muzzle light, casings |
 | **Test and Debug** | Reload assist, point down angle, True Bullet speed, casing size, rings that show where your hand has to go |
 
@@ -84,16 +89,25 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_Test_2.pk3`](pk3/Vanilla_Doom_VR_Test_2.pk3): load it with your `doom2.wad` or `doom.wad`, and with `RSQ_Avatar.pk3` if you want the body.
-A new game starts with every gun in hand; turn **Start With All Guns** off for a real game.
+[`pk3/Vanilla_Doom_VR_Test_3.pk3`](pk3/Vanilla_Doom_VR_Test_3.pk3): load it with your `doom2.wad` or `doom.wad`, and with `RSQ_Avatar.pk3` if you want the body.
+A new game starts with every gun in hand, all of them loaded, and all the ammo you can carry; turn **Start With All Guns** off for a real game.
 
 ## Where it stands (2026-12-22)
 
-**Second test build. Nobody has worn it in a headset yet.** A robot with two scripted hands plays the whole set in the real QuestZDoom 17.3: 301 checks, all passed.
-Every hand is judged too: palm on the grip, thumb round it, nothing sunk in, both for the gloves and for the avatar's gauntlets.
-Doom's own nine guns were shot beside these in Doom 2, and eight of them in Freedoom, standing in for Doom 1.
+**Third test build.** The second one was the first to be worn in a headset (PC, Virtual Desktop), and that found what the robot had not:
 
-Not known yet: how it feels, whether the grips suit real controllers, the frame rate in a headset, and a real `doom.wad` (Freedoom has the same gaps in its sounds).
+| What was wrong in Test 2 | What it was | Test 3 |
+|---|---|---|
+| The super shotgun came apart when it opened | QuestZDoom 17.3 always tells a gun "part 0" when it asks where a part turns, so the hinge was never used | Swings on its hinge |
+| The chaingun's barrels ran round the outside of the gun | The same | Turn on their own axle |
+| The shotgun could not be pumped | On a PC a gun held in both hands is *drawn* from hand to hand, but the angles a mod is given are the bare controller's. The pump was looked for in the wrong place | Asked for the way it is drawn. With the grip held, the hand has the pump |
+| The pistol and shotgun would not reload, the BFG would not fire | Nine guns started with one pistol's worth of ammo between them | Full ammo, and a magazine's rounds always go back to you |
+| The other hand's wrist was bent | It was posed like a fist on a sabre, and bent 45 degrees under the guns | Held as the gun hand is, and coming up into the gun from the elbow |
+| *(found on the way)* Walking could throw a punch or a magazine | A still hand jumped 40 cm a tic when you ran | Zero |
+
+The robot now also plays a new game with nothing given to it, and measures every moving part from the side. Test 2 fails both.
+
+Not known yet, because only a headset can tell: Test 3 itself, how the new sounds feel, and the frame rate at Max.
 
 ## Building it
 
@@ -113,6 +127,8 @@ $F2PY tests/run_doom.py ../out doom2.wad doom.wad --bullets       # and shoots D
 - **Doom 2** and its guns: id Software. No picture or sound of the game is in this repository.
 - **Reference for the fine details:** MarcelusSK's *Enhanced classic weapons sprites* (ModDB). None of its pictures are in here.
 - **True Bullets:** the idea and its rules are PresidentKoopa's, from BD22 VR Weapons. Written anew here to run light.
+- **Ballistics:** the pictures and most of the sounds come from PresidentKoopa's RS_CombatFX and RS_Ballistics libraries, picked, lined up and evened out by
+  `guns/fx_make.py`. The echoes, the hits on wood and half of those on metal were made here. The code is new: RS_Ballistics' own needs his UZDXREMA engine.
 - **Gloved hands:** RS Avatar's FBX hand, posed and painted by Forge². **Forge²:** MIT, see `LICENSE`.
 - **Gauntlets:** the body's own in RSQ Avatar: id Software's Doom Slayer in Praetor armour, a Source player model whose folder names its porter as pechenko_121.
   They are posed in the pk3 and drawn in that pack's own skin. The source here does not hold the model: `forge2/suit.py` reads it from RS_Avatar.

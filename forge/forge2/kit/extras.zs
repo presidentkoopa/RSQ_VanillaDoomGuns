@@ -102,6 +102,33 @@ class @P@_Game : EventHandler
 		}
 		WeaponSlots.SetupWeaponSlots(p);
 	}
+	// WHERE THE HANDS ARE FROM THE BODY, measured in the frame that drew them. The engine writes a hand's place while it draws, against where the eye
+	// was then; read a tic later, against where the body has walked to, a still hand jumps by a whole step (40 cm at a run). That threw punches and
+	// magazines. As RSVR_HandSync in PresidentKoopa's BD22 VR has it: a PC hangs the hands on the frame's own eye, a Quest on the body.
+	Vector3 hands[MAXPLAYERS * 2]; int handsAt[MAXPLAYERS];
+	ui int sentA, sentB, sentTic;
+	override void RenderOverlay(RenderEvent e)
+	{
+		let mo = players[consoleplayer].mo;
+		if (!mo || !mo.OverrideAttackPosDir || mo.AttackPos == mo.OffhandPos || !(mo.player.ReadyWeapon is "@P@_Gun")) return;
+		bool pc = @P@_At.F('vr_mode', 0) == 10;
+		Vector3 from = (pc ? e.ViewPos.xy : mo.pos.xy, e.ViewPos.z);
+		int a = Pack(@P@_At.Round(mo.AttackPos - from, -mo.angle)), b = Pack(@P@_At.Round(mo.OffhandPos - from, -mo.angle));
+		if (a == sentA && b == sentB && level.maptime < sentTic + 3 && level.maptime >= sentTic) return;
+		sentA = a; sentB = b; sentTic = level.maptime;
+		SendNetworkEvent("@p@_hands", a, b);
+	}
+	static clearscope int Pack(Vector3 v) { return (clamp(int(round(v.x * 8)), -511, 511) & 0x3FF) | ((clamp(int(round(v.y * 8)), -511, 511) & 0x3FF) << 10) | ((clamp(int(round(v.z * 8)), -511, 511) & 0x3FF) << 20); }
+	static clearscope double Third(int a, int n) { int x = (a >> n) & 0x3FF; return (x > 511 ? x - 1024 : x) / 8.0; }
+	// a hand's place from the body: x and y from its middle, z from its eyes. In the room's directions, map units
+	static Vector3 HandFrom(PlayerPawn p, int hand)
+	{
+		let g = @P@_Game(EventHandler.Find("@P@_Game"));
+		int i = p.PlayerNumber();
+		if (g && g.handsAt[i] > 0 && level.maptime + 1 - g.handsAt[i] <= 6) return @P@_At.Round(g.hands[i * 2 + hand], p.angle);
+		Vector3 at = hand ? p.OffhandPos : p.AttackPos;
+		return (at.xy - p.pos.xy, at.z - p.player.viewz);
+	}
 	static bool Grip(PlayerPawn p) { let g = @P@_Game(EventHandler.Find("@P@_Game")); return g && p.player && g.grips[p.PlayerNumber()]; }
 	// the off hand's grip, by its key codes in QuestZDoom (443; 436 while the main grip is held)
 	override bool InputProcess(InputEvent e)
@@ -109,7 +136,15 @@ class @P@_Game : EventHandler
 		if ((e.Type == InputEvent.Type_KeyDown || e.Type == InputEvent.Type_KeyUp) && (e.KeyScan == 443 || e.KeyScan == 436)) SendNetworkEvent("@p@_grip", e.Type == InputEvent.Type_KeyDown);
 		return false;
 	}
-	override void NetworkProcess(ConsoleEvent e) { if (e.Name ~== "@p@_grip" && e.Player >= 0 && e.Player < MAXPLAYERS) grips[e.Player] = e.Args[0]; }
+	override void NetworkProcess(ConsoleEvent e)
+	{
+		if (e.Name ~== "@p@_hands" && e.Player >= 0 && e.Player < MAXPLAYERS)
+		{
+			for (int h = 0; h < 2; h++) hands[e.Player * 2 + h] = (Third(e.Args[h], 0), Third(e.Args[h], 10), Third(e.Args[h], 20));
+			handsAt[e.Player] = level.maptime + 1;
+		}
+		else if (e.Name ~== "@p@_grip" && e.Player >= 0 && e.Player < MAXPLAYERS) grips[e.Player] = e.Args[0];
+	}
 	override void WorldTick()
 	{
 		FxTick();

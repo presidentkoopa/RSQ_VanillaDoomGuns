@@ -50,6 +50,7 @@ class @P@_At
 	}
 	// how far the gun points up, in degrees, as it is drawn
 	static play double Pitch(PlayerPawn p) { if (!Good(p, 0)) return -p.pitch; Vector3 d = Dir(p, 0, 0, 0); return asin(clamp(d.z, -1, 1)); }
+	static clearscope Vector3 Round(Vector3 v, double deg) { double c = cos(deg), n = sin(deg); return (v.x * c - v.y * n, v.x * n + v.y * c, v.z); }
 	static clearscope double CmToMap() { return F('vr_vunits_per_meter', 34) * 0.01 * F('vr_weaponScale', 1); }
 	// a model point (cm, controller frame) on the map
 	static play Vector3 At(PlayerPawn p, int hand, Vector3 cm)

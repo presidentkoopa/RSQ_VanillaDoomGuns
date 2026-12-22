@@ -409,7 +409,7 @@ class @P@_Gun : Weapon abstract
 		if (justIn > 0)
 		{
 			justIn--;
-			if (trick == 'ram' && Fun(p) && shove > RAM_CM && rounds < clipSize && (phase == IDLE || phase == CARRY))      // rammed, straight in: the rest go in behind it
+			if (trick == 'ram' && Fun(p) && shove > RAM_CM && (hand - wellAt).Length() < 36 && rounds < clipSize && (phase == IDLE || phase == CARRY))      // rammed, straight in: the rest go in behind it
 			{
 				int more = phase == CARRY ? min(clock, clipSize - rounds) : 0;
 				rounds += more;
@@ -439,7 +439,7 @@ class @P@_Gun : Weapon abstract
 			{
 				int put = min(clock, clipSize - rounds, clamp(@P@_At.Opt(p, "shells", 1), 1, 4));
 				away = false; rounds += put; clock -= put;
-				justIn = 3;
+				justIn = 5;
 				if (!hasRack) Feed1();
 				Say(p, "magin"); @P@_At.Buzz(p, 1, 0.8, 3); @P@_At.Buzz(p, 0, 0.3, 2);
 				if (clock <= 0) { clock = 0; phase = IDLE; }
@@ -690,7 +690,7 @@ class @P@_Gun : Weapon abstract
 		if (suit && bareFist) { let ps = p.player.FindPSprite(PSP_WEAPON); if (ps) ps.Sprite = GetSpriteIndex("TNT1"); }      // the knuckles are a glove's size
 		Layer(p, L_GLASS, "PartGlass", hasGlass);
 		let air = @P@_Game(EventHandler.Find("@P@_Game"));
-		Layer(p, L_FLASH, "PartFlash", flash > 0 && !(air && air.fx), flashTurn);      // (fx.zs has its own, and this one would cut a square out of it)
+		Layer(p, L_FLASH, "PartFlash", flash > 0 && boom != 6 && !(air && air.fx), flashTurn);      // (fx.zs has its own, and this one would cut a square out of it)
 		Layer(p, L_HEAT, "PartHeat", hasHeat && heat > 0.01);
 		Layer(p, L_SPIN, "PartSpin", hasSpin, SpinFrame());
 	}

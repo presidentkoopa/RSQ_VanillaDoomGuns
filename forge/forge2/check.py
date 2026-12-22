@@ -61,7 +61,9 @@ class Play:
         self.place = self.r.gun(pitch=pitch, roll=roll)
         self.r.hand('R', t, self.place)
 
-    def shoot(self, t, tics=2):
+    def shoot(self, t, tics=0):
+        # as long as a finger is on it: this machine draws 17 frames a second, and a trigger down for two tics can fall between two of them
+        tics = tics or (3 if self.auto and self.g['tics'] < 8 else 5)
         self.r.hand('R', t, self.place, 1)
         self.r.hand('R', t + tics, self.place, 0)
         return t + tics
@@ -106,8 +108,8 @@ class Play:
         for i in range(self.g['shells_at_once']):
             L('L', t + 14 + i * 14, top(add(f['wellAt'], w, 16)), 1), L('L', t + (17 if hard else 21) + i * 14, top(f['wellAt']), 1)
         e = t + 21 + (self.g['shells_at_once'] - 1) * 14
-        L('L', e + 3, at_gun(AWAY), 0)
-        return e + 4
+        L('L', e + 1, top(f['wellAt']), 1), L('L', e + 6, top(add(f['wellAt'], w, 14)), 0), L('L', e + 12, at_gun(AWAY), 0)      # back out the way it came
+        return e + 12
 
 
 def states(log):
@@ -171,7 +173,7 @@ def firing(made, n, g, fit):
     p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
     p.r.do(40, 'spawn HellKnight 180')
     p.say(44, 'ready')
-    p.shoot(46, 14 if p.auto else 2)
+    p.shoot(46, 14 if p.auto else 0)
     w = g['charge']                                            # one that builds up first takes that much longer
     p.say(70 + w, 'let_go'), p.say(100 + w, 'later')
     end = 104 + w
@@ -271,14 +273,14 @@ def reloading(made, n, g, fit):
         t = p.load(t + 2)
         p.say(t, 'home')
     fast = p.auto and g['tics'] < 6                            # a fast gun may put two or three out in one tap: that is still shooting
-    p.shoot(t + 4, 4 if fast else 2)
+    p.shoot(t + 4, 4 if fast else 0)
     p.say(t + 12, 'again')
     if g['works'] == 'pump':
         t += g['tics']
         p.shoot(t + 8, 3), p.shoot(t + 16, 3)
         p.say(t + 22, 'dry')
     if g['loading'] == 'shells' and g['works'] != 'pump':     # to the last one, and then a dry pull
-        for i in range(g['clip'] + 2):
+        for i in range(g['clip'] + 5):
             t += g['tics'] + 3
             p.shoot(t + 12)
     log = p.r.run('reloading', t + 26, sound=True)
@@ -509,7 +511,7 @@ def loud(made, n, g, fit):
     p.r.always = ''
     for ev in big:
         p.r.do(1, 'listen %sx/%s' % (p.snd, ev))
-    t = p.shoot(40, 24 if g['spin'] else 2) + g['charge'] + 8
+    t = p.shoot(40, 24 if g['spin'] else 0) + g['charge'] + 8
     if g['loading'] == 'magazine':
         t = p.load(p.pull_mag(t + 30) + 6)
         t = p.rack(t + 2) if g['rack'] else t
@@ -679,8 +681,10 @@ def main(out, workers=2):
         done = p.map(job, jobs, 1)
         # a slow moment can lose a hand's movement: what failed is played once more, by itself, before it counts
         for i, (kind, _, got) in enumerate(done):
-            if kind != 'pictures' and any(not ok for ok, _ in got[0]):
-                done[i] = p.apply(job, (jobs[i],))
+            for _ in range(2):
+                if kind != 'pictures' and any(not ok for ok, _ in done[i][2][0]):
+                    done[i] = p.apply(job, (jobs[i],))
+                    print('played again: %s %s' % (jobs[i][2], kind), flush=True)
     text, fails = [], 0
     for n, g in guns.items():
         text.append('%s (%s)' % (g['tag'], n))

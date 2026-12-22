@@ -2,6 +2,19 @@
 
 What this was, and everything done to it since. Newest first.
 
+## 2026-12-22, from the Vanilla Doom set's first time in a headset (branch vanilla-doom)
+
+- **Hinges and axles really turn where they should.** QuestZDoom 17.3 passes `ModifyBobPivotLayer3D` three numbers too many (hw_weapon.cpp 973): it is
+  always told layer 0. The gun now remembers the layer from `ModifyBobLayer3D`, which is asked just before and told right.
+- **PCVR: a hand is asked for by `AttackDir` / `OffhandDir`.** `AttackAngle` and `AttackPitch` are the bare controller's there (gl_openvr.cpp 2531), not
+  the drawn gun's once two hands hold it: a pump could not be found. With the grip held on a pump gun, the hand has the pump.
+- **A hand is measured from the body in the frame that drew it** (as RSVR_HandSync in BD22 VR). Walking read as 40 cm of hand a tic.
+- Start With All Guns loads them all and fills the ammo; the button always lets a magazine go; a round out of a gun is never lost to the ammo limit.
+- The free hand is held as the gun hand is; a support hand comes up from the elbow, and a wrist at its limit costs the solver.
+- `Set(effects=)`: flashes, smoke, sparks, hits by surface, explosions, bigger sounds, and a Ballistics setting (None, Low, Max). `kit/fx.zs`.
+- The check: `fresh` (a new game, nothing given), `moving` (from the side: nothing leaves the gun, barrels turn on their axle), `loud`. The robot's slow
+  motion never worked (set before the game ran, it was put back to 1): there are now several pictures a tic. It holds a trigger as long as a finger does.
+
 ## Forge², 21 December 2026
 
 Directed by presidentkoopa, coded by Claude.
