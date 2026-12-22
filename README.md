@@ -93,13 +93,17 @@ Every word on it is in [`guns/menu.json`](guns/menu.json).
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_0.99.1.pk3`](pk3/Vanilla_Doom_VR_0.99.1.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
+[`pk3/Vanilla_Doom_VR_0.99.2.pk3`](pk3/Vanilla_Doom_VR_0.99.2.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
 A new game starts as Doom's does: a pistol, 50 bullets and your fists.
 
 ## Where it stands (2026-12-22)
 
-**Version 0.99.1.** The guns are 0.99's, cleared by presidentkoopa. RSQ Avatar inside is now the newest (2026-12-22 11:08): arms that meet the hands, wounds as health drops, the wall mirror. Do not use 0.99: its older
-avatar had an open wrist. The older test builds are kept in `pk3/`.
+**Version 0.99.2.** You are **Doomguy** now: lillwasa's classic marine, body, helmet and bare upper arms, in the set's black gloves. The guns are 0.99's, cleared by presidentkoopa. How he was made is in
+[`avatar/`](avatar/README.md). `Vanilla_Doom_VR_0.99.1.pk3` is the same set with the Slayer in Praetor armour instead.
+
+![Doomguy](pictures/doomguy.jpg)
+
+![Every gun in his hands](pictures/doomguy_in_hand.jpg)
 
 What the last test build changed: the rocket's explosion is cut right down: a white crack, a ball of fire about the size of what it kills, a little smoke. Rockets, plasma and the BFG ball
 light the room. One rocket takes a quarter of the drawing it did; the numbers and what comes next are in [`EFFECTS_COST.md`](forge/docs/EFFECTS_COST.md), and what ten builds taught us is in

@@ -1,0 +1,11 @@
+// where the open end of the glove on each gun is, for RSQ Avatar: cm, x along the aim, y left, z up, a right hand
+VDVR_Fist main -16.25 -4.12 -1.55
+VDVR_Saw main -9.93 3.76 8.10
+VDVR_Pistol main -16.84 -2.23 -1.74
+VDVR_Shotgun main -13.97 -3.87 5.36
+VDVR_Super main -14.77 -4.79 3.67
+VDVR_Chaingun main -17.50 -0.24 -4.01
+VDVR_Rocket main -15.98 -5.25 -0.46
+VDVR_Plasma main -17.51 -0.08 -4.01
+VDVR_Bfg main -16.44 3.85 -5.81
+VDVR_FreeHand off -16.25 -4.12 -1.55
