@@ -28,7 +28,7 @@ def shoot(iwad, files, cls, trigger, lamp, pose=(-.12, .06, .02, 38, 60)):
     r.hand('L', 0, (-.35, .9, -.1, 30, 0, 0))
     if lamp:
         r.do(30, lamp)
-    log, fr = r.run('forged', 90, pictures=640, slow=.25, secs=560, console='gl_lights 1; gl_light_weapons 1')
+    log, fr = r.run('forged', 90, pictures=640, secs=560, console='gl_lights 1; gl_light_weapons 1')
     im = np.asarray(Image.open(fr[-1]).convert('RGB')).astype(np.float32)
     shutil.rmtree(os.path.dirname(os.path.dirname(fr[0])), ignore_errors=True)
     for l in sorted(set(l for l in log.split('\n') if any(k in l for k in ('ROBOT no', 'Script error', 'abort', 'hader')))):

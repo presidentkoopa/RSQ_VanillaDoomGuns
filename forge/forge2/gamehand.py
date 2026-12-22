@@ -42,8 +42,9 @@ GLOVE = dict(thumb=1.28, index=.80, middle=.84, ring=.82, pinky=.80)
 
 
 class GameHand:
-    """style: 'bare' with the studded bracer, or 'glove', a black fingerless glove with a plain cuff."""
-    def __init__(self, hand, path=FILE, style='bare'):
+    """style: 'bare', nothing on it; 'glove', a black fingerless glove; 'bracer', bare with Castlevania's studded bracer and for that set
+    ONLY (the owner, 2026-12-22). It is what you get by not asking because that set's own scripts, in another repo, do not ask."""
+    def __init__(self, hand, path=FILE, style='bracer'):
         d = np.load(path)
         self.hand, self.style = hand, style
         self.v, self.t, self.uv, self.weld = d['v'], d['t'], d['uv'], d['weld']
@@ -77,14 +78,16 @@ class GameHand:
                 self.glove[own] = (cut - along)[own]
             n = self.normals(v, self.t, self.weld)
             self.v = v + n * (np.clip(self.glove / .12, 0, 1) * .10)[:, None]
-            # the bracer's shell without its studs, drawn in close: a cuff with a strap
-            keep = self.cuv[self.ct][:, :, 1].min(1) > STUD_UV - 1e-6
-            self.ct = self.ct[keep]
-            c = self.cv.astype(float)
-            ax = c[:, 1:].mean(0)
-            r = c[:, 1:] - ax
-            c[:, 1:] = ax + r * .93
-            self.cv = c
+        if style not in ('bare', 'glove', 'bracer'):
+            raise ValueError('no hand style called %r: bare, glove or bracer' % style)
+        self.cuff = ['cuff.png'] if style == 'bracer' else []       # what a model of this hand wears besides its own picture
+
+    def weights(self):
+        """vertex x 16: how much each bone moves it (KEYS: the palm, then each finger's three)."""
+        W = np.zeros((len(self.v), len(KEYS)))
+        for c in range(self.bi.shape[1]):
+            np.add.at(W, (np.arange(len(W)), self.bi[:, c]), self.bw[:, c])
+        return W / np.maximum(W.sum(1, keepdims=True), 1e-9)
 
     def skin(self, closed):
         at = self.hand.place(closed)
@@ -106,11 +109,13 @@ class GameHand:
         return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
 
     def pose(self, closed, bend=0.0):
-        """[(name, verts, normals, uv, triangles)] in hand space: the hand and its bracer."""
+        """[(name, verts, normals, uv, triangles)] in hand space: the hand, and its bracer if it has one."""
         v = bend_wrist(self.skin(closed), bend)
-        c = bend_wrist(self.cv, bend)
-        return [('hand', v, self.normals(v, self.t, self.weld), self.uv, self.t),
-                ('cuff', c, self.normals(c, self.ct, self.cweld), self.cuv, self.ct)]
+        out = [('hand', v, self.normals(v, self.t, self.weld), self.uv, self.t)]
+        if self.cuff:
+            c = bend_wrist(self.cv, bend)
+            out.append(('cuff', c, self.normals(c, self.ct, self.cweld), self.cuv, self.ct))
+        return out
 
 
 def make(path=FILE):

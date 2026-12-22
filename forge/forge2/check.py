@@ -62,8 +62,7 @@ class Play:
         self.r.hand('R', t, self.place)
 
     def shoot(self, t, tics=0):
-        # as long as a finger is on it: this machine draws 17 frames a second, and a trigger down for two tics can fall between two of them
-        tics = tics or (3 if self.auto and self.g['tics'] < 8 else 5)
+        tics = tics or (3 if self.g.get('tics', 4) > 3 else 2)      # one pull: as long as it can be without a second shot
         self.r.hand('R', t, self.place, 1)
         self.r.hand('R', t + tics, self.place, 0)
         return t + tics
@@ -96,6 +95,8 @@ class Play:
         w = f['magWay']
         turn = 30 + math.degrees(math.atan2(-w[2], -w[0]) - math.atan2(hz, hx))
         turn = (turn + 180) % 360 - 180
+        if self.g['works'] == 'break':
+            turn = 30                                          # it asks how near, not which way: held as a person would, not stood on end
         top = lambda p: at_gun(p, f['heldTopAt'], turn)
         L('L', t, at_gun(BELT)), L('L', t + 3, at_gun(BELT), 1)
         if self.g['loading'] == 'magazine':
@@ -218,13 +219,19 @@ def breaking(made, n, g, fit):
     """Shoot, drop it open, two in from the belt, shut it, shoot."""
     p = Play(made, n, g, fit)
     p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
-    p.shoot(40), p.shoot(46)                                   # the second is a safeguard: it cannot fire twice this fast
-    p.say(54, 'fired')
-    p.shoot(108), p.shoot(116)
-    p.r.press(122, 'reload')
-    p.say(132, 'open')
+    t = 46
+    for _ in range(g['clip'] if g['chambers'] else 1):         # a revolver is emptied
+        p.shoot(t)
+        t += g['tics'] + 6
+    if not g['chambers']:
+        p.shoot(52)                                            # a safeguard: it cannot fire twice this fast
+    p.say(t, 'fired')
+    t += 54
+    p.shoot(t), p.shoot(t + 8)
+    p.r.press(t + 14, 'reload')
+    p.say(t + 24, 'open')
     p.fit = swung(g, fit)
-    t = p.load(136)
+    t = p.load(t + 28)
     p.say(t + 2, 'home')
     p.fit = fit
     p.r.press(t + 6, 'reload')
@@ -235,11 +242,11 @@ def breaking(made, n, g, fit):
     s, out = states(log), []
     if 'again' not in s:
         return [(False, 'the reload could be played')], log
-    out.append((s['fired']['rounds'] == 0, 'both barrels go'))
+    out.append((s['fired']['rounds'] == 0, 'all %d chambers go' % g['chambers'] if g['chambers'] else 'both barrels go'))
     out.append((s['open']['rack'] >= g['rack'] - 1, 'it drops open'))
     out.append((s['home']['rounds'] == g['clip'], 'a hand puts %d in from the belt' % s['home']['rounds']))
     out.append((s['shut']['rack'] == 0, 'it shuts'))
-    out.append((s['again']['rounds'] == 0, 'and it shoots again'))
+    out.append((s['again']['rounds'] == (g['clip'] - 1 if g['chambers'] else 0), 'and it shoots again'))
     return out, log
 
 
@@ -252,9 +259,9 @@ def reloading(made, n, g, fit):
     p = Play(made, n, g, fit)
     p.r.do(24, 'listen ' + ' '.join(p.snd + s for s in gunmod.needs(g)))
     if g['loading'] == 'magazine':
-        p.shoot(40)
-        p.say(48, 'fired')
-        t = p.pull_mag(50)
+        p.shoot(46)                                      # it is up by 40: not on the very tic
+        p.say(54, 'fired')
+        t = p.pull_mag(56)
         p.say(t + 2, 'pulled')
         for k in (4, 12, 20, 28):                             # one shot and then dry pulls: a tap can be lost when this machine is slow
             p.shoot(t + k)
@@ -265,7 +272,7 @@ def reloading(made, n, g, fit):
             t = p.rack(t + 2)
         p.say(t, 'racked')
     else:
-        t = 40
+        t = 46
         for i in range(2):
             p.shoot(t)
             t = p.rack(t + 4) + 4 if g['works'] == 'pump' else t + 14
@@ -351,6 +358,16 @@ def playing(made, n, g, fit):
         what = 'a flick, and it twirls round the finger'
         R(46), R(50, pitch=115), R(58)
         t = 76
+        if g['chambers']:
+            what += ', and a palm sends the open cylinder round'
+            p.r.press(t, 'reload')
+            a, h = math.radians(g['rack']), fit['hingeAt']
+            d = add([a_ - b + c for a_, b, c in zip(g['spin'][0], g['muzzle'], fit['muzzleAt'])], h, -1)
+            up = (math.sin(a), 0, math.cos(a))
+            c = add(h, (d[0] * math.cos(a) + d[2] * math.sin(a), d[1], d[2] * math.cos(a) - d[0] * math.sin(a)))
+            L(t + 16, at_gun(add(add(c, up, 7), (0, 12, 0)))), L(t + 21, at_gun(add(add(c, up, 7), (0, -12, 0)))), L(t + 30, at_gun(AWAY))
+            p.r.press(t + 60, 'reload')
+            t += 80
     elif g['trick'] == 'ram':
         what = 'one rocket rammed in takes the rest with it'
         p.shoot(42), p.shoot(66), p.shoot(90)
@@ -362,9 +379,14 @@ def playing(made, n, g, fit):
     elif g['works'] == 'break':
         what = 'snapped down it opens, snapped up it shuts'
         p.shoot(42), p.shoot(48)
-        R(70), R(74, dy=-.25), R(86)
+        t = 70
+        if g['chambers']:                                      # only an empty revolver drops open on a snap
+            for i in range(g['clip']):
+                p.shoot(46 + i * (g['tics'] + 6))
+            t = 46 + g['clip'] * (g['tics'] + 6) + 10
+        R(t), R(t + 4, dy=-.25), R(t + 16)
         p.fit = swung(g, fit)
-        t = p.load(92)
+        t = p.load(t + 22)
         p.fit = fit
         R(t + 4), R(t + 8, dy=.22), R(t + 18)
         t += 24
@@ -396,7 +418,7 @@ def playing(made, n, g, fit):
     if 'end' not in s:
         return [(False, 'its trick could be played')], log
     k = lambda w: s[w].get('tricks', 0)
-    need = 2 if g['works'] == 'break' else 1
+    need = 2 if g['works'] == 'break' or g['chambers'] else 1
     if what:
         out.append((k('did') - k('was') >= need, what))
     if gunmod.smokes(SimpleNamespace(**g)):
@@ -407,15 +429,15 @@ def playing(made, n, g, fit):
 def button(made, n, g, fit):
     """The setting that does it all, then away and back."""
     p = Play(made, n, g, fit)
-    p.shoot(40)
-    p.say(48, 'fired')
-    t = 50 + g['charge'] + (g['tics'] if g['works'] in ('break', 'pump') else 0)
+    p.shoot(46)
+    p.say(54, 'fired')
+    t = 56 + g['charge'] + (g['tics'] if g['works'] in ('break', 'pump') else 0)
     if g['loading'] != 'belt':
         p.r.press(t, 'reload')
-        t = 120 if g['loading'] == 'magazine' else t + 60 + 13 * g['clip']
+        t = 126 if g['loading'] == 'magazine' else t + 60 + 13 * g['clip']
         p.say(t, 'loaded')
     p.r.do(t + 2, 'right Pistol')
-    p.say(t + 44, 'away')
+    p.say(t + 6, 'going'), p.say(t + 44, 'away')
     p.r.do(t + 46, 'right ' + p.cls)
     p.say(t + 96, 'back')
     log = p.r.run('button', t + 100, console='%s_reload 1' % made['prefix'].lower())
@@ -425,6 +447,7 @@ def button(made, n, g, fit):
     if g['loading'] != 'belt':
         f, l = s['fired'], s['loaded']
         out.append(((l['chamber'] == 1 or g['works'] == 'break' and l['rack'] == 0) and l['rounds'] >= g['clip'] - 1 and l['phase'] == 0, 'the button reloads it: %d and one in the chamber' % l['rounds']))
+    out.append((s['going']['main'] == p.cls and s['going']['layers'] > 0, 'on its way down it is still in the hand (%d parts)' % s['going']['layers']))
     out.append((s['away']['main'] == 'Pistol' and s['away']['layers'] == 0, 'put away, nothing of it is left on the screen'))
     out.append((s['back']['main'] == p.cls and s['back']['layers'] >= (1 if g['works'] == 'fist' else 2), 'and it comes back whole'))
     return out, log
@@ -484,7 +507,7 @@ def fresh(made, n, g, fit):
             p.r.press(t, 'reload' if g['works'] != 'break' else 'reload')
             t += 60
     p.say(t + 2, 'ready')
-    log = p.r.run('fresh', t + 4, console='%s_ballistics 2; %s_start 1' % ((made['prefix'].lower(),) * 2), start='notarget')
+    log = p.r.run('fresh', t + 4, console='%s_ballistics 2; %s_begin 2' % ((made['prefix'].lower(),) * 2), start='notarget')
     s = states(log)
     if 'ready' not in s:
         return [(False, 'a new game could be played with it')], log
@@ -557,11 +580,10 @@ def moving(made, n, g, fit):
         end, a, b = 82, 30, 60
     lo = made['prefix'].lower()
     con = '%s_ballistics 0; %s_casings 0; %s_tricks 0; ' % (lo, lo, lo) + ('%s_pump 1; ' % lo if g['works'] == 'pump' else '')
-    log, f = p.r.run('moving', end, pictures=600, console=con, slow=.2, slow_at=16)
+    log, f = p.r.run('moving', end, pictures=600, console=con)
     try:
-        T = np.array([os.path.getmtime(q) for q in f])
-        tic = end - (T[-1] - T) * 35 * .2
-        im = lambda t: np.asarray(Image.open(f[int(np.argmin(abs(tic - t)))]).convert('RGB'), np.int16)[60:540, 30:570]
+        late = len(f) - end                                    # a frame a tic, and a few before the game is up
+        im = lambda t: np.asarray(Image.open(f[int(np.clip(round(t + late), 0, len(f) - 1))]).convert('RGB'), np.int16)[60:540, 30:570]
         strip = [im(t) for t in np.linspace(a, end - 1, 8)]
         W = Image.fromarray(np.vstack([np.hstack(strip[:4]), np.hstack(strip[4:])]).astype(np.uint8))
         path = os.path.join(os.path.dirname(made['pk3']), 'check', 'moving_%s.png' % n.lower())
@@ -614,12 +636,19 @@ def pictures(made, n, g, fit, which):
         end = p.load(p.rack(28) + 2) if g['rack'] else p.load(30)
     else:
         return []
-    return p.r.run('pictures', end, pictures=640, slow=.25, secs=280)[1]
+    return p.r.run('pictures', end, pictures=640, secs=280)[1]
 
 
 def static(made, n, g):
     r, out = made['report'][n], []
-    out.append((r['triangles'] <= gunmod.BIG, '%d triangles' % r['triangles']))
+    out.append((r['triangles'] <= (400000 if g.get('forged') else gunmod.BIG), '%d triangles' % r['triangles']))
+    d = os.path.join(os.path.dirname(made['pk3']), 'pk3', 'models', made['prefix'].lower())
+    skin = [f for f in (os.path.join(d, n.lower() + e) for e in ('.png', '.jpg')) if os.path.exists(f)]
+    mine = [f for f in (os.path.join(d, '%s_%s.md3' % (n.lower(), k)) for k in ('body', 'charge', 'spin', 'bolt', 'trigger')) if os.path.exists(f)]
+    if skin and mine:                                         # a forged gun must be as rich as the weapons that set the bar; a plain one is only told
+        from . import bar
+        rich = bar.judge(mine, skin[0])
+        out += rich if g.get('forged') else [(True, 'a plain finish: %d of 5 marks of the Castlevania set (forge2/bar.py)' % sum(ok for ok, _ in rich))]
     for h, q in r['hands'].items():
         on = q['pad'] is not None and q['pad'] < .85             # the finger on the trigger is holding it too
         out.append((q['touch'] + on >= (3 if h == 'mag' else 4), '%s hand: %d of 5 fingers touch it%s' % (h, q['touch'], ', and one the trigger' if on else '')))
@@ -634,6 +663,15 @@ def whole(made):
     raw = [os.path.basename(f) for z in (zipfile.ZipFile(made['pk3']),) for f in z.namelist() if f.endswith('.zs') and re.search(r'^[^/\n]*\bp\.(Attack|Offhand)(Angle|Pitch|Roll)\b', z.read(f).decode(errors='replace'), re.M)]
     # (2026-12-22: on a PC those are the bare controller's, not the drawn gun's, once two hands hold it: a pump that worked here could not be found there)
     first = [(not raw, 'a hand is asked for by AttackDir and OffhandDir, as the gun is drawn%s' % (': not in ' + ', '.join(raw) if raw else ''))]
+    # (2026-12-22: two of these went, and with the avatar's body on every gun hung in the air; without it nothing showed)
+    z = zipfile.ZipFile(made['pk3'])
+    zs = {f: z.read(f).decode(errors='replace') for f in z.namelist() if f.endswith('.zs')}
+    asked = set(re.findall(r'\bLayer\(p, \w+, "(\w+)"', '\n'.join(zs.values())))
+    for n, _ in made['set']:
+        own = '\n'.join(t for t in zs.values() if re.search(r'^class %s_%s\b' % (made['prefix'], n), t, re.M))
+        lost = sorted(x for x in asked if x != 'Show' and not re.search(r'^\s*%s:' % x, own, re.M))
+        if lost:
+            first.append((False, '%s has no state for %s: that part of it would not be drawn' % (n, ', '.join(lost))))
     guns = {'%s_%s' % (made['prefix'], n): dict(g)['replaces'] for n, g in made['set'] if dict(g).get('replaces')}
     if not guns:
         return first
@@ -644,7 +682,7 @@ def whole(made):
     for i, k in enumerate(guns.values()):
         r.do(20, 'spawn %s %d %d' % (k, 150 + i * 10, -35 + i * 10))
     r.do(34, 'say floor')
-    log = r.run('whole', 40, console='%s_start 0' % made['prefix'].lower())
+    log = r.run('whole', 40, console='%s_begin 0' % made['prefix'].lower())
     s, floor = states(log), re.findall(r'^ROBOT   (\S+) hp', log, re.M)
     if 'floor' not in s:
         return first + [(False, 'a new game could be played')]
@@ -652,6 +690,15 @@ def whole(made):
     if 'Pistol' in guns.values():
         a = s['floor']
         out.append((a['main'] in guns and a.get('rounds', 0) + a.get('chamber', 0) + a.get('spare', 0) == 50, 'a new game starts with our pistol and 50 bullets (%s, %d)' % (a['main'], a.get('rounds', 0) + a.get('chamber', 0) + a.get('spare', 0))))
+    sg = next((c for c, was in guns.items() if was == 'Shotgun'), '')
+    if sg:
+        r = Robot(IWAD, [made['pk3']])
+        r.always = plain(made)
+        r.hand('R', 0, r.gun()), r.hand('L', 0, at_gun(AWAY))
+        r.do(14, 'right ' + sg), r.do(56, 'say both')
+        b = states(r.run('both', 60, console='%s_begin 1' % made['prefix'].lower())).get('both', {})
+        clip = dict(dict(made['set'])[sg[len(made['prefix']) + 1:]])['clip']
+        out.append((b.get('main') == sg and b.get('rounds', 0) + b.get('chamber', 0) == clip and 0 < b.get('spare', 0) <= 16, 'and with a loaded shotgun too, if he picks it (%s, %d and %d)' % (b.get('main'), b.get('rounds', 0) + b.get('chamber', 0), b.get('spare', 0))))
     return out
 
 

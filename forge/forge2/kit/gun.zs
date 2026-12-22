@@ -21,20 +21,21 @@ class @P@_Gun : Weapon abstract
 
 	// ---- what the design says (Fit)
 	int boom, echoed; String loud;            // what its shot looks like (fx.zs), and which of its sounds has a bigger one for Ballistics
-	String code, snd, feeds, doom2s;         // its sprites' first three letters; its sounds' path; the ammo it may use, first found wins
+	String code, snd, feeds, doom2s, grip;   // its sprites' first three letters; its sounds' path; the ammo it may use, first found wins; its name in the hands' grips
 	int loading, works, modes, clipSize, shotDamage, pellets, grabs;
 	double spreadOne, spreadTwo, zeroCm, kickCm, kickDeg, rackCm, boltCm;
 	Vector3 muzzleAt, portAt, wellAt, magTopAt, magGrabAt, magWay, knobAt, sightAt, heldTopAt, heldAxis;
-	bool hasMag, hasBolt, hasRack, hasTrig, hasSel, hasGlass, hasOff, hasHeat, hasSpin, dice;
+	bool hasMag, hasBolt, hasRack, hasTrig, hasSel, hasGlass, hasOff, hasHeat, hasSpin, hasPull, dice;
 	int perShot, chargeTics;         // what a shot costs, and how long it builds up first
 	double wideDeg, highDeg;         // Doom's own scatter: degrees either way, sideways and up
 	Vector3 hingeAt;                 // where a gun breaks open; rackCm is then degrees
 	double spinRate; Vector3 spinAt; // barrels: degrees a tic, and a point on their axle
+	int chambers; double turnGoal;   // a revolver: the part that spins is its cylinder, and goes round by one with each shot
 	Name casingKind, magKind, puffKind, missileKind;
 	Color flashColor;
 
 	// ---- how it is now
-	int rounds; bool chamber, magIn, full, loaded, spent, locked;
+	int rounds, empties; bool chamber, magIn, full, loaded, spent, locked;
 	int phase, clock;                // clock: the rounds in the magazine (or the shells) in the hand, or tics
 	double magOut, magWas, rack, rackWas, bolt, boltWas, kick, kickWas, grabAt;
 	bool racking, pulled, wasOff, wasRel, away, braced, exact, classic, wantLoad, opened, wasAlt, wasOn;
@@ -89,10 +90,10 @@ class @P@_Gun : Weapon abstract
 		if (on)
 		{
 			GiveBack(rounds + (chamber ? 1 : 0) + (phase == CARRY ? clock : 0));
-			rounds = 0; chamber = false; spent = false; locked = false; racking = false; pulled = false;
+			rounds = 0; empties = 0; chamber = false; spent = false; locked = false; racking = false; pulled = false;
 			magIn = true; magOut = 0; rack = 0; phase = IDLE; clock = 0; cycle = 0; opened = false;
 		}
-		else { spent = false; cycle = 0; rack = 0; Fill(); }
+		else { spent = false; empties = 0; cycle = 0; rack = 0; Fill(); }
 		classic = on;
 	}
 	bool Endless() { return sv_infiniteammo || (owner && owner.FindInventory("PowerInfiniteAmmo", true)); }
@@ -147,12 +148,31 @@ class @P@_Gun : Weapon abstract
 		if (hasSpin && SpinFrame() < 0)
 		{
 			turnWas = turn;
+			if (chambers > 0)
+			{
+				double step = 360.0 / chambers;
+				if (turnBy > 0)                                  // open, and a palm has sent it round (Fool): it runs down, and stops on a chamber
+				{
+					turn += turnBy;
+					turnBy = opened ? turnBy * 0.97 : 0;
+					if (turnBy < 4) { turnBy = 0; turnGoal = step * ceil(turn / step); }
+				}
+				else
+				{
+					if (turnGoal < turn) turnGoal = step * ceil(turn / step);
+					turn = min(turnGoal, turn + step / 4);
+				}
+				if (turn >= 360) { turn -= 360; turnWas -= 360; turnGoal -= 360; }
+			}
+			else
+			{
 			bool go = (b & BT_ATTACK) && (Direct() ? Any() : chamber);
 			if (go && turnBy == 0 && Louder("spinup")) Say(p, "spinup", 0.7);
 			if (!go && turnBy > spinRate * 0.8 && turnBy >= spinRate - 0.01 && Louder("spindown")) Say(p, "spindown", 0.7);
 			turnBy = go ? min(spinRate, turnBy + spinRate / 4) : max(0, turnBy - spinRate / 26);
 			turn += turnBy;
 			if (turn > 3600) { turn -= 3600; turnWas -= 3600; }
+			}
 		}
 		heatWas = heat;
 		heat = building > 0 ? min(1.0, double(building) / max(1, chargeTics)) : max(0, heat - 0.12);
@@ -289,7 +309,7 @@ class @P@_Gun : Weapon abstract
 			bool snaps = @P@_At.Opt(p, "flick", 2) > 0;
 			opens = opened ? opens + 1 : 0;
 			if (want) opened = !opened;
-			else if (snaps && !opened && spent && kick < 0.3 && mainGo.z < -SNAP_CM) { opened = true; tricks++; }          // snapped down: open. Snapped up: shut
+			else if (snaps && !opened && spent && (chambers == 0 || rounds == 0) && kick < 0.3 && mainGo.z < -SNAP_CM) { opened = true; tricks++; }          // snapped down: open. Snapped up: shut
 			else if (snaps && opened && rack >= rackCm && opens > 12 && rounds > 0 && mainGo.z > SNAP_CM) { opened = false; tricks++; }
 			else if (opened && rack >= rackCm && (press || braced) && rounds > 0 && (hand - Swung(knobAt)).Length() < GRAB_PUMP * assist) opened = false;
 		}
@@ -299,7 +319,7 @@ class @P@_Gun : Weapon abstract
 		if (opened && rack >= rackCm && was < rackCm)
 		{
 			@P@_At.Buzz(p, 0, 0.8, 2);
-			if (spent) { spent = false; Brass(p); Brass(p); }
+			if (spent) { spent = false; for (int i = chambers > 0 ? empties : 2; i > 0; i--) Brass(p); empties = 0; }
 		}
 		if (!opened && was > 0 && rack == 0) { Say(p, "close"); @P@_At.Buzz(p, 0, 1.0, 4); @P@_At.Buzz(p, 1, 0.6, 3); }
 	}
@@ -547,8 +567,8 @@ class @P@_Gun : Weapon abstract
 		if (!ready) { w.Say(p, "dry"); @P@_At.Buzz(p, 0, 0.2, 1); player.SetPsprite(PSP_WEAPON, w.FindState("Dry")); return; }
 		bool first = !player.refire;
 		w.building = 0; w.fumes = 150; w.twirl = 0; w.twirlWas = 0;
-		if (w.Direct()) { w.Take(max(1, w.perShot)); if (w.works == PUMP || w.works == BREAKS) w.spent = true; }
-		else if (w.works == BREAKS) { w.rounds -= max(1, w.perShot); w.spent = true; }
+		if (w.Direct()) { w.Take(max(1, w.perShot)); if (w.works == PUMP || (w.works == BREAKS && w.chambers == 0)) w.spent = true; }
+		else if (w.works == BREAKS) { w.rounds -= max(1, w.perShot); w.empties += max(1, w.perShot); w.spent = true; }
 		else
 		{
 			w.chamber = false;
@@ -594,6 +614,7 @@ class @P@_Gun : Weapon abstract
 		}
 		A_GunFlash("Nothing", GFF_NOEXTCHANGE);
 		p.A_AlertMonsters();
+		if (w.chambers > 0) w.turnGoal += 360.0 / w.chambers;
 		w.kick = 1; w.kickWas = 0.4; w.flash = 3; w.flashTurn = (w.flashTurn + random(1, 2)) % 3;
 		if (w.works != PUMP && w.works != BREAKS) { w.bolt = w.boltCm; w.Brass(p); }
 		@P@_At.Buzz(p, 0, 0.9, 3);
@@ -619,7 +640,18 @@ class @P@_Gun : Weapon abstract
 		if (w.building > w.chargeTics) player.SetPsprite(PSP_WEAPON, w.FindState("Shoot"));
 	}
 	action void A_Up() { A_Raise(@P@_At.Opt(PlayerPawn(self), "switch", 0) ? 200 : 18); A_Tend(); }
-	action void A_Down() { A_Lower(@P@_At.Opt(PlayerPawn(self), "switch", 0) ? 200 : 18); }
+	// Put away whole, with the hand that holds it and all that is on it (it sank bare, its hand and magazine gone from the first tic). All of it goes
+	// in the tic that ends it: A_Lower brings the next gun up from inside that call, so this is the last chance.
+	action void A_Down()
+	{
+		let p = PlayerPawn(self); int by = @P@_At.Opt(p, "switch", 0) ? 200 : 18;
+		let g = p && p.player ? p.player.FindPSprite(PSP_WEAPON) : null;
+		bool last = !g || g.y + by >= WEAPONBOTTOM || (p.player.cheats & CF_INSTANTWEAPSWITCH);
+		if (last) invoker.PutAway(p);
+		A_Lower(by);
+		if (last) return;
+		for (let ps = p.player.psprites; ps; ps = ps.Next) if (ps.Caller == invoker && ps != g) { ps.oldy = g.oldy; ps.y = g.y; }
+	}
 	// alt fire: lets a bolt or slide that stayed open run home on a new magazine, or else turns the selector
 	action void A_Selector()
 	{
@@ -648,16 +680,17 @@ class @P@_Gun : Weapon abstract
 	action void A_GunReady() { A_WeaponReady(WRF_ALLOWRELOAD); A_Tend(); }
 
 	// ---- what is drawn: one layer a part. On from the first tic it is raised, gone with the gun
-	void Layer(PlayerPawn p, int id, StateLabel st, bool on, int frame = -1)
+	void Layer(PlayerPawn p, int id, StateLabel st, bool on, int frame = -1, Actor by = null)
 	{
+		if (!by) by = self;
 		let ps = p.player.FindPSprite(id);
 		if (!on) { if (ps) p.player.SetPsprite(id, null); return; }
-		if (!ps || ps.Caller != self || !ps.CurState)
+		if (!ps || ps.Caller != by || !ps.CurState)
 		{
 			ps = p.player.GetPSprite(id);
 			if (!ps) return;
-			ps.Caller = self;
-			ps.SetState(FindState(st));
+			ps.Caller = by;
+			ps.SetState(by.FindState(st));
 			ps = p.player.FindPSprite(id);
 			if (!ps) return;
 			ps.bAddWeapon = false; ps.bAddBob = true;
@@ -678,15 +711,22 @@ class @P@_Gun : Weapon abstract
 	{
 		bool sq = p.player.cmd.buttons & BT_ATTACK;
 		int suit = @P@_At.Suit(p), blue = !suit ? 0 : (suit == 2 ? 2 : 0) + (@P@_At.LeftHanded() ? 4 : 0);
-		Layer(p, L_HAND, "PartHand", true, sq ? 1 : 0);
-		Wear(p, L_HAND, suit ? "U" : "H", (sq ? 1 : 0) + blue);
+		// the gloves are the one hand and move from grip to grip (@P@_Hand); the avatar's own gauntlets are models of this gun's
+		let right = suit ? null : @P@_Hand.Of(p, "@P@_HandRight"), left = suit ? null : @P@_Hand.Of(p, "@P@_HandLeft");
+		if (right) { right.Hold(grip, sq && hasPull ? 1 : 0); Layer(p, L_HAND, "Show", true, -1, right); }
+		else { Layer(p, L_HAND, "PartHand", true, sq ? 1 : 0); Wear(p, L_HAND, "U", (sq ? 1 : 0) + blue); }
 		Layer(p, L_MAG, "PartMag", hasMag && (works == BREAKS ? rounds > 0 || spent : magIn));
 		Layer(p, L_BOLT, "PartBolt", hasBolt);
 		Layer(p, L_RACK, "PartRack", hasRack);
 		Layer(p, L_TRIG, "PartTrigger", hasTrig, sq ? 1 : 0);
 		Layer(p, L_SEL, "PartSelector", hasSel, full ? 1 : 0);
-		Layer(p, L_OFF, "PartOff", look >= 3, look == 3 ? 1 : 0);
-		if (look >= 3) Wear(p, L_OFF, suit ? "V" : "O", (look == 3 ? 1 : 0) + blue);
+		if (left)
+		{
+			bool was = p.player.FindPSprite(L_OFF) != null;
+			if (look >= 3) left.Hold(grip .. (look == 3 ? "_mag" : "_off"), 0, was);
+			Layer(p, L_OFF, "Show", look >= 3, -1, left);
+		}
+		else { Layer(p, L_OFF, "PartOff", look >= 3, look == 3 ? 1 : 0); if (look >= 3) Wear(p, L_OFF, "V", (look == 3 ? 1 : 0) + blue); }
 		if (suit && bareFist) { let ps = p.player.FindPSprite(PSP_WEAPON); if (ps) ps.Sprite = GetSpriteIndex("TNT1"); }      // the knuckles are a glove's size
 		Layer(p, L_GLASS, "PartGlass", hasGlass);
 		let air = @P@_Game(EventHandler.Find("@P@_Game"));
@@ -705,12 +745,13 @@ class @P@_Gun : Weapon abstract
 	}
 
 	// THE ENGINE ASKS EACH FRAME. Its space: x to the left as this model is drawn (Scale -1), y up, z back; cm.
-	// QuestZDoom 17.3 passes ModifyBobPivotLayer3D three numbers too many (hw_weapon.cpp 973), so it is always told layer 0.
-	// It asks for the same layer's place just before, and that one is told right: remembered here.
-	ui int askLayer; ui double askF;
+	// QUESTZDOOM 17.3 GETS THE SECOND QUESTION WRONG (hw_weapon.cpp, PreparePlayerSprites3D): it hands ModifyBobPivotLayer3D the pivot's x and y
+	// where the layer and the fraction should be, so `layer` is always 0 there. It asks where a layer is and then, at once, what it turns about: so
+	// the first answer keeps the layer for the second. Right on an engine that does it right, too.
+	ui int asked; ui double askedAt;
 	override Vector3, Vector3 ModifyBobLayer3D(Vector3 t, Vector3 r, int layer, double f)
 	{
-		askLayer = layer; askF = f;
+		asked = layer; askedAt = f;
 		double k = kickWas + (kick - kickWas) * f, bo = boltWas + (bolt - boltWas) * f, ra = rackWas + (rack - rackWas) * f;
 		k *= recoil;
 		t = (0, 0, k * kickCm); r = (0, k * kickDeg, 0);
@@ -727,13 +768,16 @@ class @P@_Gun : Weapon abstract
 		}
 		if (works == BREAKS)
 		{
-			if (ra > 0 && (layer == L_RACK || layer == L_MAG || layer == L_OFF))
+			Vector3 about = Pivot();
+			if (twirl != 0 && layer != L_HAND) { r.y += twirlWas + (twirl - twirlWas) * f; about = Pin(trigAt); }
+			else if (ra > 0 && (layer == L_RACK || layer == L_MAG || layer == L_OFF || layer == L_SPIN))
 			{
 				double s = sin(r.y), c = cos(r.y), so = sin(-ra), co = cos(ra);
 				Vector3 d = Pivot() - Seen(hingeAt), q = (0, d.y * c + d.z * s, d.z * c - d.y * s) - d + t;
 				t = (q.x, q.y * co + q.z * so, q.z * co - q.y * so);
-				r.y -= ra;
+				r.y -= ra; about = Seen(hingeAt);
 			}
+			if (Rolls(layer)) [t, r] = Round(t, r, f, about);
 			return t, r;
 		}
 		if (layer == L_RACK) t.z += works == SLIDE && boltCm > 0 ? max(ra, bo / boltCm * rackCm) : ra;
@@ -749,15 +793,17 @@ class @P@_Gun : Weapon abstract
 			t.z -= ra * e;                                       // the hand has the pump, so it is the gun that moves
 			r.y += a;
 		}
-		if (layer == L_SPIN && SpinFrame() < 0)
-		{
-			// two turns about two different places, and the engine has room for one: turn about the axle, and make up the rest of the kick by moving
-			double a = turnWas + (turn - turnWas) * f, s = sin(r.y), c = cos(r.y);
-			Vector3 d = Pivot() - Axle(), q = (0, d.y * c + d.z * s, d.z * c - d.y * s) - d + t;       // the kick undone, seen from the axle
-			t = (q.x * cos(a) + q.y * sin(a), q.y * cos(a) - q.x * sin(a), q.z);
-			r.z = a;
-		}
+		if (layer == L_SPIN && SpinFrame() < 0) { [t, r] = Round(t, r, f, twirl != 0 ? Pin(trigAt) : Pivot()); }
 		return t, r;
+	}
+	// a revolver's cylinder and the rounds in it
+	clearscope bool Rolls(int layer) { return chambers > 0 && (layer == L_SPIN || layer == L_MAG); }
+	// two turns about two different places, and the engine has room for one: turn about the axle, and make up the rest of the other (`about`) by moving
+	clearscope Vector3, Vector3 Round(Vector3 t, Vector3 r, double f, Vector3 about)
+	{
+		double a = turnWas + (turn - turnWas) * f, s = sin(r.y), c = cos(r.y);
+		Vector3 d = about - Axle(), q = (0, d.y * c + d.z * s, d.z * c - d.y * s) - d + t;           // the kick undone, seen from the axle
+		return (q.x * cos(a) + q.y * sin(a), q.y * cos(a) - q.x * sin(a), q.z), (r.x, r.y, a);
 	}
 	clearscope Vector3 Pin(Vector3 v) { return Seen(v); }
 	clearscope Vector3 Pivot() { return (0, -6, 8); }
@@ -765,11 +811,12 @@ class @P@_Gun : Weapon abstract
 	clearscope Vector3 Axle() { return Seen(spinAt); }
 	override Vector3 ModifyBobPivotLayer3D(int layer, double f)
 	{
-		layer = askLayer; f = askF;
-		if (layer == L_SPIN && SpinFrame() < 0) return Axle();
+		layer = asked; f = askedAt;                              // (above)
+		double ra = rackWas + (rack - rackWas) * f;
+		if (Rolls(layer) || (layer == L_SPIN && SpinFrame() < 0)) return Axle();
 		if (twirl != 0 && layer != L_HAND) return Pin(trigAt);
 		if (layer != L_HAND && tossWas + (toss - tossWas) * f > 0) return Seen(knobAt);
-		if (works == BREAKS && rackWas + (rack - rackWas) * f > 0 && (layer == L_RACK || layer == L_MAG || layer == L_OFF)) return Seen(hingeAt);
+		if (works == BREAKS && rackWas + (rack - rackWas) * f > 0 && (layer == L_RACK || layer == L_MAG || layer == L_OFF || layer == L_SPIN)) return Seen(hingeAt);
 		return Pivot();
 	}
 

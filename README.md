@@ -66,6 +66,7 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 
 | | |
 |---|---|
+| **Start With** | Pistol, Pistol and Shotgun, or Every Gun |
 | **Reloading** | By hand, by the button, or **off** for classic Doom. Reload gesture, what grabs ammo, where it comes from, shells per insert, the pump, one-hand action |
 | **Combat** | **Ballistics** (None, Low, Max), bullet spread (steady, or Doom's), **True Bullets**, recoil, instant switch |
 | **Weapons** | Tricks, muzzle light, casings |
@@ -89,12 +90,20 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_Test_3.pk3`](pk3/Vanilla_Doom_VR_Test_3.pk3): load it with your `doom2.wad` or `doom.wad`, and with `RSQ_Avatar.pk3` if you want the body.
-A new game starts with every gun in hand, all of them loaded, and all the ammo you can carry; turn **Start With All Guns** off for a real game.
+[`pk3/Vanilla_Doom_VR_Test_4.pk3`](pk3/Vanilla_Doom_VR_Test_4.pk3): load it with your `doom2.wad` or `doom.wad`, and with `RSQ_Avatar.pk3` if you want the body.
+This is a test build, so a new game hands you every gun, loaded, and all the ammo you can carry. For a real game set **Start With** to *Pistol*, as Doom does,
+or *Pistol and Shotgun*. The finished set will start with the pistol.
 
 ## Where it stands (2026-12-22)
 
-**Third test build.** The second one was the first to be worn in a headset (PC, Virtual Desktop), and that found what the robot had not:
+**Fourth test build.** All of Test 3, and:
+
+- **Fingers that move.** Your free hand opens, closes and points as one hand, instead of swapping between fixed poses. If it looks wrong in the headset, Test 3 is
+  still in `pk3/`.
+- **Changing guns looks right.** A gun goes down with your hand still on it. It used to sink on its own.
+- **Start With** has three choices: Pistol, Pistol and Shotgun, Every Gun.
+
+Test 3 was for this: the second build was the first to be worn in a headset (PC, Virtual Desktop), and that found what the robot had not:
 
 | What was wrong in Test 2 | What it was | Test 3 |
 |---|---|---|
@@ -107,7 +116,9 @@ A new game starts with every gun in hand, all of them loaded, and all the ammo y
 
 The robot now also plays a new game with nothing given to it, and measures every moving part from the side. Test 2 fails both.
 
-Not known yet, because only a headset can tell: Test 3 itself, how the new sounds feel, and the frame rate at Max.
+Not known yet, because only a headset can tell: Tests 3 and 4 themselves, how the new sounds feel, and the frame rate at Max.
+
+Next: **two pistols**, one in each hand, each aiming, firing and reloading on its own.
 
 ## Building it
 

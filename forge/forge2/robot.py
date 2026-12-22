@@ -5,7 +5,7 @@
     r.hand('L', 60, r.near_gun((14, 0, -8)), trigger=1)
     r.do(40, 'spawn DoomImp 200')                    also: give, take, right <weapon>, left <weapon>, go x y angle, say <words>
     log = r.run('reload', 200)                       a quick run; log is the text it printed
-    frames = r.run('look', 200, pictures=640)[1]     slowed down, a picture a frame
+    frames = r.run('look', 200, pictures=640)[1]     one picture a tic, in order
 
 The engine is the RSQ series' headless rig: QuestZDoom 17.3 built for Linux (RSQ_UBQSeries tools/rig/bin beside its PINS file). Places
 are the rig's: metres, x right, y up, -z ahead; a pitch of 30 is a level aim. It never touches a PC.
@@ -38,6 +38,32 @@ def range_map():
         d += struct.pack('<ii8s', 12 + len(body), len(b), n.encode())
         body += b
     return struct.pack('<4sii', b'PWAD', len(lumps), 12 + len(body)) + body + d
+
+
+def boned(rig=RIG):
+    """Boned models bend in this rig only with forge2/robot/nestedmap.c in place (it says why). Put there once, on first use."""
+    lib, src = os.path.join(rig, 'libGLESv3.so'), os.path.join(HERE, 'robot', 'nestedmap.c')
+    if os.path.exists(lib) and not os.path.islink(lib) and os.path.getmtime(lib) >= os.path.getmtime(src):
+        return
+    new = lib + '.new%d' % os.getpid()
+    r = subprocess.run(['gcc', '-O2', '-shared', '-fPIC', '-o', new, src, '-Wl,--no-as-needed', '-l:libGLESv2.so.2', '-ldl'], capture_output=True, text=True) if shutil.which('gcc') else None
+    if r is None or r.returncode:
+        print('ROBOT: boned models will stand in their rest pose here: ' + ('there is no gcc' if r is None else r.stderr.strip()[-300:]))
+        return
+    os.replace(new, lib)
+
+
+def clock(rig=RIG):
+    """forge2/robot/clock.c, built on first use: the game's clock waits for every frame, so a slow machine loses nothing and every run is the same."""
+    lib, src = os.path.join(rig, 'robotclock.so'), os.path.join(HERE, 'robot', 'clock.c')
+    if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(src):
+        new = '%s.%d' % (lib, os.getpid())
+        r = subprocess.run(['gcc', '-O2', '-shared', '-fPIC', '-o', new, src, '-ldl'], capture_output=True, text=True) if shutil.which('gcc') else None
+        if r is None or r.returncode:
+            print('ROBOT: the game runs on the real clock, and a busy machine can fail a good gun: ' + ('there is no gcc' if r is None else r.stderr.strip()[-300:]))
+            return {}
+        os.replace(new, lib)
+    return dict(LD_PRELOAD=lib)
 
 
 def doom2(iwad):
@@ -78,7 +104,9 @@ class Robot:
 
     always = ''                                                 # said at the start of every run
 
-    def run(self, name, tics, pictures=0, console='', slow=.12, every=1, secs=280, start='god; notarget', sound=False, slow_at=3):
+    def run(self, name, tics, pictures=0, console='', every=1, secs=280, start='god; notarget', sound=False):
+        """Play `tics` of it. With pictures (their size), one frame a tic, in order: frame i is tic i, near enough. every: keep one in so many."""
+        boned(self.rig)
         d = tempfile.mkdtemp(prefix='robot_')
         pk = os.path.join(d, 'robot.pk3')
         with zipfile.ZipFile(pk, 'w') as z:
@@ -91,17 +119,17 @@ class Robot:
         ini = os.path.join(d, 'robot.ini')                      # its own settings, so no test leaves one behind for the next
         clean = os.path.join(self.rig, 'config', 'clean.ini')
         shutil.copy(os.environ.get('F2_INI') or (clean if os.path.exists(clean) else os.path.join(self.rig, 'config', 'qzdoom.ini')), ini)      # F2_INI: a player's own settings
-        env = dict(os.environ, EGL_PLATFORM='surfaceless', LIBGL_ALWAYS_SOFTWARE='1', ALSOFT_DRIVERS='null', QZ_RES=str(pictures or 160))
+        env = dict(os.environ, EGL_PLATFORM='surfaceless', LIBGL_ALWAYS_SOFTWARE='1', ALSOFT_DRIVERS='null', QZ_RES=str(pictures or 160), **clock(self.rig))
         if pictures:
             os.makedirs(shots)
             env.update(QZ_DUMP_EVERY=str(every), QZ_DUMP_DIR=shots)
         console = self.always + console
         chain, now = [console] if console else [], 0
-        # slow motion, set once the game is running: set any earlier it is put back to 1, and there are only a few pictures a second
-        for t, c in sorted(self.presses + ([(slow_at, 'i_timescale %g' % slow)] if pictures else []), key=lambda x: x[0]) + [(tics, 'quit')]:
+        for t, c in sorted(self.presses, key=lambda x: x[0]) + [(tics, 'quit')]:
             chain += (['wait %d' % (t - now)] if t > now else []) + [c]
             now = max(now, t)
-        script = '%s; screenblocks 12; crosshair 0; %s%s' % (start, '' if pictures else 'qz_hz 72; ', '; '.join(chain))
+        # a frame a tic; and what is in the hands is drawn only if somebody will look at it, because a forged gun is hundreds of thousands of triangles
+        script = '%s; qz_hz 35; screenblocks 12; crosshair 0; %s%s' % (start, 'gl_texture_filter 4; ' if pictures else 'r_drawplayersprites 0; ', '; '.join(chain))
         cmd = ['timeout', str(secs), os.path.join(self.rig, 'qz'), '-iwad', self.iwad, '-config', ini, '-file', *self.files, pk, *([] if sound else ['-nosound']), *(['-warp', '1'] if doom2(self.iwad) else ['+map', 'map01']), '-skill', '3',
                '+logfile', log, '+' + script]
         out = subprocess.run(cmd, cwd=self.rig, env=env, capture_output=True, text=True, errors='replace')

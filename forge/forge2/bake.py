@@ -62,10 +62,13 @@ def _over(uv, tri, val, size):
     return out
 
 
+PAINT = 'paint 2'            # change this when a hand should be painted again though its hold is the same
+
+
 def skin_detail(gh, size):
     """The skin itself, linear colour, before any light."""
     from scipy import ndimage as nd
-    path = os.path.join('/tmp', 'forge2_skin_%s_%g_%d.npy' % (gh.style, gh.hand.long, size))
+    path = os.path.join('/tmp', 'forge2_skin2_%s_%g_%d.npy' % (gh.style, gh.hand.long, size))
     if os.path.exists(path):
         return np.load(path)
     sys.path.insert(0, os.path.join(ROOT, 'examples', 'detailed_hand'))
@@ -115,7 +118,8 @@ def _glove(gh, c, size):
     kn = np.linalg.norm((v - q)[:, [0, 2]], axis=1)
     n = gh.normals(v, gh.t, gh.weld)
     back = np.where(n[:, 1] < -.2, 1.0, 0.0)
-    m = _over(gh.uv, gh.t, np.c_[gh.glove, kn, back, v[:, 0] + v[:, 2] * .0, v[:, 2]], size)
+    m = _over(gh.uv, gh.t, np.c_[gh.glove, kn, back, v[:, 0] + v[:, 2] * .0, v[:, 2], np.ones(len(v))], size)
+    m = m[tuple(nd.distance_transform_edt(m[..., 5] < .5, return_distances=False, return_indices=True))]     # past each seam, what is beside it: skin there shines through the leather's edges
     g = m[..., 0]
     f = _fabric(size)
     f *= (1 + .55 * np.exp(-((g - .10) / .075) ** 2))[..., None]                      # the hem catches light

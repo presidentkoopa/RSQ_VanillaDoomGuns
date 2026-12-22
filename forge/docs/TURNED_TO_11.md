@@ -83,10 +83,13 @@ Castlevania forge already is the pipeline, so items 1 to 3 became: take it in as
   specially meant to solve hands shit how the fuck did we fucking miss that". Only props had been improved; guns were left on the old
   solver though his QuakeVR note of 12-21 17:41 said what to do. *Measured:* the UAC rifle's three hands, 120 to 140 s before, about 8 s
   now, the same seats to the last digit; four bad grips that passed "5 of 5 fingers" now fail with the reason. `tests/run_grips.py`.
-- [ ] **2b. Quake VR's own solver on this hand** (his note, steps 1 and 2; `libraries/quakevr_hands` in UZDXREMA, read-only here). UZDXREMA
-  closes hands with it, so guns made for it should be seated by the same code. *Pass mark:* Forge²'s hand is accepted by `set_hand` with 0
-  hinges turned; seat the rifle and the test pistol with `solve(searchPlace=1)` then Forge²'s own `close`; both pass `forge2/grips.py`; both
-  timed. Called as an outside library only: it is GPL and this repo is MIT.
+- [x] **2b. Quake VR's own solver on this hand: tried, mark NOT met, not used.** `forge2/qvr.py`, `tests/try_quakevr.py` (12-22 00:55).
+  *Met:* it takes Forge²'s hand, 0 hinges turned, and answers in about 1 ms a try (30 tries, 20 to 40 ms).
+  *Not met:* its seats fail `forge2/grips.py` on all three of the UAC rifle's hands when Forge²'s fingers close there. It puts a handle about
+  2 cm deeper in the palm: its hand's thumb starts at the wrist, ours 4.3 cm behind the knuckles, so ours is inside the gun. With our own search along the
+  palm added, support and magazine pass, the main hand still fails, and there is little time saved. The test pistol was not run.
+  *So:* guns with a baked hand (stock QuestZDoom) keep Forge²'s solver, now 1 to 5 s a hand. For UZDXREMA the hand to give it is the RS Avatar
+  body it closes in the game, writing a PoseBench seat, not this one. Not started; it needs a word from him first.
 - [ ] **2c. Engraving baked from a big model into a normal map**, so a game model can be lighter. The half of item 2 that was left out when
   the list was cut. *Pass mark:* as first written: a test plate with FORGE cut in, the game model under a tenth of the big one's triangles,
   lit from four sides within 8 of 255 of the big one.
@@ -160,3 +163,24 @@ Dropped: the barrel that glows hot. He removed heat from FX Lab on 12-15 because
 | 12-21 23:19 | 0 | Material maps | `tests/run_materials.py`, `tests/run_materials_rig.py` in the QuestZDoom 17.3 rig | `d638154` |
 | 12-21 23:55 | 1, 2 | The Castlevania forge taken in; map bakes on the 3080 Ti | the dagger rebuilt here from a fresh copy; four 4K maps baked on the bridge and brought back | Forge2 branch `forged` |
 | 12-21 23:55 | 3, 5 | Maps and the room reflection on the Castlevania dagger | `python -m forge2.forged.rigproof` and a five-angle turn in the rig; mark 3 not met, see the item | RSQ_Castlevania `forge2-materials` `ae95437` |
+
+
+## 2026-12-22, 02:16: the owner's go on a changed order
+
+He wants whole sets, fast, at Castlevania quality. In this order, on branch `one-forge`:
+
+1. **One shared forge: done.**
+2. **The one boned hand: done**, in all nine Vanilla Doom guns and the Webley. Left: seating the hand on the solids before anything is baked; a headset.
+3. **The shelf: done** for materials (about 65), an engraver and a sample sheet. Left: chains and other danglers; ornament for places (temple carving, glyphs, serpents, maps).
+4. **The quality check: done** (`forge2/bar.py`).
+5. **The queue: done here** (`forged/bridge/order.py`), tested on this machine. Left: one real round trip; his PC went offline before it.
+6. **The Webley: done.** It plays, it passes, and it stands beside the dagger (`docs/pictures/dagger_and_webley.jpg`). Left: its light baked at 4096 on his PC (now 2048).
+
+## 2026-12-22, 03:42: who it is for
+
+> "im using it for Blade of Agony, Venturos, Project Brutality, Brutal Doom, Brutal Wolf, Blood, Bloom, Aliens, GoldenSouls, Wardusted, and more"
+
+So no one style. **Look packs**: a mod's metals, wear, ornament and hands in one named file that a design picks; the forge, the one hand, the reloads and
+the parts are shared by all. **Done:** `kit/packs.py`, six to start with. The mods named beside them are a guess at whose look is whose: nobody has read those mods for it yet.
+
+**Next:** the parts bin (screws, grips, barrels, cylinders, sights, ready to reuse); ornament for places; then the Venturous set, its levels read first.

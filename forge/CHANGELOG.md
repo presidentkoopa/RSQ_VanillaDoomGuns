@@ -2,6 +2,17 @@
 
 What this was, and everything done to it since. Newest first.
 
+## 2026-12-22, main joined with the Vanilla Doom set (branch vanilla-doom)
+
+**For every set built from main:** these are here and not on main yet.
+
+- **The avatar's gauntlets are back on the guns.** `kit/one.zs` had lost its states `PartHand` and `PartOff`: with RSQ Avatar's body on, every gun hung in the
+  air. The check now looks for every state a gun is asked to show (`whole`).
+- **One hand, smoother:** a hand's picture changes half way through its move, so closing fingers do not flash black; the shadows between them are never pure black.
+- **A gun is put away whole**, its hand and magazine on it to the last tic; it used to sink bare. The check looks half way down.
+- Two robots can build the test rig at the same time.
+- **Start With** (`_begin`: Pistol, Pistol and Shotgun, Every Gun) instead of Start With All Guns. `Set(start=False)` starts with the pistol.
+
 ## 2026-12-22, from the Vanilla Doom set's first time in a headset (branch vanilla-doom)
 
 - **Hinges and axles really turn where they should.** QuestZDoom 17.3 passes `ModifyBobPivotLayer3D` three numbers too many (hw_weapon.cpp 973): it is
@@ -12,8 +23,45 @@ What this was, and everything done to it since. Newest first.
 - Start With All Guns loads them all and fills the ammo; the button always lets a magazine go; a round out of a gun is never lost to the ammo limit.
 - The free hand is held as the gun hand is; a support hand comes up from the elbow, and a wrist at its limit costs the solver.
 - `Set(effects=)`: flashes, smoke, sparks, hits by surface, explosions, bigger sounds, and a Ballistics setting (None, Low, Max). `kit/fx.zs`.
-- The check: `fresh` (a new game, nothing given), `moving` (from the side: nothing leaves the gun, barrels turn on their axle), `loud`. The robot's slow
-  motion never worked (set before the game ran, it was put back to 1): there are now several pictures a tic. It holds a trigger as long as a finger does.
+- The check: `fresh` (a new game, nothing given), `moving` (from the side: nothing leaves the gun, barrels turn on their axle), `loud`.
+
+## 2026-12-22: showpieces that work, and a look for every mod
+
+**For every lane: pull and rebuild.** Nothing in a design has to change.
+
+- **A QuestZDoom 17.3 fault worked round.** It asks a gun which point a part turns about and hands over the wrong values, so hinges and turning parts swung about
+  the wrong place. Every set built before today with a gun that breaks open, or a part that spins, has it. A rebuild cures it. (`kit/gun.zs`, `ModifyBobLayer3D`.)
+- **`Gun(forged='folder', wears=...)`**: a whole working gun on a forged body, with the kit's hand, reload, tricks and options. `examples/venturous/webley_gun.py`.
+- **Revolvers**: `Gun(chambers=6, works='break')`. The cylinder goes round one chamber a shot, breaking it open throws out what was fired and nothing else, a speedloader
+  fills it, only an empty one drops open on a snap, it twirls, and a palm sends the open cylinder round.
+- **Look packs** (`forged/kit/packs.py`): a part says what it is for (`@frame`, `@grip`), the pack says what that is made of. War, marines, uac, grave, ruins, royal.
+- **25 more materials**: phosphate grey, chipped paint in eight colours, polymer, bakelite, beech, ebony, dug-up bronze, black iron, sandstone, basalt, jade, turquoise, marble,
+  bone, copper. `python -m forge2.forged.samples` puts the whole shelf on one sheet.
+- **An engraver** (`forged/kit/ornament.py`): scrolls, leaves, letters, borders, chequering, cut into any material and filled with gold.
+- **The bar** (`forge2/bar.py`): a forged weapon is measured against the Castlevania weapons in `forge2.check`, and a plain one fails. Quick guns are only told.
+- **The robot has its own clock** (`robot/clock.c`). Slowing the game down never worked: this engine ignores the setting. Now drawing takes no game time, so no pull of the
+  trigger is lost on a slow machine, every run is the same, and checks are quicker.
+- **From the Vanilla Doom lane:** guns with a past (`materials='worn'`), wrist tricks, punching, True Bullets, an options menu, a longer check, avatar hands (those not tested here).
+- **The glove** has no skin shining through its seams.
+- **Parts lit apart** (`APART` in a look): what is hidden while a gun is shut is no longer black when it opens.
+- **Orders for the PC** (`forged/bridge/order.py`): asks only for what is missing or out of date, twice is harmless, and takes back only what matches.
+
+Tested: the nine Vanilla Doom guns rebuilt on it, 301 checks and none failed; the forged Webley; the UAC rifle; the repo's tests.
+One mark is still not met, as before: under a lamp close by, shine lands on the rifle's polymer stock nearly as much as on its metal (`docs/MATERIALS.md`, mark 5).
+Not tested: a headset, avatar hands.
+
+## 2026-12-22: one hand, one forge
+
+- **The one hand** (`forge2/onehand.py`, `kit/extras.zs`). A set carries one boned hand (two small files, right and left) and every grip is a
+  named clip in it. Fingers move from grip to grip, to the trigger and shut on squeeze, at the headset's own rate, in stock QuestZDoom 17.3.
+  Rebuild a set to get it: nothing in a design changes. `main` must be a right hand grip and `support` and `mag` left ones, as they always were.
+  Tested with the UAC rifle: 6 checks of 6 pass, the hand lands where the frozen one did (0.17 of 255 apart).
+- **The studded bracer is Castlevania's only.** `hands='glove'` (as before) and `'bare'` have nothing on the wrist. `'bracer'` has to be asked for.
+- **One forge** for forged weapons, not a copy a weapon: `forge2/forged/README.md`.
+- **Wear is felt along a surface**, not through it: thin walls no longer come out worn all over.
+- **The robot's** rig bends boned models
+  (`forge2/robot/nestedmap.c`: the headless build dropped them; the real builds do not).
+- Known: a magazine in the hand is dark at its top, because it is painted while it sits in the gun. It was before, too.
 
 ## Forge², 21 December 2026
 

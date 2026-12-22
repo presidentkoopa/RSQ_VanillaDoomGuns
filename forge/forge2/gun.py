@@ -47,7 +47,7 @@ class Gun:
     """Places are in the gun's own space, cm: x along the barrel, y left, z up. The bore runs along x."""
     name: str                       # one word, letters: Rifle
     tag: str                        # what the player reads: UAC DMR
-    build: object                   # build(shop): fills a smooth.Shop. Parts by name: body, and any of mag shell bolt charge trigger selector
+    build: object                   # (None for a forged one) build(shop): fills a smooth.Shop. Parts by name: body, and any of mag shell bolt charge trigger selector
     grips: dict                     # main; support if a second hand holds it; mag: on the magazine (or the shell); name: contract.Grip
     muzzle: tuple
     port: tuple = None              # where the empty cases come out
@@ -106,6 +106,11 @@ class Gun:
     picture: int = 2048
     wrist: dict = field(default_factory=dict)       # {grip: degrees the wrist bends}
     life: dict = field(default_factory=dict)        # what it has been through, on top of what every gun has (patina.plan_for)
+    # ---- a forged body (forge2/forged): the folder it was made in, and which of its parts are the kit's: dict(body=['frame', 'grip'], spin=['cylinder'], ...)
+    forged: str = ''
+    wears: dict = field(default_factory=dict)
+    develop: tuple = (1.0, 1.2, 1.2)  # how its baked light is made a picture: how light, how much colour, how deep (forged/kit/surface.py)
+    chambers: int = 0               # a revolver: `spin` is the cylinder, spin=(a point on its axle, 0), and it goes round by one of these a shot
     strict: bool = False            # stop the build at a bad grip, instead of building it and failing the check
 
 
@@ -114,7 +119,7 @@ class Set:
     title: str                      # Brutality Rifle
     prefix: str                     # four capitals nobody else uses: every class, sprite and sound carries them
     guns: list
-    hands: str = 'glove'            # glove | bare (with the studded bracer)
+    hands: str = 'glove'            # glove | bare | bracer (Castlevania's, and only that set's)
     credits: str = ''
     letters: str = ''               # two capitals or digits its sprites start with; the first two of the prefix when not given
     materials: str = ''             # '' none | worn: a finish with a life behind it, and a shader of its own (forge2/patina.py) | shine | specular | pbr: material maps
@@ -216,6 +221,13 @@ def _weld(v):
 # ---------------------------------------------------------------------------------------------------- the gun, its hands
 def model(g, work, draft, maps=False):
     from . import materials, patina, smooth
+    if g.forged:
+        from .forged.kit import surface
+        t = time.time()
+        surf = surface.parts(g.forged, g.wears)
+        surface.pictures(g.forged, os.path.join(work, 'gun.png'), 1024 if draft else g.picture, g.develop[0], colour=g.develop[1], depth=g.develop[2])
+        print('   forged, %d triangles, %.0f s' % (sum(len(v[3]) for v in surf.values()), time.time() - t), flush=True)
+        return [(p, v, tr) for p, (v, _, _, tr) in surf.items()], surf
     shop = smooth.Shop()
     g.build(shop)
     solids = shop.solids()
@@ -314,6 +326,13 @@ def seats(g, solids, work, gh):
     return out
 
 
+def pulled(closed):
+    """The same grip with the trigger back."""
+    from .hand import STEPS
+    i = closed['index']
+    return dict(closed, index=tuple(min(STEPS, a + b) for a, b in zip(i, (2, 5, 4))) + tuple(i[3:]))
+
+
 def arm_bend(g, name, R, left):
     """How the wrist bends between a seated hand and its forearm: (toward the little finger, toward the back of the hand) or the first alone."""
     from . import hand as handmod
@@ -333,8 +352,7 @@ def hands(g, solids, st, work, gh, draft):
     for name, ((R, t), closed, left, _) in st.items():
         poses = [closed]
         if name == 'main' and g.trigger:
-            i = closed['index']
-            poses.append(dict(closed, index=tuple(min(handmod.STEPS, a + b) for a, b in zip(i, (2, 5, 4))) + tuple(i[3:])))
+            poses.append(pulled(closed))
         bend = arm_bend(g, name, R, left)
         P = [gh.pose(c, bend) for c in poses]
         out = []
@@ -344,12 +362,12 @@ def hands(g, solids, st, work, gh, draft):
             out.append((n, vs, ns, uv, tr[:, ::-1] if left else tr))
         mesh.write_md3_tris(os.path.join(work, 'hand_%s.md3' % name), out, 'hand_%s.png' % name)
         pic = os.path.join(work, 'hand_%s.png' % name)
-        key = _sha(repr(sorted((k, tuple(int(x) for x in v)) for k, v in closed.items())), np.round(R, 3).tobytes(), np.round(t, 2).tobytes(), gh.style, *_long(gh.hand), _shape([(p, v) for p, v, _ in solids if name != 'mag' or p == load]), str(draft))
+        key = _sha(bake.PAINT, repr(sorted((k, tuple(int(x) for x in v)) for k, v in closed.items())), np.round(R, 3).tobytes(), np.round(t, 2).tobytes(), gh.style, *_long(gh.hand), _shape([(p, v) for p, v, _ in solids if name != 'mag' or p == load]), str(draft))
         if g.grips[name].bends or g.grips[name].trigger:
             key = _sha(key, repr(np.round(bend, 1).tolist()))
-        if stage.done.get(name, (0,))[0] != key or not os.path.exists(pic) or (name == 'main' and not os.path.exists(os.path.join(work, 'cuff.png'))):
+        if stage.done.get(name, (0,))[0] != key or not os.path.exists(pic) or (name == 'main' and gh.cuff and not os.path.exists(os.path.join(work, 'cuff.png'))):
             sol = [((v * (MIR if left else 1) - t) @ R, tt) for p, v, tt in solids if (p == load if name == 'mag' else p not in ('shell', 'stand'))]
-            jobs.append(bake.Job(P[0], sol, tuple(R.T @ np.array([0, 0, 1.0])), pic, os.path.join(work, 'cuff.png') if name == 'main' else ''))
+            jobs.append(bake.Job(P[0], sol, tuple(R.T @ np.array([0, 0, 1.0])), pic, os.path.join(work, 'cuff.png') if name == 'main' and gh.cuff else ''))
             keys[name] = key
     if jobs:
         bake.run(jobs, gh, **(dict(size=512, light_size=192, samples=16) if draft else {}))
@@ -526,7 +544,7 @@ def settings(s):
     by = lambda *w: [g for g in loads if g.works in w]
     MAIN = [
         ('Hands On Guns', 'hands', 'int', 0, 'Hands', 'With RSQ Avatar loaded and its body on, your guns are held by its own armoured hands. Gloves: always the black gloves.', s.avatar),
-        ('Start With All Guns', 'start', 'bool', int(s.start), 'OnOff', 'A new game starts with every gun of the set. Off starts you as Doom does, with the pistol and your fists.', True),
+        ('Start With', 'begin', 'int', 2 if s.start else 0, 'Begin', 'What a new game puts in your hands. Pistol: as Doom does, with your fists. Pistol and Shotgun: the shotgun too, loaded, and a few shells. Every Gun: all of them, and all the ammo you can carry.', True),
         ('Reloading',),
         ('VR Reloading', 'reload', 'int', 0, 'Rel', 'By Hand: take a fresh magazine or shells and load the gun yourself. Automatic: the reload button does it all. Off: no reloading, as in classic Doom.', loads),
         ('Reload Gesture', 'gesture', 'int', 1, 'Ges', 'The move that reloads a gun: point it down and pull its trigger.', loads),
@@ -558,7 +576,7 @@ def settings(s):
         ('Show Capture Zones', 'zones', 'bool', 0, 'OnOff', 'Draws rings where your free hand has to go: green on the pump or slide, blue on the magazine, gold where ammo goes in.', loads),
         ('Print Reload Steps', 'steps', 'bool', 0, 'OnOff', 'Prints each reload step to the console.', loads),
     ]
-    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
+    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Begin=((0, 'Pistol'), (1, 'Pistol and Shotgun'), (2, 'Every Gun')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
                   Pouch=((0, 'Anywhere'), (1, 'Low')), Num=tuple((i, str(i)) for i in (1, 2, 3, 4)), Spr=((0, 'Steady'), (1, 'Doom')), OnOff=((0, 'Off'), (1, 'On')))
     cv, used, tips = [], set(), []
 
@@ -627,6 +645,7 @@ class Pk3:
         for d in (self.M, os.path.join(folder, 'sprites'), os.path.join(folder, 'zscript'), os.path.join(folder, 'sounds')):
             os.makedirs(d)
         self.md, self.zs, self.snd, self.used, self.fell_back, self.fits, self.gl = ['// Written by forge2/gun.py: do not edit.'], [], [], set(), [], {}, []
+        self.right, self.left = {}, {}                         # the one hand's grips: name -> (poses, seat, how the wrist bends)
 
     def put(self, name, frames, n, uv, tr, tex):
         from . import mesh
@@ -699,36 +718,56 @@ class Pk3:
             self.suit_model(self.s.prefix + '_FreeHand', n + '_carry', [(nm, (v @ R.T + t) @ A.T + b, (nr @ R.T) @ A.T, uv, tr)], code + 'W')
 
     def free_hands(self):
-        """The hand that is not on a gun, made as a right hand (the engine mirrors it): open, and a loose fist."""
-        from . import bake, hand as handmod, mesh
+        """The hand that is not on a gun: open, and a loose fist."""
+        from . import bake, hand as handmod
         g, off = self.gh, GRIP - HAND @ HOLD
         TH = lambda c, o: handmod.THUMB.index((c, o))
         poses = dict(open=dict(thumb=(5, 5, 5, TH(15, 10)), index=(7, 9, 7), middle=(9, 12, 8), ring=(11, 13, 9), pinky=(11, 12, 9)),
                      fist=dict(thumb=(18, 20, 16, TH(30, 0)), index=(32, 34, 30), middle=(34, 36, 32), ring=(35, 37, 33), pinky=(35, 37, 33)))
-        keep = os.path.join(self.work, 'free2_%s%s%s' % (g.style, ''.join(_long(g.hand)[:1]), '_draft' if self.draft else ''))
+        keep = os.path.join(self.work, 'free_%s_%s%s%s' % (bake.PAINT.replace(' ', ''), g.style, ''.join(_long(g.hand)[:1]), '_draft' if self.draft else ''))
         os.makedirs(keep, exist_ok=True)
         jobs = []
         for nm, c in poses.items():
-            P = g.pose(c, FREE_BEND)
-            mesh.write_md3_tris(os.path.join(self.M, 'free_%s.md3' % nm), [(a, (v @ HAND.T + off)[None], (n @ HAND.T)[None], uv, tr) for a, v, n, uv, tr in P], 'free_%s.png' % nm)
+            self.right[nm] = ([c], (HAND, off), FREE_BEND)
             f = os.path.join(keep, 'free_%s.png' % nm)
             if not os.path.exists(f):
-                jobs.append(bake.Job(P, [], tuple(HAND.T @ np.array([-.25, 0, 1.0])), f))
+                jobs.append(bake.Job(g.pose(c, FREE_BEND), [], tuple(HAND.T @ np.array([-.25, 0, 1.0])), f))
         if jobs:
             bake.run(jobs, g, **(dict(size=512, light_size=192, samples=16) if self.draft else {}))
-        for i, nm in enumerate(poses):
-            shutil.copy(os.path.join(keep, 'free_%s.png' % nm), self.M)
-            self.used.add(letters(self.s) + 'XF')
-            self.md.append(pack.block(self.path, self.s.prefix + '_FreeHand', [('free_%s.md3' % nm, ['free_%s.png' % nm, 'cuff.png'])], [(letters(self.s) + 'XF', 'AB'[i], [0])]))
+        for nm in poses:
+            shutil.copy(os.path.join(keep, 'free_%s.png' % nm), os.path.join(self.M, nm + '_hand.png'))
+        self.right['away'] = ([poses['open']], (HAND, off - (0, 0, 5000)), FREE_BEND)      # out of sight, while the left hand is on the gun
         self.used.add(letters(self.s) + 'XG')
         if self.sg:
             F = [self.suit_free(c) for c in poses.values()]
             self.suit_model(self.s.prefix + '_FreeHand', 'free', [f[0] for f in F], letters(self.s) + 'XG')
             self.wrists.append((self.s.prefix + '_FreeHand', 'off', F[0][1]))
 
+    def one_hand(self):
+        """The hand itself: one model with every grip in it, and its mirror image for the left hand on a gun (forge2/onehand.py)."""
+        from . import hand as handmod, onehand
+        for f, clips, mirror in (('hand_right', self.right, False), ('hand_left', self.left, True)):
+            if not clips:
+                clips = {'rest': ([dict((k, (0, 0, 0)) for k, _ in handmod.FINGERS)], (np.eye(3), np.zeros(3)), 0)}
+            got = onehand.write(os.path.join(self.M, f + '.iqm'), self.gh, {k: v[0] for k, v in clips.items()}, {k: v[1] for k, v in clips.items()}, {k: v[2] for k, v in clips.items()}, mirror=mirror)
+            print('   %s: %d grips, %d KB' % (f, got['clips'], got['bytes'] // 1024))
+        # shadows are dark, not black: a finger that has just left what it was pressed to is still wearing its shadow for a moment
+        import glob
+        from PIL import Image, ImageChops
+        light = Image.open(os.path.join(self.M, 'open_hand.png')).convert('RGB').point(lambda v: int(v * .42))
+        for f in glob.glob(os.path.join(self.M, '*_hand.png')):
+            im = Image.open(f).convert('RGB')
+            if im.size == light.size:
+                ImageChops.lighter(im, light).save(f)
+        place = pack.HELD.replace('\tNoInterpolation\n', '')
+        for cls, f, clips in (('HandRight', 'hand_right', self.right), ('HandLeft', 'hand_left', self.left), ('FreeHand', 'hand_right', self.right)):
+            first = next(iter(clips), 'open') + '_hand.png'
+            skins = ['\tSurfaceSkin 0 %d "%s"' % (i, x) for i, x in enumerate([first] + self.gh.cuff)]
+            self.md.append('\n'.join(['Model %s_%s' % (self.s.prefix, cls), '{', '\tPath "%s"' % self.path, '\tModel 0 "%s.iqm"' % f] + skins + [place.rstrip('\n'), '\tBaseFrame', '}', '']))
+        for x in ('XF', 'XH'):
+            self.used.add(letters(self.s) + x)
+
     def gun(self, i, g, surf, st, work, ss=None):
-        from . import mesh
-        from .gamehand import GameHand
         P, n, code = self.s.prefix, g.name.lower(), letters(self.s) + '0123456789'[i]
         cls = '%s_%s' % (P, g.name)
         (R, t), _, _, _ = st['main']
@@ -736,7 +775,12 @@ class Pk3:
         shift[1] = 0
         self.shift = shift
         sh = lambda p: np.array(p, float) + shift
-        if self.s.materials == 'worn':
+        if g.forged:
+            from . import materials
+            tex = n + '.png'
+            shutil.copy(os.path.join(work, 'gun.png'), os.path.join(self.M, tex))
+            self.gl.append(materials.place(os.path.join(work, 'gun.png'), self.dir, self.path + '/' + tex, 'shine'))
+        elif self.s.materials == 'worn':
             from PIL import Image
             tex = n + '.jpg'                                  # a quarter of the size of a PNG, and quicker to load
             for k in ('', '_fx', '_n'):
@@ -747,7 +791,9 @@ class Pk3:
             tex = n + '.png'
             shutil.copy(os.path.join(work, 'gun.png'), os.path.join(self.M, tex))
             self.skin(os.path.join(work, 'gun.png'), tex)
-        shutil.copy(os.path.join(work, 'cuff.png'), self.M)
+        self.ext = os.path.splitext(tex)[1]
+        if self.gh.cuff:
+            shutil.copy(os.path.join(work, 'cuff.png'), self.M)
         load = 'shell' if g.loading == 'shells' else 'mag'
         fit = dict(muzzleAt=sh(g.muzzle), portAt=sh(g.port) if g.port else np.zeros(3), sightAt=sh(g.sight) if g.sight else np.zeros(3), knobAt=sh(g.knob) if g.knob else np.zeros(3), wellAt=sh(g.well) if g.well else np.zeros(3), hingeAt=sh(g.hinge) if g.hinge else np.zeros(3))
         if 'support' in g.grips:
@@ -776,41 +822,36 @@ class Pk3:
             self.put(n + '_stand', [v2 + shift], n2, uv2, tr2, tex)
         lying = [('%s_%s' % (n, k), [tex]) for k in ('body', 'mag', 'bolt', 'charge', 'trigger', 'selector', 'spin', 'stand') if k in surf]
         self.show(cls, code + 'P', 'A', lying, pack.FLOOR)
-        # ---- the hands on it
-        for h, spr, l in (('main', 'H', None), ('support', 'O', 'A'), ('mag', 'O', 'B')):
+        # ---- the hands on it: grips of the one hand. Main is the right hand's; support and mag are the left hand's, on the gun
+        for h, (table, end) in dict(main=(self.right, ''), support=(self.left, '_off'), mag=(self.left, '_mag')).items():
             if h not in st or (h == 'mag' and load == 'shell'):
                 continue
-            path, nf = os.path.join(work, 'hand_%s.md3' % h), 2 if h == 'main' and g.trigger else 1
-            fr = [mesh.read_md3(path, k) for k in range(nf)]
-            out = []
-            for k, (nm, _, tri, u) in enumerate(fr[0]):
-                vs, tt = np.array([f[k][1] + shift for f in fr]), tri[:, ::-1]
-                out.append((nm, vs, np.array([GameHand.normals(q, tt, _weld(vs[0])) for q in vs]), u, tt))
-            mesh.write_md3_tris(os.path.join(self.M, '%s_hand_%s.md3' % (n, h)), out, 'x')
-            shutil.copy(os.path.join(work, 'hand_%s.png' % h), os.path.join(self.M, '%s_hand_%s.png' % (n, h)))
-            m = [('%s_hand_%s' % (n, h), ['%s_hand_%s.png' % (n, h), 'cuff.png'])]
-            if l:
-                self.used.add(code + spr)
-                self.md.append(pack.block(self.path, cls, [(m[0][0] + '.md3', m[0][1])], [(code + spr, l, [0])]))
-            else:
-                self.show(cls, code + spr, 'AB'[:nf], m)
+            (Rh, th), closed, left, _ = st[h]
+            if left == (h == 'main'):
+                raise SystemExit('%s: the %s grip is a %s hand; main is the right one and the others the left (contract.Grip hand=)' % (g.name, h, 'left' if left else 'right'))
+            poses = [closed]
+            if h == 'main' and g.trigger:
+                poses.append(pulled(closed))
+            table[n + end] = (poses, (Rh, th + shift), arm_bend(g, h, Rh, left))      # shift has no y: a mirrored seat moves the same way
+            shutil.copy(os.path.join(work, 'hand_%s.png' % h), os.path.join(self.M, n + end + '_hand.png'))
         # ---- the magazine, or shells, in the free hand: the hand in its own seat, the thing brought to it
         if 'mag' in st:
+            from . import onehand
             (Rm, tm), cm, left, _ = st['mag']
             off = GRIP - HAND @ HOLD
-            S = self.gh.pose(cm, FREE_BEND)
-            mesh.write_md3_tris(os.path.join(self.M, n + '_free_mag.md3'), [(a, (v @ HAND.T + off)[None], (nn @ HAND.T)[None], uv, tr) for a, v, nn, uv, tr in S], 'x')
-            shutil.copy(os.path.join(work, 'hand_mag.png'), os.path.join(self.M, n + '_hand_mag.png'))
+            self.right[n + '_carry'] = ([cm], (HAND, off), FREE_BEND)
+            shutil.copy(os.path.join(work, 'hand_mag.png'), os.path.join(self.M, n + '_carry_hand.png'))
             A = HAND @ Rm.T
             b = off - A @ tm
             q = MIR if left else np.ones(3)
             v, nr, uv, tr = surf[load]
-            self.put(n + '_held', [(v * q) @ A.T + b], (nr * q) @ A.T, uv, tr[:, ::-1] if left else tr, tex)
+            if self.sg:                                       # the gauntlets are models a pose, and so is what they carry
+                self.put(n + '_held', [(v * q) @ A.T + b], (nr * q) @ A.T, uv, tr[:, ::-1] if left else tr, tex)
+                self.show(P + '_FreeHand', code + 'J', 'A', [(n + '_held', [tex])])
+            onehand.rider(os.path.join(self.M, n + '_held.iqm'), self.gh, n + '_held', (v * q) @ A.T + b, (nr * q) @ A.T, uv, tr[:, ::-1] if left else tr, (HAND, off))
             top, bottom = np.array(g.mag_top, float), np.array(g.mag_bottom, float)
             ax = (top - bottom) / np.linalg.norm(top - bottom)
             fit.update(heldTopAt=A @ (top * q) + b, heldAxis=A @ (ax * q), magTopAt=sh(top), wellAt=sh(g.well), magWay=-ax, magGrabAt=sh(g.mag_grab or g.grips['mag'].at))
-            self.show(P + '_FreeHand', code + 'K', 'A', [(n + '_free_mag', [n + '_hand_mag.png', 'cuff.png'])])
-            self.show(P + '_FreeHand', code + 'J', 'A', [(n + '_held', [tex])])
             if load == 'mag':
                 self.put(n + '_mag_fly', [v - (top + bottom) / 2], nr, uv, tr, tex)
                 self.show(cls + 'Mag', code + 'D', 'A', [(n + '_mag_fly', [tex])], pack.FLYING)
@@ -850,7 +891,7 @@ class Pk3:
 
     def script(self, g, code, cls, n, fit, surf, st):
         vec = lambda a: '(%s)' % ', '.join('%.3f' % (x + 0.0) for x in a)
-        L = ['code = "%s"; snd = "%s/%s/"; feeds = "%s";' % (code, self.p, n, ','.join(g.ammo)),
+        L = ['code = "%s"; snd = "%s/%s/"; feeds = "%s"; grip = "%s";' % (code, self.p, n, ','.join(g.ammo), n),
              'loading = %s; works = %s; modes = %s;' % (dict(magazine='MAGAZINE', shells='SHELLS', belt='BELT')[g.loading], dict(handle='HANDLE', slide='SLIDE', pump='PUMP', saw='HANDLE', fist='HANDLE', **{'break': 'BREAKS'})[g.works],
                                                         dict(single='SINGLE', auto='FULLAUTO', selector='SELECTOR')[g.modes]),
              'clipSize = %d; shotDamage = %d; pellets = %d; grabs = %d;' % (g.clip, g.damage, g.pellets, g.shells_at_once),
@@ -865,8 +906,8 @@ class Pk3:
               'loud = ",%s,";' % ','.join(k.split('/')[1] for k in self.fx()['sounds'] if k.split('/')[0] == n and k not in ('plasma/hit', 'bfg/boom'))]
         L += ['doom2s = ",%s,";' % ','.join(ev for ev in needs(g) if any(('/%s_1 ' % ev) in x and ('/%s/' % n) in x for x in self.snd))]
         if g.spin:
-            L += ['spinRate = %.2f; spinAt = %s;' % (g.spin[1], vec(np.array(g.spin[0], float) + self.shift))]
-        has = dict(hasSpin='spin' in surf, hasHeat=bool(g.charge_glow), hasMag='mag' in surf, hasBolt='bolt' in surf, hasRack='charge' in surf, hasTrig='trigger' in surf, hasSel='selector' in surf, hasGlass=bool(g.glass), hasOff='support' in st)
+            L += ['spinRate = %.2f; spinAt = %s; chambers = %d;' % (g.spin[1], vec(np.array(g.spin[0], float) + self.shift), g.chambers)]
+        has = dict(hasSpin='spin' in surf, hasHeat=bool(g.charge_glow), hasMag='mag' in surf, hasBolt='bolt' in surf, hasRack='charge' in surf, hasTrig='trigger' in surf, hasSel='selector' in surf, hasGlass=bool(g.glass), hasOff='support' in st, hasPull=bool(g.trigger))
         L += [' '.join('%s = %s;' % (k, 'true' if v else 'false') for k, v in has.items()),
               "casingKind = '%s'; magKind = '%s'; puffKind = '%s'; missileKind = '%s';" % (cls + 'Casing' if g.port else 'None', cls + 'Mag' if 'mag' in surf else 'None', g.puff, g.missile or 'None'),
               'flashColor = Color(%d, %d, %d);' % tuple(g.flash_colour)]
@@ -961,7 +1002,7 @@ class Pk3:
         P, p, SP = self.s.prefix, self.p, letters(self.s)
         w = lambda f, t: open(os.path.join(self.dir, f), 'w', newline='\n').write(t)
         names = [x.name for x in self.s.guns]
-        stamp = lambda t: t.replace('@P@', P).replace('@p@', p).replace('@S@', SP).replace('@GUNS@', ', '.join('"%s_%s"' % (P, x) for x in names)).replace('@COUNT@', str(len(names))).replace('@SUIT@', 'true' if self.sg else 'false').replace('@FX@', 'true' if self.s.effects else 'false')
+        stamp = lambda t: t.replace('@P@', P).replace('@p@', p).replace('@S@', SP).replace('@GUNS@', ', '.join('"%s_%s"' % (P, x) for x in names)).replace('@COUNT@', str(len(names))).replace('@PATH@', self.path).replace('@TEX@', self.ext).replace('@SUIT@', 'true' if self.sg else 'false').replace('@FX@', 'true' if self.s.effects else 'false')
         files = [(f, open(os.path.join(KIT, f)).read()) for f in ('menu.zs', 'hand.zs', 'gun.zs', 'tricks.zs', 'melee.zs', 'extras.zs', 'bullets.zs', 'fx.zs')] + self.zs
         for f, t in files:
             w('zscript/%s_%s' % (p, f), stamp(t))
@@ -1108,6 +1149,7 @@ def make(design, out, draft=False, only=None, test=True, materials=None):
         look(g, surf, d, os.path.join(out, 'look_%s.png' % g.name.lower()))
         report[g.name] = dict(triangles=sum(len(v[3]) for v in surf.values()), hands={k: v[3] for k, v in st.items()})
     pk.free_hands()
+    pk.one_hand()
     pk3 = os.path.join(out, s.title.replace(' ', '_') + '.pk3')
     pk.finish(pk3)
     pickle.dump(dict(set=[(g.name, {k: v for k, v in vars(g).items() if k not in ('build', 'grips')}) for g in s.guns], prefix=s.prefix, title=s.title, pk3=pk3, fits=pk.fits,

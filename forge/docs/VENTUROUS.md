@@ -1,5 +1,17 @@
 # Handoff: the Venturous weapon set
 
+## How this set must look (the owner, 2026-12-22)
+
+> "when we do the set for real we need to back off the latin thing (we may have leaned too far into castlevania. venturos is an adventure,
+> indiana jones thing, every weapon has some kind of realation to the locations tjhere in). badas revoilver tho"
+
+- **No Latin, no Castlevania.** It is an adventure, Indiana Jones.
+- **Every weapon belongs to a place in the mod**, and what is cut into it, wrapped round it or hung from it comes from that place. Read the
+  levels before drawing: which weapon turns up where, and what that place is built of.
+- The engraved Webley (scroll, AD INCOGNITA) is the proof that the forge can do it, not the set's look. He likes the gun. Not to be changed now.
+- `kit/ornament.py` has Victorian scroll, letters, roses, crosses and chequering. The set needs more words than those: temple carving, glyphs,
+  serpents, maps, whatever its places give.
+
 For the agent taking this on. Written 2026-12-21. The owner is presidentkoopa: he makes Doom VR mods and directs; he is not an engineer.
 
 His words, 2026-12-21: "get me a handoff for Veturos and the Forge so i can get weapons for it please".

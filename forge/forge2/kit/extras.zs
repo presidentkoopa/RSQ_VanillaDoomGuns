@@ -1,31 +1,90 @@
 // THE FREE HAND while one of this set's guns is out: open, closed, or with a magazine or shells in it. Put into the off hand only when that
 // hand is empty (or holds the RSQ sets' own empty hand), and the hand it found is given back when the gun goes away.
+// THE ONE HAND (forge2/onehand.py). Every grip of every gun of the set is a named clip in one small model, and the engine moves the fingers
+// from one to the next at the headset's own rate. A model's clip belongs to an actor, not to a layer, so the hand on the gun is an actor of
+// its own that its layer is drawn for. Each grip has its own picture of the same hand: the gun's shadow is painted in it.
+class @P@_Hand : Inventory
+{
+	const REGRIP = 7; const PULL = 2;                      // tics: from one grip to another, and for the trigger finger
+	Name grip; int at; Name worn;
+	Default { Inventory.MaxAmount 1; +DECOUPLEDANIMATIONS +INVENTORY.UNDROPPABLE +INVENTORY.UNTOSSABLE }
+	static @P@_Hand Of(PlayerPawn p, class<@P@_Hand> c)
+	{
+		if (!p.FindInventory(c)) p.GiveInventory(c, 1);
+		return @P@_Hand(p.FindInventory(c));
+	}
+	void Hold(Name g, int frame = 0, bool smooth = true) { [grip, at, worn] = Pose(self, g, frame, smooth, grip, at, worn); }
+	// any actor made of the hand: a grip, how far through it, and what it was doing before
+	static Name, int, Name Pose(Actor a, Name g, int frame, bool smooth, Name was, int wasAt, Name wore)
+	{
+		// each grip's picture has its own shadows painted in it. Put on as the fingers set off, a closing hand is black inside while it is still open:
+		// so it changes half way, when nothing can be told apart; an opening hand changes at once
+		if (was != g) a.special2 = level.maptime;
+		bool due = !smooth || was == 'None' || wore == 'None' || wore == 'away' || g == 'open' || level.maptime < a.special2 || level.maptime - a.special2 >= REGRIP / 2 + 1;
+		if (wore != g && g != 'away' && due)
+		{
+			String pic = g .. "_hand.png"; Name n = pic;
+			a.A_ChangeModel("", 0, "", "", 0, "@PATH@", n, CMDL_USESURFACESKIN);
+			wore = g;
+		}
+		if (was != g || wasAt != frame) a.SetAnimation(g, 0, frame, interpolateTics: was == g ? PULL : REGRIP, flags: smooth && was != 'None' ? 0 : SAF_INSTANT);
+		return g, frame, wore;
+	}
+	States { Spawn: TNT1 A -1; Stop; Show: @S@XH A -1; Stop; }
+}
+class @P@_HandRight : @P@_Hand { }
+class @P@_HandLeft : @P@_Hand { }
+
+// the hand that is not on the gun: open, closed, or with a magazine or shells in it. Two ways to draw it: the one hand's clips, or, with the
+// avatar's body on, that body's own gauntlet, which is a model a pose (forge2/suit.py)
 class @P@_FreeHand : Weapon
 {
 	const L_HELD = 2321;
+	Name grip, worn, held; int at; bool suited;
+	int looks; @P@_Gun gun;                                     // as the gun last asked
 	Default
 	{
 		Tag "Free Hand";
 		Weapon.AmmoUse 0; Weapon.SelectionOrder 9999; Weapon.BobStyle "InverseSmooth";
+		+DECOUPLEDANIMATIONS
 		+WEAPON.OFFHANDWEAPON +WEAPON.NOALERT +WEAPON.NOAUTOFIRE +WEAPON.WIMPY_WEAPON +WEAPON.NOAUTOSWITCHTO +WEAPON.CHEATNOTWEAPON +INVENTORY.UNDROPPABLE
 	}
-	int looks; @P@_Gun gun;                                     // as the gun last asked
 	void Show(PlayerPawn p, int look, @P@_Gun g) { looks = look; gun = g; Wear(p); }
 	// this hand's own state puts its first sprite back every tic, and it may tick after the gun: so it dresses itself again
 	action void A_Dress() { let p = PlayerPawn(self); if (!(player.ReadyWeapon is "@P@_Gun")) { invoker.looks = 0; invoker.gun = null; } invoker.Wear(p); }
 	void Wear(PlayerPawn p)
 	{
-		int look = looks; let g = gun;
-		let ps = p.player.FindPSprite(PSP_OFFHANDWEAPON);
+		int look = looks, suit = @P@_At.Suit(p); let g = gun;
 		bool with = g && look == 2;
-		if (ps && ps.Caller == self)
+		if ((suit != 0) != suited)                              // the other pair of hands: forget this one's clip, picture and magazine
 		{
-			int suit = @P@_At.Suit(p);
-			Name n = look >= 3 ? "TNT1" : with ? g.code .. (suit ? "W" : "K") : suit ? "@S@XG" : "@S@XF";
-			ps.Sprite = GetSpriteIndex(n);
-			ps.Frame = (look == 1 ? 1 : 0) + (suit && look < 3 ? (suit == 2 ? 2 : 0) + (@P@_At.LeftHanded() ? 4 : 0) : 0);
+			suited = suit != 0; bDecoupledAnimations = !suited;
+			A_ChangeModel("", 0, flags: CMDL_USESURFACESKIN);
+			A_ChangeModel("", 1, flags: CMDL_HIDEMODEL);
+			grip = 'None'; worn = 'None'; held = 'None';
 		}
 		let h = p.player.FindPSprite(L_HELD);
+		if (!suited)
+		{
+			if (h) p.player.SetPsprite(L_HELD, null);
+			Name n = look >= 3 ? "away" : with ? g.grip .. "_carry" : look == 1 ? "fist" : "open";      // away: the other left hand is drawn on the gun
+			[grip, at, worn] = @P@_Hand.Pose(self, n, 0, n != 'away' && grip != 'away', grip, at, worn);
+			Name m = with ? g.grip .. "_held.iqm" : "None";
+			if (m != held)
+			{
+				if (m == 'None') A_ChangeModel("", 1, flags: CMDL_HIDEMODEL);
+				else { String s = g.grip .. "@TEX@"; Name k = s; A_ChangeModel("", 1, "@PATH@", m, 0, "@PATH@", k, CMDL_USESURFACESKIN); }
+				held = m;
+			}
+			return;
+		}
+		let ps = p.player.FindPSprite(PSP_OFFHANDWEAPON);
+		if (ps && ps.Caller == self)
+		{
+			Name n = look >= 3 ? "TNT1" : with ? g.code .. "W" : "@S@XG";
+			ps.Sprite = GetSpriteIndex(n);
+			ps.Frame = (look == 1 ? 1 : 0) + (look < 3 ? (suit == 2 ? 2 : 0) + (@P@_At.LeftHanded() ? 4 : 0) : 0);
+		}
 		if (!with) { if (h) p.player.SetPsprite(L_HELD, null); return; }
 		if (!h)
 		{
@@ -39,6 +98,21 @@ class @P@_FreeHand : Weapon
 		Name m = g.code .. "J";
 		h.Sprite = GetSpriteIndex(m); h.Frame = 0;
 		h.x = 0; h.y = WEAPONTOP; h.oldx = 0; h.oldy = WEAPONTOP;
+	}
+	// the engine asks the off hand's weapon where the layers of the hand on the gun are, because that hand is not the gun's own: they kick with it
+	ui int asked; ui double askedAt;                             // the engine asks the second question wrongly: gun.zs, ModifyBobLayer3D
+	override Vector3, Vector3 ModifyBobLayer3D(Vector3 t, Vector3 r, int layer, double f)
+	{
+		asked = layer; askedAt = f;
+		let g = owner && owner.player ? @P@_Gun(owner.player.ReadyWeapon) : null;
+		if (g && (layer == @P@_Gun.L_HAND || layer == @P@_Gun.L_OFF)) { [t, r] = g.ModifyBobLayer3D(t, r, layer, f); }
+		return t, r;
+	}
+	override Vector3 ModifyBobPivotLayer3D(int layer, double f)
+	{
+		layer = asked; f = askedAt;
+		let g = owner && owner.player ? @P@_Gun(owner.player.ReadyWeapon) : null;
+		return g && (layer == @P@_Gun.L_HAND || layer == @P@_Gun.L_OFF) ? g.ModifyBobPivotLayer3D(layer, f) : BobPivot3D;
 	}
 	States
 	{
@@ -156,8 +230,14 @@ class @P@_Game : EventHandler
 			if (body[i] != p) { body[i] = p; since[i] = 0; }
 			if (++since[i] == 1) Swap(p);
 			if (since[i] < 5) continue;
-			let cv = CVar.GetCVar("@p@_start", players[i]);
-			if (since[i] == 5 && (!cv || cv.GetBool()))
+			let cv = CVar.GetCVar("@p@_begin", players[i]);
+			int with = cv ? cv.GetInt() : 0;
+			if (since[i] == 5 && with == 1)                         // the shotgun, whoever's it is by now, full, with what came with it in his pocket
+			{
+				class<Actor> c = Actor.GetReplacement("Shotgun"); class<Inventory> n = (class<Inventory>)(c);
+				if (n && !p.FindInventory(n)) { p.GiveInventory(n, 1); let g = @P@_Gun(p.FindInventory(n)); if (g && g.AmmoType1) { g.TopUp(); let a = Ammo(p.FindInventory(g.AmmoType1)); if (a) a.Amount = max(a.Amount, 8); } WeaponSlots.SetupWeaponSlots(p); }
+			}
+			if (since[i] == 5 && with == 2)
 			{
 				static const String GUNS[] = { @GUNS@ };
 				for (int k = 0; k < @COUNT@; k++) { Name n = GUNS[k]; class<Inventory> c = n; if (c && !p.FindInventory(c) && !(@P@_Gun.Doom1() && Actor.GetReplacement("SuperShotgun") == c)) p.GiveInventory(c, 1); }
@@ -181,7 +261,7 @@ class @P@_Game : EventHandler
 			else if (!up && o is "@P@_FreeHand")
 			{
 				if (before[i] && before[i].owner == p) pl.PendingWeapon = before[i];
-				else { pl.SetPsprite(PSP_OFFHANDWEAPON, null); pl.SetPsprite(@P@_FreeHand.L_HELD, null); pl.OffhandWeapon = null; }
+				else { pl.SetPsprite(PSP_OFFHANDWEAPON, null); pl.OffhandWeapon = null; }
 				before[i] = null;
 			}
 		}

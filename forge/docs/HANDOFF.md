@@ -1,6 +1,6 @@
 # Where Forge² stands
 
-Written 2026-12-21. Read this, then [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
+Written 2026-12-21, brought up to date 2026-12-22. Read this, then [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
 **The work order now is [TURNED_TO_11.md](TURNED_TO_11.md)**: the owner's list of 2026-12-21, in order, each item with its pass mark.
 
@@ -10,10 +10,11 @@ Forge² builds VR weapons with moving parts and closes hands on them. The code f
 
 ## What works
 
+- **Forged weapons** ([how](../forge2/forged/README.md)): engraved, inlaid, worn showpieces at the Castlevania set's level, as whole working guns, in any mod's look.
 - **Cube weapons** from a design or a sprite, straight to MD3 (`forge2/make.py`, `grid.py`).
 - **Smooth metal weapons** (`forge2/smooth.py`): plates, turned parts, cuts, screws, lettering; bevelled, unwrapped and painted. The UAC
   rifle on the front page is one.
-- **Hands** (`hand.py`, `gamehand.py`, `bake.py`): found from the gun's own shape, bare with a studded bracer or in a black fingerless glove,
+- **Hands** (`hand.py`, `gamehand.py`, `bake.py`): found from the gun's own shape, in a black fingerless glove, bare, or (Castlevania only) with its studded bracer,
   painted with the gun's own shadow on them.
 - **Material maps** (`materials.py`, [MATERIALS.md](MATERIALS.md)): normal, roughness, metal, ao, glow beside a painted picture, grain per
   material in centimetres, a lit preview, and a shine shader for gun sets. Off unless asked for. Proven in the rig, not in a headset.
@@ -28,7 +29,8 @@ Two mods made with it have run in QuestZDoom: the Castlevania VR set and the Bru
 
 - QuestZDoom comes first. The tool is for UZDXREMA too, later.
 - Hands must be uniform across every weapon set. When a set that already has hands is redone, its current hands stay as an option.
-- The studded bracer is right for Castlevania and out of place elsewhere; the gloves are for everything else.
+- **The studded bracer is Castlevania's and nobody else's** (again 2026-12-22, after it turned up on the Webley: "ditch that wrist thing it was for
+  castlevania"). Gloves for everything else, and nothing on the wrist: `hands='glove'` or `'bare'`. `'bracer'` has to be asked for by name.
 - The goal: point an agent at an image and get a finished VR weapon back.
 
 ## Next

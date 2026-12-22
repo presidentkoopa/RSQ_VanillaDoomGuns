@@ -24,7 +24,7 @@ class @P@_@N@ : @P@_@BASE@@REPLACES@
 		@G@G A 1 A_Up();
 		Loop;
 	Deselect:
-		@G@G A 0 { invoker.PutAway(PlayerPawn(self)); }
+		@G@G A 0;
 	Lower:
 		@G@G A 1 A_Down();
 		Loop;
@@ -63,7 +63,7 @@ class @P@_@N@ : @P@_@BASE@@REPLACES@
 	Reload:                                               // the button is read in Tend
 		@G@G A 1 A_Tend();
 		Goto Ready;
-	PartHand:     @G@H A -1; Stop;
+	PartHand:     @G@H A -1; Stop;                        // with the avatar's body on, its gauntlets: gun.zs, Layers
 	PartMag:      @G@M A -1; Stop;
 	PartBolt:     @G@B A -1; Stop;
 	PartRack:     @G@C A -1; Stop;

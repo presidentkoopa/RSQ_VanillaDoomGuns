@@ -6,8 +6,8 @@ H="$(realpath -m "${1:-$HOME/forge2}")"; HERE="$(cd "$(dirname "$0")" && pwd)"; 
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO=sudo
 $SUDO apt-get install -y -qq libopenal1 libsndfile1 libmpg123-0 libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri ffmpeg unzip curl >/dev/null 2>&1 || echo "apt: some packages did not install; the rig says which library it misses"
 if [ ! -x "$H/blender/bin/python" ]; then
-  if command -v uv >/dev/null; then uv venv -q --python 3.11 "$H/blender" && uv pip install -q --python "$H/blender/bin/python" bpy==5.0.1 numpy scipy pillow shapely
-  else python3.11 -m venv "$H/blender" && "$H/blender/bin/pip" install -q bpy==5.0.1 numpy scipy pillow shapely; fi
+  if command -v uv >/dev/null; then uv venv -q --python 3.11 "$H/blender" && uv pip install -q --python "$H/blender/bin/python" bpy==5.0.1 numpy scipy pillow shapely scikit-image opencv-python-headless
+  else python3.11 -m venv "$H/blender" && "$H/blender/bin/pip" install -q bpy==5.0.1 numpy scipy pillow shapely scikit-image opencv-python-headless; fi
 fi
 if [ ! -x "$H/rig/qz" ]; then
   rm -rf "$H/ubq"; git clone -q --depth 1 --filter=blob:none --sparse "${UBQ:-https://github.com/presidentkoopa/RSQ_UBQSeries}" "$H/ubq"

@@ -347,11 +347,12 @@ class Hand:
         reach = max(((self.skin[(fn, 2)] - mid) @ n).max() * 0.9, 0.3)
         return seat[0] @ (R @ (mid + n * reach) + t) + seat[1]
 
-    def seat_on(self, grid, grip, say=lambda *_: None):
-        """Find where the hand sits on a grip and close it. Tries a range of turns and offsets and keeps the best."""
+    def seat_on(self, grid, grip, say=lambda *_: None, places=None):
+        """Find where the hand sits on a grip and close it. Tries a range of turns and offsets and keeps the best.
+        places: [(turn, back, up)] to try instead of the whole range (forge2/qvr.py finds them with Quake VR's solver)."""
         self.seen = {}
         try:
-            return self._seat_on(grid, grip, say)
+            return self._seat_on(grid, grip, say, places)
         finally:
             self.fast = None
 
@@ -363,7 +364,7 @@ class Hand:
         """How many of these points, turned and moved, are in the weapon."""
         return self.fast.count(p, R, t) if self.fast is not None and self.fast.solid == solid else int(solid(p @ R.T + t).sum())
 
-    def _seat_on(self, grid, grip, say):
+    def _seat_on(self, grid, grip, say, places=None):
         solid = grid.solid_at
         self.skin = self.some_skin
         self._quick(solid)
@@ -420,7 +421,10 @@ class Hand:
 
         pool = []
         lean = (0,) if arm is None else (-60, -45, -30, -15, 0, 15, 30, 45, 60)     # a support hand lies across the barrel
-        for yaw in range(-60, 31, 10) if arm is None else range(-60, 61, 15):
+        for yaw, back, up in places or ():
+            for tilt in lean:
+                attempt(yaw, back, up, tilt)
+        for yaw in () if places else range(-60, 31, 10) if arm is None else range(-60, 61, 15):
             for back in np.arange(-5.0, 2.6, 0.75):             # the hollow of the palm .. the first finger bones
                 for up in np.arange(grip.slip[0], grip.slip[1] + 0.01, 0.5 if arm is None else 1.5):
                     for tilt in lean:

@@ -43,9 +43,9 @@ extend class @P@_Gun
 			if (twirl != 0)
 			{
 				twirl += twirlBy;
-				if (shooting || abs(twirl) > 360) { twirl = 0; twirlWas = 0; if (!shooting) @P@_At.Buzz(p, 0, 0.5, 2); }
+				if (shooting || opened || abs(twirl) > 360) { twirl = 0; twirlWas = 0; if (!shooting) @P@_At.Buzz(p, 0, 0.5, 2); }
 			}
-			else if (abs(nod) > FLICK && !shooting && !braced && phase == IDLE && kick < 0.2)
+			else if (abs(nod) > FLICK && !shooting && !braced && !opened && rack == 0 && phase == IDLE && kick < 0.2)
 			{
 				twirlBy = nod > 0 ? 27 : -27; twirl = twirlBy; tricks++;
 				@P@_At.Buzz(p, 0, 0.3, 10);
@@ -60,19 +60,22 @@ extend class @P@_Gun
 			Say(p, "magout"); @P@_At.Buzz(p, 0, 0.7, 3);
 		}
 
-		// a palm across the barrels: they go round and tick
-		if (hasSpin && spinRate > 0)
+		// a palm across the barrels: they go round and tick. A revolver's cylinder does it broken open
+		bool wheel = chambers > 0 && opened && rack >= rackCm && phase == IDLE;
+		if (hasSpin && (spinRate > 0 || chambers > 0))
 		{
-			Vector3 h = hand - spinAt;
-			double r = (h.y, h.z).Length();
-			if (byHand && !braced && !shooting && abs(h.x) < 28 && r < 20 && r > 2)
+			double a = wheel ? rack : 0, s = sin(a), c = cos(a);
+			Vector3 h = hand - (wheel ? Swung(spinAt) : spinAt);
+			h = (h.x * c - h.z * s, h.y, h.z * c + h.x * s);          // along the barrels, wherever they point
+			double r = (h.y, h.z).Length(), most = wheel ? 40 : spinRate;
+			if ((wheel || spinRate > 0) && byHand && !braced && !shooting && abs(h.x) < (wheel ? 9 : 28) && r < (wheel ? 12 : 20) && r > 2)
 			{
 				Vector3 g = freeGo - mainGo;
-				double w = abs(h.y * (g dot up) - h.z * (g dot lf)) / (r * r) * 57.3;
+				double w = abs(h.y * ((g dot up) * c + (g dot fw) * s) - h.z * (g dot lf)) / (r * r) * 57.3;
 				if (w > 6)
 				{
 					if (!byPalm) tricks++;
-					byPalm = true; turnBy = max(turnBy, min(spinRate, w * 1.3));
+					byPalm = true; turnBy = max(turnBy, min(most, w * 1.3));
 				}
 			}
 			if (shooting || turnBy <= 0) byPalm = false;

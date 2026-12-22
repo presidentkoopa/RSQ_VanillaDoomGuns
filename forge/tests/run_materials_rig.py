@@ -63,7 +63,7 @@ def shoot(pk, lamp, cls, lights=1):
         r.hand('L', 0, (-.35, 1.0, -.1, 30, 0, 0))
         if spot:
             r.do(30, spot)
-        log, frames = r.run('materials', 70, pictures=640, slow=.25, console='gl_lights %d; gl_light_weapons %d' % (lights, lights))
+        log, frames = r.run('materials', 70, pictures=640, console='gl_lights %d; gl_light_weapons %d' % (lights, lights))
         got.append(np.asarray(Image.open(frames[-1]).convert('RGB')).astype(np.float32))
         said += log
         shutil.rmtree(os.path.dirname(os.path.dirname(frames[0])), ignore_errors=True)
@@ -119,7 +119,7 @@ def stud(keep=''):
             r.hand('L', 0, (-.6, .6, .2, 30, 0, 0))
             r.do(8, 'spawn F2Plate 64 0 44')
             r.do(10, spot)
-            log, frames = r.run('stud', 40, pictures=640, slow=.25, console='gl_lights 1')
+            log, frames = r.run('stud', 40, pictures=640, console='gl_lights 1')
             pics[(maps, lampname)] = np.asarray(Image.open(frames[-1]).convert('RGB')).astype(np.float32)
             for l in sorted(set(l for l in log.split('\n') if 'ROBOT no' in l or 'hader' in l or 'nknown' in l)):
                 print('      engine: ' + l[:160])
