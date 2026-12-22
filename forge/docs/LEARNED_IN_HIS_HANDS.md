@@ -4,7 +4,7 @@
 that had **passed** `forge2.check`: a pass means it does not crash and the numbers are right, not that the gun is good. Read this before handing him any gun.
 
 **If you read five lines:** new game, his settings, look into every hole. BD22 VR is the measure for menus and for how forgiving a reload is. What he asks for
-is on when he starts the game. Fix the thing he named and hand it over, tests after. Never tell him it is there if you have not seen it with his settings.
+is on when he starts the game. Fix the thing he named and hand it over; test in batches, at milestones. Never tell him it is there if you have not seen it with his settings.
 
 ## Look
 
@@ -70,7 +70,8 @@ is on when he starts the game. Fix the thing he named and hand it over, tests af
 
 ## Working with him
 
-17. **Nothing long while he waits.** He stopped a run of kit tests. When he names a fault, fix it and try that one thing. The long check runs before a hand-over.
+17. **Nothing long while he waits, and few launches at all.** When he names faults, fix them all, then look once. The long check is for milestones, not for every
+    hand-over. He has said it twice. The rule is in `CLAUDE.md`.
 18. **Build into the folder that holds the painted guns** (`-o` the same as last time, or copy its `work/`). A new folder repaints every gun: 40 minutes for nine.
 19. **Say what was not tried.** "Passes the check" and "good" are different sentences.
 35. **A new number on every build, and the number on the options page's title.** He had an old one loaded and nobody could tell.
