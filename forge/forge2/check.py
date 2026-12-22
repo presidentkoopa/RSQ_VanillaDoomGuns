@@ -40,7 +40,7 @@ add = lambda a, b, k=1.0: tuple(x + k * y for x, y in zip(a, b))
 def plain(made):
     """Doom's own sounds and nothing in the air, so a test hears and sees the gun itself. ('fresh' and 'loud' try it as a player gets it.)"""
     p = made['prefix'].lower()
-    return ('%s_ballistics 0; ' % p if made.get('loud') else '') + '%s_rate 0; ' % p + ''.join('%s_rl_%s 1; ' % (p, n.lower()) for n, g in made['set'] if dict(g)['loading'] != 'belt')
+    return ('%s_ballistics 0; ' % p if made.get('loud') else '') + '%s_rate 0; %s_keepammo 0; ' % (p, p) + ''.join('%s_rl_%s 1; ' % (p, n.lower()) for n, g in made['set'] if dict(g)['loading'] != 'belt')
 
 
 class Play:

@@ -13,7 +13,7 @@ class @P@_Gun : Weapon abstract
 	const IDLE = 0; const DROP = 1; const EMPTY = 2; const CARRY = 3; const INSERT = 4; const OUTHAND = 5; const BYSELF = 6;
 	const POUCH_MIN = 20.0; const LEAVE_BELOW = 9.0;
 	// how forgiving a reload is: BD22 VR's own numbers (rsr_assist.zs), which he plays with. Reload Assist scales them all, as there
-	const CAPTURE = 8.0; const TILT = 60.0; const SEATFRAC = 0.60; const PULLFRAC = 0.70; const LEAVE_MUL = 1.5;
+	const CAPTURE = 8.0; const TILT = 60.0; const SEATFRAC = 0.60; const PULLFRAC = 0.70; const LEAVE_MUL = 1.5; const MOUTH = 6.0; const REACH = 11.0;
 	const SEAT = 0.6; const GRAB = 10.0; const GRAB_PUMP = 11.0; const LEAVE_HANDLE = 12.0; const RACKED = 0.85; const SPRING = 4.0; const DROP_CM = 24.0; const PULL_CM = 5.5; const SNAP_CM = 3.2; const TOSS_CM = 4.0; const TOSS_DEG = 52.0; const AIR = 9.0;
 	const TOSS_UP = 1; const TOSS_HELD = 2; const TOSS_BACK = 3;
 	const PORT_NEAR = CAPTURE; const PORT_AWAY = CAPTURE * 1.2;
@@ -387,7 +387,7 @@ class @P@_Gun : Weapon abstract
 			if (m)
 			{
 				Say(p, "magup", 0.8); @P@_At.Buzz(p, 1 - side, 0.6, 3);
-				if (phase == EMPTY) { clock = m.left; m.Destroy(); phase = CARRY; }
+				if (phase == EMPTY) { clock = m.left; m.Destroy(); phase = CARRY; away = true; }
 				else m.Pocket(p);
 				return;
 			}
@@ -405,13 +405,13 @@ class @P@_Gun : Weapon abstract
 		case OUTHAND:                                        // pulled out by the hand on it
 			magOut = clamp(grabAt - Up(hand), 0, 40);
 			if (!off) { phase = IDLE; if (magOut > 3) { Spill(p, 0, rounds); MagGone(p); } else magOut = 0; }
-			else if (magOut > LEAVE_BELOW) { magIn = false; magOut = 0; phase = CARRY; clock = rounds; rounds = 0; }
+			else if (magOut > LEAVE_BELOW) { magIn = false; magOut = 0; phase = CARRY; clock = rounds; rounds = 0; away = false; }
 			break;
 		case EMPTY:
 			if (byHand && press && AtPouch(p, hand))
 			{
 				clock = Take(clipSize);
-				if (clock > 0) { phase = CARRY; Say(p, "magup", 0.8); @P@_At.Buzz(p, 1 - side, 0.5, 3); }
+				if (clock > 0) { phase = CARRY; away = true; Say(p, "magup", 0.8); @P@_At.Buzz(p, 1 - side, 0.5, 3); }
 			}
 			else if (relPress && Any()) { phase = BYSELF; clock = 6; }
 			break;
@@ -422,8 +422,9 @@ class @P@_Gun : Weapon abstract
 			Vector3 top = InMe(p, @P@_At.At(p, 1 - side, heldTopAt)), d = top - wellAt;
 			double deep = Up(d);
 			Vector3 beside = d + magWay * deep, ax = @P@_At.Way(p, 1 - side, heldAxis), gu = @P@_At.Way(p, side, -magWay);
-			double cap = CAPTURE * assist, mouth = (wellAt - magTopAt) dot magWay;
-			if (beside.Length() < cap && deep < mouth + cap * 0.5 && deep > -cap && acos(clamp(ax dot gu, -1, 1)) < min(85, TILT * assist))      // caught: it goes on the well's own line, and he only has to push along it
+			double cap = REACH * assist, mouth = (wellAt - magTopAt) dot magWay;
+			if (beside.Length() > cap || deep < -cap) away = true;                 // one just pulled out has to leave the gun before it can go back in
+			if (away && beside.Length() < cap && deep < mouth + cap * 0.5 && deep > -cap && acos(clamp(ax dot gu, -1, 1)) < min(85, TILT * assist))      // caught: it goes on the well's own line, and he only has to push along it
 			{
 				phase = INSERT; magIn = true; rounds = clock;
 				magOut = magWas = (top - magTopAt) dot magWay;
@@ -435,9 +436,10 @@ class @P@_Gun : Weapon abstract
 		case INSERT:
 			magOut = grabAt - Up(hand);
 			if (!off) { if (magOut < 3) { Home(p); break; } Spill(p, 0, rounds); MagGone(p); break; }
-			// home well before his controllers meet: at 60% of the way in, less with more assist
-			if (magOut < max(SEAT, ((wellAt - magTopAt) dot magWay) * (1 - Most(SEATFRAC)))) { Home(p); break; }
-			if (magOut > (wellAt - magTopAt) dot magWay + CAPTURE * assist * LEAVE_MUL) { clock = rounds; rounds = 0; magIn = false; magOut = 0; phase = CARRY; }
+			// HOME AS SOON AS IT IS AT THE MOUTH: its top within 6 cm (times the assist) of the well, and the gun takes it the rest of the way. BD22's 60%
+			// of the way in still had his controllers hitting each other (2026-12-22, asked twice)
+			if (magOut < (wellAt - magTopAt) dot magWay + MOUTH * assist) { slideIn = slideWas = min(1.6, magOut / 7); Home(p); break; }
+			if (magOut > (wellAt - magTopAt) dot magWay + REACH * assist * LEAVE_MUL) { clock = rounds; rounds = 0; magIn = false; magOut = 0; phase = CARRY; }
 			break;
 		case BYSELF:                                         // something in the other hand, or the setting: it reloads itself
 			clock++;
@@ -566,7 +568,7 @@ class @P@_Gun : Weapon abstract
 		else if (chamber) { chamber = false; GiveBack(1); Brass(p); }
 	}
 	// a magazine keeps what is in it, if he wants it so
-	bool Keeps(PlayerPawn p) { return loading == MAGAZINE && @P@_At.Opt(p, "magkeep", 0) != 0 && !Endless(); }
+	bool Keeps(PlayerPawn p) { return loading == MAGAZINE && @P@_At.Opt(p, "keepammo", 1) != 0 && !Endless(); }
 	// one of ours with rounds in it, on the floor under the free hand
 	@P@_DroppedMag Found(PlayerPawn p)
 	{

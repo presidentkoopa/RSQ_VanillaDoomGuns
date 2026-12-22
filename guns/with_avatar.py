@@ -13,4 +13,3 @@ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
             else:n=n.rsplit('.',1)[0]+'.rsqav' if n.lower()!='language.rstips' else n
         assert n.lower() not in have,n
         z.writestr(n,a.read(i));have.add(n.lower())
-print(out)

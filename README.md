@@ -89,17 +89,22 @@ Every word on it is in [`guns/menu.json`](guns/menu.json).
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_Test_8.pk3`](pk3/Vanilla_Doom_VR_Test_8.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
+[`pk3/Vanilla_Doom_VR_Test_9.pk3`](pk3/Vanilla_Doom_VR_Test_9.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
 A new game starts as Doom's does: a pistol, 50 bullets and your fists.
 
 ## Where it stands (2026-12-22)
 
-**Eighth test build.** The options page is BD22 VR's, 13 lines in place of 31, and *Start With* is gone: you start with the pistol.
+**Ninth test build.** A magazine goes in when it comes near the gun, 8 cm before it gets there and at almost any angle: no pushing it home. Dropped magazines keep their
+ammo and glow by how much is left from the start, with nothing to switch on. The menu's title says which test it is.
+
+![Full, half, one round, empty](pictures/magazine_glow.jpg)
+
+Test 8: the options page is BD22 VR's, 13 lines in place of 31, and *Start With* is gone: you start with the pistol.
 
 Test 7 brought:
 
 - **Magazines and empty shells lie on the floor**, not half in it.
-- **Magazines Keep Ammo** (options). With it on, a dropped magazine glows by what is left in it, green for full down to red for the
+- **Magazines Keep Ammo** (options, on). A dropped magazine glows by what is left in it, green for full down to red for the
   last round, and nothing when it is empty. Pick it up by hand, or walk back over it.
 
 Test 6 was for this:
@@ -148,7 +153,7 @@ Before that: the second build was the first to be worn in a headset (PC, Virtual
 
 The robot now also plays a new game with nothing given to it, and measures every moving part from the side. Test 2 fails both.
 
-Not known yet, because only a headset can tell: Test 8 itself, how the new sounds feel, and the frame rate at Max.
+Not known yet, because only a headset can tell: Test 9 itself, how the new sounds feel, and the frame rate at Max.
 
 ## Building it
 

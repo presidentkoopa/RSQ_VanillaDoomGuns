@@ -569,7 +569,7 @@ def settings(s):
         ('Reload Gesture', 'gesture', 'int', 1, 'Ges', 'The move that reloads a gun: point it down and pull its trigger.', loads),
         ('Grab Ammo With', 'grab', 'int', 0, 'Grab', 'Which button your free hand uses to take hold of ammo, a magazine or the pump. The trigger always works.', loads),
         ('Magazine From', 'pouch', 'int', 0, 'Pouch', 'Where your free hand can take fresh ammo: Anywhere away from the gun, or Low, down by your belt.', loads),
-        ('Dropped Magazines', 'magkeep', 'int', 0, 'Keep', 'Ammo Comes Back: what was left in a dropped magazine goes back in your pocket. Ammo Stays In: pick it up again.', [g for g in loads if g.loading == 'magazine']),
+        ('Dropped Magazines', 'keepammo', 'int', 1, 'Keep', 'Ammo Comes Back: what was left in a dropped magazine goes back in your pocket. Ammo Stays In: pick it up again.', [g for g in loads if g.loading == 'magazine']),
         ('Shells Per Insert', 'shells', 'int', 1, 'Num', 'How many shells or rockets one push loads, so a gun fills in fewer pushes. Every one still comes from your ammo.', [g for g in loads if g.loading == 'shells']),
         ('Shotgun Pump', 'pump', 'int', 0, 'Pump', 'By Hand: after a shot, put your free hand on the pump and move it back and forward, no button needed. Automatic: the gun pumps itself.', by('pump')),
         ('One-Hand Action', 'flick', 'int', 2, 'One', 'Snap: jerk a pump gun down and up to pump it, or snap a gun that breaks open down to open it and up to shut it. Toss: jerk a pump gun up, catch it by the pump, and jerk again.', by('pump', 'break')),

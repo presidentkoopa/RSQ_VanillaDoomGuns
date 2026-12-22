@@ -118,10 +118,10 @@
      ]
     },
     {
-     "id": "magkeep",
+     "id": "keepammo",
      "label": "Magazines Keep Ammo",
-     "tip": "Dropped magazines keep their ammo, and glow by how much is left. Pick them back up.",
-     "default": 0,
+     "tip": "Dropped magazines keep their ammo and glow by how much is left. Off, the ammo goes back in your pocket.",
+     "default": 1,
      "choices": [
       {
        "v": 0,

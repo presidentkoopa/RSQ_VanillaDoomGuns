@@ -12,7 +12,8 @@ What this was, and everything done to it since. Newest first.
 - **A gun is put away whole**, its hand and magazine on it to the last tic; it used to sink bare. The check looks half way down.
 - **What a new game gives is not a setting.** Doom's start; `_begin` is now the robot's own `_begin_test`. A `menu.json` may have a page of its own for the list of guns (`page: guns`).
 - **What falls out of a gun lies on the floor** (`@P@_Dropped`): a dead missile is put back into it by the engine unless `bNoInteraction` is set.
-- **Magazines that keep their rounds** (`_magkeep`, off by default): they glow by how many, and are picked up by hand or by walking back over them.
+- **A magazine is home at the mouth of the well** (6 cm short of it, times the assist; caught within 11 cm): BD22's 60% of the way still had controllers hitting.
+- **Magazines that keep their rounds** (`_keepammo`, on by default): they glow by how many, and are picked up by hand or by walking back over them.
 - **Two guns:** `Gun(twin=True)`. The kit works in either hand; alt fire takes the second one out. (`kit/twin.zs`)
 - **A hand on the slide:** `grips=dict(slide=Grip(..., **OVER))`. It clamps on and rides. UNDER turned over: his idea.
 - **Reload forgiveness is BD22 VR's** (`rsr_assist.zs`): caught within 8 cm and 60 degrees, home at 60% of the way, all scaled by the assist.

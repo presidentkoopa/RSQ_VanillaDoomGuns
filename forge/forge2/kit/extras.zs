@@ -151,7 +151,7 @@ class @P@_DroppedMag : @P@_Dropped
 		{
 			Color c = Tint(full > 1 ? (left - 1) / double(full - 1) : 1);
 			let g = @P@_Game(EventHandler.Find("@P@_Game"));
-			if (g && g.fx) { g.Puff(@P@_Game.GW, pos + (0, 0, 3.2), (0, 0, 0), 11, 0, 9, 0.35, @P@_Game.LIT | @P@_Game.ADD, c); g.Puff(@P@_Game.GW, pos + (0, 0, 1.2), (0, 0, 0), 5.5, 0, 9, 0.85, @P@_Game.LIT | @P@_Game.ADD, c); }
+			if (g && g.fx) { g.Puff(@P@_Game.GW, pos + (0, 0, 5), (0, 0, 0), 22, 0, 9, 0.6, @P@_Game.LIT | @P@_Game.ADD, c); g.Puff(@P@_Game.GW, pos + (0, 0, 2), (0, 0, 0), 9, 0, 9, 1.0, @P@_Game.LIT | @P@_Game.ADD, c); }
 			else { A_SpawnParticle(c, SPF_FULLBRIGHT, 9, 14, 0, 0, 0, 1.5, 0, 0, 0, 0, 0, 0, 0.35, 0.02); A_SpawnParticle(c, SPF_FULLBRIGHT, 9, 5, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0.8, 0.05); }
 		}
 		for (int i = 0; i < MAXPLAYERS; i++)
