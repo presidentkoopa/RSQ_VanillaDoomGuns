@@ -88,6 +88,7 @@ class Gun:
     hinge: tuple = None             # works='break': where it breaks open; rack is then degrees, the charge part is what swings, and mag is the loaded shells
     chain: dict = None              # works='saw': dict(path=[(x, z)...] closed, pitch=cm): the part called spin runs round it
     spin: tuple = None              # (a point on the axle, degrees a tic): the part called spin turns about the bore
+    reloads: bool = True            # loaded by hand unless the player says no; False: shoots straight from what he carries unless he says yes
     slot: int = 4
     order: int = 650
     pickup: str = ''
@@ -144,7 +145,7 @@ def other_letters(prefix):
 
 
 # the sound events, and Doom's own sound where a design gives none
-SOUNDS = dict(fire='weapons/shotgf', dry='weapons/sshoto', up='misc/w_pkup', magout='weapons/sshoto', magin='weapons/sshotc', magup='weapons/sshotl',
+SOUNDS = dict(fire='weapons/shotgf', dry='', up='misc/w_pkup', magout='weapons/sshoto', magin='weapons/sshotc', magup='weapons/sshotl',
               magslap='', magdrop='', rack='weapons/sshoto', close='weapons/sshotc', idle='weapons/sawidle', full='weapons/sawfull', hit='weapons/sawhit', select='weapons/sshoto', case='',
               tick='kit:tick', clang='kit:clang', blow='kit:blow', cord='kit:cord')     # kit: made by forge2/kit/sounds/make.py
 DOOM2 = {'weapons/sshoto': 'open', 'weapons/sshotc': 'shut', 'weapons/sshotl': 'load', 'weapons/sshotf': 'weapons/shotgf'}      # Doom 1 has not got these: what is heard there
@@ -156,7 +157,7 @@ def needs(g):
     if isinstance(g, dict):
         g = SimpleNamespace(**g)
     if g.works in ('saw', 'fist'):
-        return dict(saw=['up', 'idle', 'full', 'hit'] + ['rack'] * bool(g.rack), fist=['up', 'hit', 'clang'])[g.works]
+        return dict(saw=['up', 'idle', 'full'] + ['rack'] * bool(g.rack), fist=['up', 'hit', 'clang'])[g.works]
     out = ['dry', 'up'] if g.missile and not g.sounds.get('fire') else ['fire', 'dry', 'up']      # a missile brings its own
     if g.loading != 'belt':
         out += ['magin', 'magup']
@@ -553,7 +554,10 @@ def settings(s):
         ('Shells Per Insert', 'shells', 'int', 1, 'Num', 'How many shells or rockets one push loads, so a gun fills in fewer pushes. Every one still comes from your ammo.', [g for g in loads if g.loading == 'shells']),
         ('Shotgun Pump', 'pump', 'int', 0, 'Pump', 'By Hand: after a shot, put your free hand on the pump and move it back and forward, no button needed. Automatic: the gun pumps itself.', by('pump')),
         ('One-Hand Action', 'flick', 'int', 2, 'One', 'Snap: jerk a pump gun down and up to pump it, or snap a gun that breaks open down to open it and up to shut it. Toss: jerk a pump gun up, catch it by the pump, and jerk again.', by('pump', 'break')),
+        ('Guns That Reload',),
+        *[(g.tag, 'rl_' + g.name.lower(), 'bool', int(g.reloads), 'OnOff', 'On: you load it. Off: it shoots straight from the ammo you carry, as in Doom.', True) for g in loads if len(loads) > 1],
         ('Combat',),
+        ('Fire Rate', 'rate', 'int', 1, 'Rate', 'Unlocked: a gun that fires once a pull fires as fast as you can pull, and the shotgun as soon as it is pumped. Doom: never faster than in 1993.', [g for g in s.guns if g.modes == 'single']),
         ('Ballistics', 'ballistics', 'int', 2, 'Fx', 'How big a shot is. Max: big gun sounds, fire, smoke, sparks and echoes, and walls that break up like what they are made of. Low: a little of each. None: as Doom had it.', s.effects),
         ('Bullet Spread', 'spread', 'int', 0, 'Spr', 'Steady: single bullets go where you point, and a second hand on the gun steadies them more. Doom: they scatter as they did in 1993. Shotguns always spread as in Doom.', [g for g in s.guns if g.scatter[0] and g.pellets == 1]),
         ('True Bullets', 'bullets', 'bool', 0, 'OnOff', 'Your shots fly as real bullets with glowing tails, and hit what they meet. Damage and spread stay the same. Off: they land the instant you fire, as in Doom.', [g for g in s.guns if g.flash and not g.missile]),
@@ -576,7 +580,7 @@ def settings(s):
         ('Show Capture Zones', 'zones', 'bool', 0, 'OnOff', 'Draws rings where your free hand has to go: green on the pump or slide, blue on the magazine, gold where ammo goes in.', loads),
         ('Print Reload Steps', 'steps', 'bool', 0, 'OnOff', 'Prints each reload step to the console.', loads),
     ]
-    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Begin=((0, 'Pistol'), (1, 'Pistol and Shotgun'), (2, 'Every Gun')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
+    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Begin=((0, 'Pistol'), (1, 'Pistol and Shotgun'), (2, 'Every Gun')), Rate=((0, 'Doom'), (1, 'Unlocked')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
                   Pouch=((0, 'Anywhere'), (1, 'Low')), Num=tuple((i, str(i)) for i in (1, 2, 3, 4)), Spr=((0, 'Steady'), (1, 'Doom')), OnOff=((0, 'Off'), (1, 'On')))
     cv, used, tips = [], set(), []
 
@@ -645,6 +649,7 @@ class Pk3:
         for d in (self.M, os.path.join(folder, 'sprites'), os.path.join(folder, 'zscript'), os.path.join(folder, 'sounds')):
             os.makedirs(d)
         self.md, self.zs, self.snd, self.used, self.fell_back, self.fits, self.gl = ['// Written by forge2/gun.py: do not edit.'], [], [], set(), [], {}, []
+        self.counts = {}
         self.right, self.left = {}, {}                         # the one hand's grips: name -> (poses, seat, how the wrist bends)
 
     def put(self, name, frames, n, uv, tr, tex):
@@ -767,6 +772,30 @@ class Pk3:
         for x in ('XF', 'XH'):
             self.used.add(letters(self.s) + x)
 
+    def rounds(self, g, n, v, nr, uv, tr):
+        """What is loaded, seen round by round: frame 0 is all of it, and each frame after has one less. A drum's design draws one round, and it is
+        put in every chamber; a double barrel's draws both. One that is gone is shrunk to a point inside the gun."""
+        if g.chambers and g.works != 'break':
+            k, c = g.chambers, np.array(g.spin[0], float) + self.shift
+            V, N = [], []
+            for i in range(k):
+                a = 2 * math.pi * i / k
+                T = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+                V.append((v - c) @ T.T + c), N.append(nr @ T.T)
+            uv, tr = np.vstack([uv] * k), np.vstack([tr + i * len(v) for i in range(k)])
+        elif g.works == 'break' and not g.chambers and g.clip == 2:
+            k, left = 2, v[:, 1] > 0
+            order = np.argsort(~left, kind='stable')
+            back = np.empty(len(v), int)
+            back[order] = np.arange(len(v))
+            v, nr, uv, tr = v[order], nr[order], uv[order], back[tr]
+            V, N = [v[:left.sum()], v[left.sum():]], [nr[:left.sum()], nr[left.sum():]]
+        else:
+            return [v], [nr], uv, tr
+        self.counts[n] = k
+        gone = [np.repeat(q.mean(0)[None], len(q), 0) for q in V]
+        return [np.vstack([V[i] if i < k - f else gone[i] for i in range(k)]) for f in range(k)], [np.vstack(N)] * k, uv, tr
+
     def gun(self, i, g, surf, st, work, ss=None):
         P, n, code = self.s.prefix, g.name.lower(), letters(self.s) + '0123456789'[i]
         cls = '%s_%s' % (P, g.name)
@@ -808,6 +837,8 @@ class Pk3:
             if part == 'spin' and g.chain:
                 fr, nn = chain_frames(surf[part][0], nr, g.chain)
                 fr = [q + shift for q in fr]
+            if part == 'mag' and g.loading == 'shells':
+                fr, nn, uv, tr = self.rounds(g, n, fr[0], nr, uv, tr)
             hinge = dict(trigger=g.trigger, selector=g.selector).get(part)
             if hinge:
                 fr.append(turned(v, sh(hinge[0]), hinge[1])), nn.append(turned(nr, np.zeros(3), hinge[1]))
@@ -816,11 +847,11 @@ class Pk3:
             if also:
                 v2, n2, uv2, tr2 = surf['held']
                 self.put(also[0][0], [v2 + shift], n2, uv2, tr2, tex)
-            self.show(cls, code + spr, 'ABCD'[:len(fr)], [('%s_%s' % (n, part), [tex])] + also)
+            self.show(cls, code + spr, 'ABCDEFGH'[:len(fr)], [('%s_%s' % (n, part), [tex])] + also)
         if 'stand' in surf:                               # what is only so on the floor (held: what is only so in the hand)
             v2, n2, uv2, tr2 = surf['stand']
             self.put(n + '_stand', [v2 + shift], n2, uv2, tr2, tex)
-        lying = [('%s_%s' % (n, k), [tex]) for k in ('body', 'mag', 'bolt', 'charge', 'trigger', 'selector', 'spin', 'stand') if k in surf]
+        lying = [('%s_%s' % (n, k), [tex]) for k in ('body', 'mag', 'bolt', 'charge', 'trigger', 'selector', 'spin', 'stand') if k in surf and not (k == 'mag' and g.works == 'pump')]
         self.show(cls, code + 'P', 'A', lying, pack.FLOOR)
         # ---- the hands on it: grips of the one hand. Main is the right hand's; support and mag are the left hand's, on the gun
         for h, (table, end) in dict(main=(self.right, ''), support=(self.left, '_off'), mag=(self.left, '_mag')).items():
@@ -907,13 +938,14 @@ class Pk3:
         L += ['doom2s = ",%s,";' % ','.join(ev for ev in needs(g) if any(('/%s_1 ' % ev) in x and ('/%s/' % n) in x for x in self.snd))]
         if g.spin:
             L += ['spinRate = %.2f; spinAt = %s; chambers = %d;' % (g.spin[1], vec(np.array(g.spin[0], float) + self.shift), g.chambers)]
+        L += ['counts = %d;' % self.counts.get(n, 0)]
         has = dict(hasSpin='spin' in surf, hasHeat=bool(g.charge_glow), hasMag='mag' in surf, hasBolt='bolt' in surf, hasRack='charge' in surf, hasTrig='trigger' in surf, hasSel='selector' in surf, hasGlass=bool(g.glass), hasOff='support' in st, hasPull=bool(g.trigger))
         L += [' '.join('%s = %s;' % (k, 'true' if v else 'false') for k, v in has.items()),
               "casingKind = '%s'; magKind = '%s'; puffKind = '%s'; missileKind = '%s';" % (cls + 'Casing' if g.port else 'None', cls + 'Mag' if 'mag' in surf else 'None', g.puff, g.missile or 'None'),
               'flashColor = Color(%d, %d, %d);' % tuple(g.flash_colour)]
         t = open(os.path.join(KIT, 'one.zs')).read()
         for a, b in (('@FIT@', '\n'.join('\t\t' + x for x in L)), ('@N@', g.name), ('@n@', n), ('@TAG@', g.tag), ('@PICKUP@', g.pickup or 'You got the %s!' % g.tag), ('@SLOT@', str(g.slot)),
-                     ('@ORDER@', str(g.order)), ('@OBIT@', "%%o was cut down by %%k's %s." % g.tag), ('@G@', code), ('@REST@', 'A' * max(1, g.tics - 1)), ('@BASE@', dict(saw='SawKind', fist='FistKind').get(g.works, 'Gun')), ('@REPLACES@', ' replaces ' + g.replaces if g.replaces else ''),
+                     ('@ORDER@', str(g.order)), ('@OBIT@', "%%o was cut down by %%k's %s." % g.tag), ('@G@', code), ('@UP@', '' if g.works == 'fist' else '%s/%s/%sup' % (self.p, n, 'x/' if '%s/up' % n in self.fx()['sounds'] else '')), ('@REST@', 'A' * max(1, g.tics - 1)), ('@BASE@', dict(saw='SawKind', fist='FistKind').get(g.works, 'Gun')), ('@REPLACES@', ' replaces ' + g.replaces if g.replaces else ''),
                      ('@AMMO@', '\t\tWeapon.AmmoType "%s";\n\t\tWeapon.AmmoGive %d;\n' % (g.ammo[0], g.give) if g.give else '')):
             t = t.replace(a, b)
         self.zs.append((n + '.zs', t))
@@ -1033,7 +1065,7 @@ class Pk3:
                 'folder names its porter as pechenko_121. They are posed here, and drawn only with RSQ Avatar loaded, in that pack\'s own skin.\n' % self.p) if self.sg else ''
         w('CREDITS.txt', '%s\n\n%s\n\nMade with Forge 2. The gloved hands are RS Avatar\'s FBX hand, posed and painted by it. The reload is the RSQ sets\'.\n%s' % (self.s.title, self.s.credits.strip(), suit))
         for spr in sorted(self.used):
-            for l in 'ABCDEFGH' if spr[-1] in 'UVW' or spr[2:] == 'XG' else 'ABCD':
+            for l in 'ABCDEFGH' if spr[-1] in 'UVWM' or spr[2:] == 'XG' else 'ABCD':
                 open(os.path.join(self.dir, 'sprites', spr + l + '0.png'), 'wb').write(pack.blank())
         pack.zip_up(self.dir, out)
 
@@ -1058,6 +1090,8 @@ def look(g, surf, work, path):
     for i, (e, l, f) in enumerate(S):
         W.paste(view.draw(ms, np.array(e, float), np.array(l, float), (1000, 800), f), (i % 2 * 1000, i // 2 * 800))
     W.save(path)
+    from .keep import keep
+    keep(path)
 
 
 def load_design(path):

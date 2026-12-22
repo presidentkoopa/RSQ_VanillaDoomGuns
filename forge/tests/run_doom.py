@@ -32,7 +32,7 @@ def shoot(a):
     r.hand('R', 0, r.gun()), r.hand('L', 0, (-.45, 1.1, -.1, 30, 0, 0))
     r.do(4, 'right ' + cls), r.do(30, 'spawn F2Meter %d' % (200 + near))
     r.press(70, 'attack', tics)
-    log = r.run('doom', 80 + tics + 40, console='sv_infiniteammo 1; %s_reload 2; %s_spread 1; %s_begin 0; %s_tricks 0; %s_switch 1; %s_bullets %d' % ((p,) * 6 + (fly,)))
+    log = r.run('doom', 80 + tics + 40, console='sv_infiniteammo 1; %s_reload 2; %s_spread 1; %s_begin 0; %s_rate 0; %s_tricks 0; %s_switch 1; %s_bullets %d' % ((p,) * 7 + (fly,)))
     hits = [(int(t), int(d)) for t, d in re.findall(r'^METER (\d+) (\d+)', log, re.M)]
     marks = [(int(t), float(y), float(z)) for t, y, z in re.findall(r'^MARK (\d+) (\S+) (\S+)', log, re.M)]
     return hits, marks

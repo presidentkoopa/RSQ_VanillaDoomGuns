@@ -24,7 +24,7 @@ from scipy import ndimage as nd
 
 from .solids import spline
 
-FONTS = dict(roman=('LiberationSerif-Bold.ttf', 'DejaVuSerif-Bold.ttf'), plain=('LiberationSans-Bold.ttf', 'DejaVuSans-Bold.ttf'), mono=('LiberationMono-Bold.ttf', 'DejaVuSansMono-Bold.ttf'))
+FONTS = dict(roman=('LiberationSerif-Bold.ttf', 'DejaVuSerif-Bold.ttf', 'timesbd.ttf'), plain=('LiberationSans-Bold.ttf', 'DejaVuSans-Bold.ttf', 'arialbd.ttf'), mono=('LiberationMono-Bold.ttf', 'DejaVuSansMono-Bold.ttf', 'courbd.ttf'))
 
 
 def font(kind, size):
@@ -32,9 +32,10 @@ def font(kind, size):
     for n in names:
         if os.path.exists(n):
             return ImageFont.truetype(n, size)
-        for r, _, fs in os.walk('/usr/share/fonts'):
-            if n in fs:
-                return ImageFont.truetype(os.path.join(r, n), size)
+        for top in ('/usr/share/fonts', os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')):
+            for r, _, fs in os.walk(top):
+                if n in fs:
+                    return ImageFont.truetype(os.path.join(r, n), size)
     raise SystemExit('no font ' + ' or '.join(names))
 
 

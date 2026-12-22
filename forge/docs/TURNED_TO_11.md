@@ -184,3 +184,21 @@ So no one style. **Look packs**: a mod's metals, wear, ornament and hands in one
 the parts are shared by all. **Done:** `kit/packs.py`, six to start with. The mods named beside them are a guess at whose look is whose: nobody has read those mods for it yet.
 
 **Next:** the parts bin (screws, grips, barrels, cylinders, sights, ready to reuse); ornament for places; then the Venturous set, its levels read first.
+
+## 2026-12-22, 07:10: "Forge first, no set yet"
+
+Asked which mod gets the first showpiece set, he chose the forge. So, in order: **the parts bin** (`forge2/forged/kit/bin.py`), then **carving for places and for each look pack**
+(`kit/ornament.py`), then things held in the other hand (torch, blade), which nine Venturous weapons and most of the mods need.
+
+## 2026-12-22, 07:27: the mods
+
+> "Blade of Agony. Blood. Bloom. Doom. Heretic. Hexen. Wardusted / IceSpiders / ShadowWarrior / Pirate Doom / Hocus Doom (great fun to be had here w/ gestures), HacX
+> GoldenSouls, Doom64, BWolf, BDoom, Aliens. i recommend i send you each file and you go crazy lookin around and designing parts and decals and textures and shit"
+
+With Venturous and Project Brutality from before. Each file, when it comes: `forge2/scout.py` lays it out, then its own look pack, parts, carving, decals and textures.
+Hocus Doom: gestures.
+
+## 2026-12-22, 08:04: "why are we making weapons?"
+
+He had chosen "Forge first, no set yet", and the session began on an MP40 and four other guns, shared between mods. Both were wrong, and stopped. **Do not start a weapon until he
+says so**, and never share one between mods (`docs/MODS.md`). What the mods were sent for, in his words: "lookin around and designing parts and decals and textures".

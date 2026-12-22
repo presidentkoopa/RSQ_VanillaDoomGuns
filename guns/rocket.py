@@ -18,6 +18,7 @@ X = lambda p: (p - 19.0) * S
 Z = lambda q: (6.5 - q) * S
 P = lambda *a: [(X(p), Z(q)) for p, q in a]
 R = 3.5 * S                                         # the tube
+RD, RC, RB = 6.5, 3.85, 2.12                        # the drum, how far out its chambers are, and their bore
 HW = 5.0                                            # half the receiver
 
 
@@ -28,10 +29,20 @@ def octagon(h, lo, hi, c=1.5):
 def build(s):
     b = 'body'
     # ---- the tube: open behind, where the rocket goes in
-    s.lathe(b, 'steel', [(0, R - .62), (0, R - .12), (.25, R + .02), (13.6, R + .02), (13.6, R - .5)], (X(0), 0, 0), (1, 0, 0), 44, .05)
-    s.lathe(b, 'ink', [(.0, R - .60), (30, R - .60), (30, 0)], (X(0) + .02, 0, 0), (1, 0, 0), 32, 0)
-    s.lathe(b, 'dark', [(0, R + .1), (.2, R + .34), (1.3, R + .34), (1.5, R + .1)], (X(0) + .2, 0, 0), (1, 0, 0), 44, .05)
-    s.lathe(b, 'dark', [(0, R - .1), (0, R + .22), (.7, R + .22), (.7, R - .1)], (X(5.4), 0, 0), (1, 0, 0), 44, .05)
+    s.lathe(b, 'steel', [(0, 0), (0, R + .02), (2.6, R + .02), (2.6, 0)], (X(0) + 11.4, 0, 0), (1, 0, 0), 44, .05)
+    s.lathe(b, 'dark', [(0, 0), (0, RD - .2), (.25, RD + .12), (.9, RD + .12), (1.15, RD - .2), (1.15, 0)], (X(0) + 11.3, 0, 0), (1, 0, 0), 48, .05)
+    # the drawing's silver tube is a drum: five chambers right through it, a rocket in each, and it goes round one a shot
+    drum = s.lathe('spin', 'steel', [(0, 0), (0, RD - .25), (.25, RD), (11.1, RD), (11.1, 0)], (X(0), 0, 0), (1, 0, 0), 60, .06)
+    for k in range(5):
+        a = math.radians(k * 72)
+        y, z = -RC * math.sin(a), RC * math.cos(a)
+        s.cut(drum, s.tool(s.lathe, [(-1, 0), (-1, RB), (10.6, RB), (10.6, 0)], (X(0), y, z), (1, 0, 0), 32))
+        s.lathe('spin', 'ink', [(2.2, 0), (2.2, RB + .03), (10.7, RB + .03), (10.7, 0)], (X(0), y, z), (1, 0, 0), 32, 0)            # black a thumb's width in: a hole, not a dish
+        s.stain((.010, .009, .008), (X(0) + 1.6, y, z), (1.7, RB + .25, RB + .25), .95, 1.2)
+        y, z = -(RD + .75) * math.sin(a + math.pi / 5), (RD + .75) * math.cos(a + math.pi / 5)      # flutes between them
+        s.cut(drum, s.tool(s.lathe, [(2.0, 0), (2.0, 1.3), (9.4, 1.3), (9.4, 0)], (X(0), y, z), (1, 0, 0), 24))
+    s.lathe('spin', 'dark', [(-.55, 0), (-.55, .75), (-.35, .95), (.1, .95), (.1, 0)], (X(0), 0, 0), (1, 0, 0), 24, .05)
+    s.lathe('spin', 'dark', [(0, 0), (0, RD - .1), (.12, RD + .14), (.75, RD + .14), (.87, RD - .1), (.87, 0)], (X(0) + 10.2, 0, 0), (1, 0, 0), 60, .05)
     # ---- the receiver: an eight sided box round it
     across(s, b, 'dark', octagon(HW - .12, Z(11.1), Z(1.85)), X(9.1), X(29), .12)
     across(s, b, 'black', octagon(HW + .12, Z(11.2), Z(1.75)), X(9.1), X(11), .12)
@@ -116,13 +127,18 @@ def build(s):
     # ---- the rocket (ROCKA0): brown, a blunt nose, four fins, a green band of old paint
     t = 'shell'
     c = (X(0), 0, 0)
-    s.lathe(t, 'tan', [(0, 0), (0, 1.9), (.5, 2.5), (1.4, 3.05), (13.5, 3.05), (13.8, 2.75), (14.3, 2.75), (14.6, 3.0), (17.6, 2.45), (19.8, 1.5), (20.9, .85)], c, (1, 0, 0), 30, .06)
-    s.lathe(t, 'steel', [(20.8, .86), (21.6, .7), (22.2, .35), (22.3, 0)], c, (1, 0, 0), 18, .04)
-    s.lathe(t, 'moss', [(9.2, 3.0), (9.2, 3.1), (12.4, 3.1), (12.4, 3.0)], c, (1, 0, 0), 30, .03)
-    s.lathe(t, 'ink', [(-.03, 1.7), (.02, 1.7), (.02, 0)], c, (1, 0, 0), 20, 0)
-    for k in range(4):
-        s.plate(t, 'tan', [(X(0) + .2, 2.6), (X(0) + 4.6, 2.8), (X(0) + 3.2, 3.95), (X(0) + .2, 4.0)], .16, corner=.15, edge=.05)
+    s.lathe(t, 'tan', [(0, 0), (0, 1.35), (.4, 1.7), (1.1, 1.92), (10.4, 1.92), (10.6, 1.72), (11.0, 1.72), (11.2, 1.9), (13.5, 1.55), (15.2, .95), (16.0, .55)], c, (1, 0, 0), 30, .05)
+    s.lathe(t, 'steel', [(15.9, .56), (16.5, .45), (16.95, .22), (17.0, 0)], c, (1, 0, 0), 18, .04)
+    s.lathe(t, 'moss', [(7.0, 0), (7.0, 1.98), (9.4, 1.98), (9.4, 0)], c, (1, 0, 0), 30, .03)
+    s.lathe(t, 'ink', [(-.03, 0), (-.03, 1.0), (.02, 1.0), (.02, 0)], c, (1, 0, 0), 20, 0)
+    for k in range(4):                                                  # fins that lie folded in the chamber
+        s.plate(t, 'tan', [(X(0) + .2, 1.6), (X(0) + 3.6, 1.8), (X(0) + 2.9, 2.08), (X(0) + .2, 2.08)], .16, corner=.08, edge=.04)
         moved(s, turn=((1, 0, 0), k * 90 + 45))
+    # one that is loaded (the kit puts it in every chamber): its tail is what is seen
+    m = (X(0) + .35, 0, RC)
+    s.lathe('mag', 'tan', [(0, 0), (0, 1.35), (.4, 1.7), (1.1, 1.92), (9.6, 1.92), (9.6, 0)], m, (1, 0, 0), 26, .05)
+    s.lathe('mag', 'brass', [(-.12, 0), (-.12, .92), (.05, 1.05), (.05, 0)], m, (1, 0, 0), 20, .03)
+    s.lathe('mag', 'ink', [(-.16, 0), (-.16, .62), (-.05, .62), (-.05, 0)], m, (1, 0, 0), 16, 0)
     s.stain(SOOT, (X(0) + .5, 0, 0), (2.4, 9, 9), .7, 1.4)
     return s
 
@@ -133,10 +149,10 @@ GUN = Gun(
     grips=dict(
         main=Grip(at=(X(15.6), 0, Z(14.2)), up=(.3, 0, 1), ahead=(1, 0, 0), trigger=(X(18.8), 0, Z(13)), slip=(-1.5, 1.8)),
         support=Grip(at=(X(40.5), 0, Z(9.4)), slip=(-1.5, 1.5), **UNDER),
-        mag=Grip(at=(X(0) + 11.2, 0, 0), up=(1, 0, 0), ahead=(0, -.6, .8), hand='L', slip=(-2, 2))),
+        mag=Grip(at=(X(0) + 8.6, 0, 0), up=(1, 0, 0), ahead=(0, -.6, .8), hand='L', slip=(-2, 2))),
     life=dict(blood=[((X(18), 4, Z(5)), (9, 4, 6), .10, .1)], soot=[((X(0), 0, 0), (3, 6, 6), .7)]),
     muzzle=(X(61), 0, 0),
-    trick='ram', loading='shells', clip=5, shells_at_once=1, well=(X(0) + 1, 0, 0), mag_top=(X(0) + 22.3, 0, 0), mag_bottom=(X(0), 0, 0),
+    reloads=False, chambers=5, spin=((X(0), 0, 0), 0), trick='ram', loading='shells', clip=5, shells_at_once=1, well=(X(0) + 1, 0, 0), mag_top=(X(0) + 17.0, 0, 0), mag_bottom=(X(0), 0, 0),
     trigger=((X(18.55), 0, Z(10.8)), 9), modes='auto', tics=20, spread=(.4, .1), kick=(3.2, 3.6),
     sight=(X(14), 0, Z(.2)), flash=1.5, flash_colour=(255, 110, 30), casing={},
     sounds=dict(up='doom:misc/w_pkup'))

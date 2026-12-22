@@ -355,6 +355,48 @@
   ],
   "shotgun/close": [
    "shotgun_close_0.ogg"
+  ],
+  "pistol/up": [
+   "pistol_up_0.ogg"
+  ],
+  "shotgun/up": [
+   "shotgun_up_0.ogg"
+  ],
+  "super/up": [
+   "super_up_0.ogg"
+  ],
+  "chaingun/up": [
+   "chaingun_up_0.ogg"
+  ],
+  "rocket/up": [
+   "rocket_up_0.ogg"
+  ],
+  "plasma/up": [
+   "plasma_up_0.ogg"
+  ],
+  "bfg/up": [
+   "bfg_up_0.ogg"
+  ],
+  "pistol/dry": [
+   "pistol_dry_0.ogg"
+  ],
+  "shotgun/dry": [
+   "shotgun_dry_0.ogg"
+  ],
+  "super/dry": [
+   "super_dry_0.ogg"
+  ],
+  "chaingun/dry": [
+   "chaingun_dry_0.ogg"
+  ],
+  "rocket/dry": [
+   "rocket_dry_0.ogg"
+  ],
+  "plasma/dry": [
+   "plasma_dry_0.ogg"
+  ],
+  "bfg/dry": [
+   "bfg_dry_0.ogg"
   ]
  }
 }

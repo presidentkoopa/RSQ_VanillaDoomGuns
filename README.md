@@ -33,11 +33,13 @@ Every picture here is QuestZDoom itself.
 | Chainsaw | Cuts whatever the bar touches |
 | Pistol | Magazine in the grip, working slide |
 | Shotgun | Shells one at a time, and three ways to pump it |
-| Super shotgun | Breaks open, throws the empties, takes two shells, snaps shut |
+| Super shotgun | Breaks open, throws the empties, two shells slide into the barrels, snaps shut |
 | Chaingun | Ammo box underneath, and a carrying bar for the other hand (the drawing has none: the drum is too fat to hold) |
-| Rocket launcher | Rockets go in the back of the tube |
+| Rocket launcher | A drum of five you can see from behind, one step round a shot. Loading it by hand is off until you turn it on |
 | Plasma rifle | Swap the cell |
 | BFG 9000 | Never reloads, it drinks straight from your cells: 40 a shot. Hold on |
+
+![The rocket launcher's drum, full and with two fired, and two shells in the super shotgun](pictures/loading_ends.jpg)
 
 ## Something for your hands
 
@@ -66,6 +68,8 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 
 | | |
 |---|---|
+| **Guns That Reload** | A switch for each. Pistol, shotgun, super shotgun, chaingun and plasma rifle: on. Rocket launcher: off |
+| **Fire Rate** | Unlocked: as fast as you can pull, and the shotgun as soon as it is pumped. Doom: never faster than in 1993 |
 | **Start With** | Pistol, Pistol and Shotgun, or Every Gun |
 | **Reloading** | By hand, by the button, or **off** for classic Doom. Reload gesture, what grabs ammo, where it comes from, shells per insert, the pump, one-hand action |
 | **Combat** | **Ballistics** (None, Low, Max), bullet spread (steady, or Doom's), **True Bullets**, recoil, instant switch |
@@ -90,20 +94,32 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_Test_4.pk3`](pk3/Vanilla_Doom_VR_Test_4.pk3): load it with your `doom2.wad` or `doom.wad`, and with `RSQ_Avatar.pk3` if you want the body.
+[`pk3/Vanilla_Doom_VR_Test_5.pk3`](pk3/Vanilla_Doom_VR_Test_5.pk3): load it with your `doom2.wad` or `doom.wad`, and with `RSQ_Avatar.pk3` if you want the body.
 This is a test build, so a new game hands you every gun, loaded, and all the ammo you can carry. For a real game set **Start With** to *Pistol*, as Doom does,
 or *Pistol and Shotgun*. The finished set will start with the pistol.
 
 ## Where it stands (2026-12-22)
 
-**Fourth test build.** All of Test 3, and:
+**Fifth test build.** What he found playing Test 4:
+
+| What was wrong in Test 4 | What it was | Test 5 |
+|---|---|---|
+| The empty click | The super shotgun's opening sound, a stand-in on every gun | AKEMPT, from RS_CombatFX |
+| Every gun came up with the same sound | Doom's pickup sound on all of them | A different one each; the pistol has the 9mm slide |
+| The chainsaw stuttered in a body | Doom's short bite, looped | One engine sound that bogs down as it bites |
+| The super shotgun's barrels and the rocket launcher were solid behind | The tool that makes tubes closes their ends | Holes cut right in, whole shells and rockets in them |
+| Shells were hard to get in, and just vanished | Only the tip of the shell counted | Any part of it counts, and it slides in |
+| Alt fire opened the super shotgun | It was made to | It does nothing now |
+| The pistol and shotgun could not keep up with a finger | Doom's own fire rate | Unlocked, with a switch back |
+
+Test 4 added:
 
 - **Fingers that move.** Your free hand opens, closes and points as one hand, instead of swapping between fixed poses. If it looks wrong in the headset, Test 3 is
   still in `pk3/`.
 - **Changing guns looks right.** A gun goes down with your hand still on it. It used to sink on its own.
 - **Start With** has three choices: Pistol, Pistol and Shotgun, Every Gun.
 
-Test 3 was for this: the second build was the first to be worn in a headset (PC, Virtual Desktop), and that found what the robot had not:
+Before that: the second build was the first to be worn in a headset (PC, Virtual Desktop), and that found what the robot had not:
 
 | What was wrong in Test 2 | What it was | Test 3 |
 |---|---|---|
@@ -116,7 +132,7 @@ Test 3 was for this: the second build was the first to be worn in a headset (PC,
 
 The robot now also plays a new game with nothing given to it, and measures every moving part from the side. Test 2 fails both.
 
-Not known yet, because only a headset can tell: Tests 3 and 4 themselves, how the new sounds feel, and the frame rate at Max.
+Not known yet, because only a headset can tell: Test 5 itself, how the new sounds feel, and the frame rate at Max.
 
 Next: **two pistols**, one in each hand, each aiming, firing and reloading on its own.
 

@@ -5,7 +5,7 @@ For an agent handed an image of a gun. Follow it in order. `examples/uac_rifle.p
 ## Setting up (once)
 
 `bash setup.sh ~/forge2 && source ~/forge2/env.sh`. That gets Blender's Python (`$F2PY`), the test rig (QuestZDoom 17.3) and Freedoom to play
-in. Put a `doom2.wad` in the same folder to use that instead; never commit it.
+in. Put a `doom2.wad` in the same folder to use that instead.
 
 Tests run on this machine only. Never start the game on the owner's PC without asking.
 

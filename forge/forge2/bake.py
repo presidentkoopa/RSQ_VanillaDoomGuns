@@ -8,6 +8,7 @@ detail (colour, pores, creases, nails, veins) never changes with the pose, so it
     run([Job(surfaces, solid, up, out)], game_hand)          (Blender's Python)
 """
 import os
+import tempfile
 import sys
 from dataclasses import dataclass
 
@@ -68,7 +69,7 @@ PAINT = 'paint 2'            # change this when a hand should be painted again t
 def skin_detail(gh, size):
     """The skin itself, linear colour, before any light."""
     from scipy import ndimage as nd
-    path = os.path.join('/tmp', 'forge2_skin2_%s_%g_%d.npy' % (gh.style, gh.hand.long, size))
+    path = os.path.join(tempfile.gettempdir(), 'forge2_skin2_%s_%g_%d.npy' % (gh.style, gh.hand.long, size))
     if os.path.exists(path):
         return np.load(path)
     sys.path.insert(0, os.path.join(ROOT, 'examples', 'detailed_hand'))

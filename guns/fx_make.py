@@ -108,6 +108,10 @@ SOUNDS = {
     'chaingun/magout': (g(S + 'chaingun/magout/*'), .5, .85), 'chaingun/magin': (g(S + 'chaingun/magin/*'), .7, .85), 'chaingun/spinup': (g(S + 'chaingun/spinup/MGSPINU*'), .9, .7), 'chaingun/spindown': (g(S + 'chaingun/stop/CHAINSTO_2*'), 1.7, .7),
     'shotgun/magin': (g(S + 'shotgun/load/SHTLOAD?_2*'), .4, .8), 'super/magin': (g(S + 'breakaction/magin/CLIPINQS*'), .4, .85), 'super/rack': (g(S + 'breakaction/open/SSGOPEN2*'), .6, .85), 'super/close': (g(S + 'breakaction/close/SSGCLOSE*'), .8, .9),
     'plasma/magout': (g(S + 'plasma/magout/CELLOUT*'), .5, .8), 'plasma/magin': (g(S + 'plasma/magin/CLKICKIN*'), .6, .85), 'rocket/magin': (g(S + 'launcher/load/5OCKLOADs*'), .6, .85),
+    # drawn, and pulled on nothing: his choice (2026-12-22), a different one for each gun
+    'pistol/up': (g(S + 'pistol/cycle/9mmslide*'), .5, .8), 'shotgun/up': (g(S + 'shotgun/draw/STGNDRAW*'), .75, .8), 'super/up': (g(S + 'breakaction/draw/SSGDRAW*'), .65, .8), 'chaingun/up': (g(S + 'chaingun/draw/CHGNDRAW*'), .7, .8),
+    'rocket/up': (g(S + 'launcher/draw/RLANDRAW.ogg'), .55, .8), 'plasma/up': (g(S + 'plasma/draw/PLSDRAW.ogg'), 1.2, .75), 'bfg/up': (g(S + 'bfg/draw/BFGDRAW*'), .5, .85),
+    **{n + '/dry': (g(S + 'shared/dry/AKEMPT*'), .1, .7) for n in ('pistol', 'shotgun', 'super', 'chaingun', 'rocket', 'plasma', 'bfg')},
     'hit/stone': (g(T + 'impact_concrete/*'), .8, .75), 'hit/metal': (g(T + 'impact_pipe/*'), .9, .75), 'hit/electric': (g(T + 'impact_electric/*'), 1.0, .7), 'hit/glass': (g(T + 'glass/*'), 1.2, .7),
     'whine': (g(T + 'ricochet/*'), 1.4, .6),
     'case_small': (g(T + 'casing_small/*'), .8, .55), 'case_medium': (g(T + 'casing_medium/*'), .8, .55), 'case_shell': (g(T + 'casing_shell/*'), .8, .6),

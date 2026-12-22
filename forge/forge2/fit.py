@@ -147,6 +147,8 @@ def picture(gun, surf, out, made, report):
     for i, (ok, what) in enumerate(report):
         d.text((10 + 560 * (i % 3), 470 + 22 * (i // 3)), ('ok    ' if ok else 'FAIL  ') + what, fill=(150, 220, 150) if ok else (255, 120, 110))
     sheet.save(os.path.join(out, gun.name + '_check.png'))
+    from .keep import keep
+    keep(os.path.join(out, gun.name + '_check.png'))
 
 
 def main():

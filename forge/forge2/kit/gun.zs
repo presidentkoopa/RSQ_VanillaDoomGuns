@@ -14,7 +14,7 @@ class @P@_Gun : Weapon abstract
 	const POUCH_MIN = 20.0; const ENTER_SIDE = 3.5; const ENTER_BELOW = 6.0; const ENTER_ANGLE = 35.0; const LEAVE_BELOW = 9.0;
 	const SEAT = 0.6; const GRAB = 7.0; const GRAB_PUMP = 11.0; const LEAVE_HANDLE = 12.0; const RACKED = 0.85; const SPRING = 4.0; const DROP_CM = 24.0; const PULL_CM = 5.5; const SNAP_CM = 3.2; const TOSS_CM = 4.0; const TOSS_DEG = 52.0; const AIR = 9.0;
 	const TOSS_UP = 1; const TOSS_HELD = 2; const TOSS_BACK = 3;
-	const PORT_NEAR = 5.0; const PORT_AWAY = 9.0;
+	const PORT_NEAR = 6.0; const PORT_AWAY = 8.0;
 	const MAGAZINE = 0; const SHELLS = 1; const BELT = 2;    // loading
 	const HANDLE = 0; const SLIDE = 1; const PUMP = 2; const BREAKS = 3; // works
 	const SINGLE = 1; const FULLAUTO = 2; const SELECTOR = 3;// modes
@@ -38,6 +38,7 @@ class @P@_Gun : Weapon abstract
 	int rounds, empties; bool chamber, magIn, full, loaded, spent, locked;
 	int phase, clock;                // clock: the rounds in the magazine (or the shells) in the hand, or tics
 	double magOut, magWas, rack, rackWas, bolt, boltWas, kick, kickWas, grabAt;
+	int sinceShot, counts; double slideIn, slideWas;               // counts: how many rounds its model can show, one by one
 	bool racking, pulled, wasOff, wasRel, away, braced, exact, classic, wantLoad, opened, wasAlt, wasOn;
 	int snap;          // a pump worked with one hand
 	int tossing, tossClock; double toss, tossWas;   // thrown up and caught by the pump: 0 in the grip, 1 hanging by it
@@ -81,7 +82,7 @@ class @P@_Gun : Weapon abstract
 	void Fill(int most = 99999) { int n = Take(min(clipSize, most)); magIn = true; chamber = works != BREAKS && n > 0; rounds = works == BREAKS ? n : max(0, n - 1); }
 	void TopUp() { if (phase == IDLE && magIn) { rounds = works == BREAKS ? clipSize : clipSize - 1; chamber = works != BREAKS; } }
 	bool WantsAmmo() { return works == BREAKS ? rounds < clipSize : rounds < clipSize - 1 || !chamber; }
-	bool CanShoot() { return tossing ? false : Direct() ? Any() && !spent && cycle == 0 && rack == 0 : works == BREAKS ? rounds >= max(1, perShot) && rack == 0 : chamber && rack < 0.5; }
+	bool CanShoot() { return tossing ? false : Direct() ? Any() && !spent && cycle == 0 && rack == 0 : works == BREAKS ? rounds >= max(1, perShot) && rack == 0 : chamber && rack < (works == PUMP ? rackCm * 0.3 : 0.5); }      // (a pump may fire the moment it has fed, not only when the hand has it pushed fully home)
 	// no loading at all: it shoots from what you carry, as Doom does
 	bool Direct() { return loading == BELT || classic; }
 	void SetDirect(bool on)
@@ -121,7 +122,7 @@ class @P@_Gun : Weapon abstract
 	void Say(PlayerPawn p, String what, double vol = 1) { Sound s = Heard(what); p.A_StartSound(s, CHAN_AUTO, 0, vol); }
 	// the first Doom has no super shotgun and none of its sounds: there the set's own are heard
 	static clearscope bool Doom1() { return Wads.CheckNumForName("DSDBOPN", Wads.ns_sounds) < 0; }
-	clearscope bool Louder(String what) { return loud.IndexOf("," .. what .. ",") >= 0 && owner && @P@_At.Opt(PlayerPawn(owner), "ballistics", 2) > 0; }
+	clearscope bool Louder(String what) { return loud.IndexOf("," .. what .. ",") >= 0 && owner && (what != "fire" || @P@_At.Opt(PlayerPawn(owner), "ballistics", 2) > 0); }
 	clearscope String Heard(String what) { return Louder(what) ? snd .. "x/" .. what : snd .. what .. (doom2s.IndexOf("," .. what .. ",") >= 0 && Doom1() ? "_1" : ""); }
 
 	// ---- every tic in the hand
@@ -141,7 +142,8 @@ class @P@_Gun : Weapon abstract
 		wantLoad = false;
 		wasOff = off; wasRel = rel;
 		if (modes == SINGLE) full = classic;                 // with no reloading a held trigger goes on shooting, as in Doom
-		int how = @P@_At.Opt(p, "reload", 0);                // 0 by hand, 1 the button does it, 2 none
+		int how = @P@_At.Opt(p, "rl_" .. grip, 1) ? @P@_At.Opt(p, "reload", 0) : 2;      // 0 by hand, 1 the button does it, 2 none; each gun has its own switch
+		slideWas = slideIn; slideIn = max(0, slideIn - 0.2);
 		SetDirect(how == 2);
 		recoil = @P@_At.OptF(p, "recoil", 1); assist = clamp(@P@_At.OptF(p, "assist", 1.5), 0.5, 3.0);
 		bool both = fh && @P@_At.Good(p, 0) && @P@_At.Good(p, 1), byHand = both && (how == 0 || loading == BELT);
@@ -230,7 +232,7 @@ class @P@_Gun : Weapon abstract
 			if (rack > rackCm * RACKED && !pulled) { pulled = true; Say(p, "rack"); @P@_At.Buzz(p, 1, 0.8, 3); Eject(p); }
 			if (works == PUMP && rack < rackCm * 0.25 && pulled) { pulled = false; Feed1(); Say(p, "close", 0.9); @P@_At.Buzz(p, 1, 0.8, 3); }
 		}
-		else if (works == BREAKS) Hinge(p, byHand, press, relPress || ((b & BT_ALTATTACK) && !wasAlt), hand);
+		else if (works == BREAKS) Hinge(p, byHand, press, relPress || (chambers > 0 && (b & BT_ALTATTACK) && !wasAlt), hand)      /* alt fire opens a revolver, and no other gun */;
 		else if (tossing) InTheAir(p);
 		else if (classic && works == PUMP)
 		{
@@ -340,14 +342,13 @@ class @P@_Gun : Weapon abstract
 			{
 				clock = Take(clipSize - rounds);
 				if (clock > 0) { phase = CARRY; Say(p, "magup", 0.8); @P@_At.Buzz(p, 1, 0.4, 2); }
-				else Say(p, "dry", 0.6);
 			}
 			break;
 		case CARRY:
 			if (!byHand || !off || !opened) { GiveBack(clock); clock = 0; phase = IDLE; break; }
-			if ((@P@_At.InGun(p, @P@_At.At(p, 1, heldTopAt)) - Swung(wellAt)).Length() < PORT_NEAR * assist)
+			if (HeldNear(p, Swung(wellAt)) < PORT_NEAR * assist)
 			{
-				rounds += clock; clock = 0; phase = IDLE;
+				slideIn = slideWas = 1; rounds += clock; clock = 0; phase = IDLE;
 				Say(p, "magin"); @P@_At.Buzz(p, 1, 0.9, 3); @P@_At.Buzz(p, 0, 0.4, 2);
 			}
 			break;
@@ -388,7 +389,6 @@ class @P@_Gun : Weapon abstract
 			{
 				clock = Take(clipSize);
 				if (clock > 0) { phase = CARRY; Say(p, "magup", 0.8); @P@_At.Buzz(p, 1, 0.5, 3); }
-				else Say(p, "dry", 0.6);
 			}
 			else if (relPress && Any()) { phase = BYSELF; clock = 6; }
 			break;
@@ -429,12 +429,12 @@ class @P@_Gun : Weapon abstract
 		if (justIn > 0)
 		{
 			justIn--;
-			if (trick == 'ram' && Fun(p) && shove > RAM_CM && (hand - wellAt).Length() < 36 && rounds < clipSize && (phase == IDLE || phase == CARRY))      // rammed, straight in: the rest go in behind it
+			if (trick == 'ram' && Fun(p) && shove > RAM_CM && (hand - wellAt).Length() < 36 && rounds < Cap() && (phase == IDLE || phase == CARRY))      // rammed, straight in: the rest go in behind it
 			{
-				int more = phase == CARRY ? min(clock, clipSize - rounds) : 0;
+				int more = phase == CARRY ? min(clock, Cap() - rounds) : 0;
 				rounds += more;
 				if (phase == CARRY) { GiveBack(clock - more); clock = 0; phase = IDLE; }
-				rounds += Take(clipSize - rounds);
+				rounds += Take(Cap() - rounds);
 				justIn = 0; tricks++;
 				Say(p, "clang", 0.9); @P@_At.Buzz(p, 0, 1.0, 4); kick = max(kick, 0.25);
 			}
@@ -442,23 +442,22 @@ class @P@_Gun : Weapon abstract
 		switch (phase)
 		{
 		case IDLE:
-			if (relPress && (rounds < clipSize || !chamber) && Any()) { phase = BYSELF; clock = 0; }
-			else if (byHand && press && !racking && rounds < clipSize && AtPouch(p, hand))
+			if (relPress && (rounds < Cap() || !chamber) && Any()) { phase = BYSELF; clock = 0; }
+			else if (byHand && press && !racking && rounds < Cap() && AtPouch(p, hand))
 			{
-				clock = Take(min(grabs * clamp(@P@_At.Opt(p, "shells", 1), 1, 4), clipSize - rounds));
+				clock = Take(min(grabs * clamp(@P@_At.Opt(p, "shells", 1), 1, 4), Cap() - rounds));
 				if (clock > 0) { phase = CARRY; away = true; Say(p, "magup", 0.8); @P@_At.Buzz(p, 1, 0.4, 2); }
-				else Say(p, "dry", 0.6);
 			}
 			break;
 		case CARRY:
 		{
-			if (!byHand || !off || rounds >= clipSize) { GiveBack(clock); clock = 0; phase = IDLE; break; }
-			double near = (@P@_At.InGun(p, @P@_At.At(p, 1, heldTopAt)) - wellAt).Length();
-			if (near > PORT_AWAY * max(1, assist)) away = true;
+			if (!byHand || !off || rounds >= Cap()) { GiveBack(clock); clock = 0; phase = IDLE; break; }
+			double near = HeldNear(p, wellAt);
+			if (near > PORT_AWAY * assist) away = true;
 			else if (near < PORT_NEAR * assist && away)
 			{
-				int put = min(clock, clipSize - rounds, clamp(@P@_At.Opt(p, "shells", 1), 1, 4));
-				away = false; rounds += put; clock -= put;
+				int put = min(clock, Cap() - rounds, clamp(@P@_At.Opt(p, "shells", 1), 1, 4));
+				away = false; rounds += put; clock -= put; slideIn = slideWas = 1;
 				justIn = 5;
 				if (!hasRack) Feed1();
 				Say(p, "magin"); @P@_At.Buzz(p, 1, 0.8, 3); @P@_At.Buzz(p, 0, 0.3, 2);
@@ -473,7 +472,7 @@ class @P@_Gun : Weapon abstract
 				if ((p.player.cmd.buttons & BT_ATTACK) && rounds > 0) clock = 31;
 				else if (clock >= 12)
 				{
-					if (rounds < clipSize && Any()) { rounds += Take(1); if (!hasRack) Feed1(); Say(p, "magin"); clock = 0; }
+					if (rounds < Cap() && Any()) { rounds += Take(1); if (!hasRack) Feed1(); Say(p, "magin"); clock = 0; }
 					else clock = 31;
 				}
 			}
@@ -522,6 +521,18 @@ class @P@_Gun : Weapon abstract
 		Say(p, "magin"); Say(p, "magslap", 0.7);
 		@P@_At.Buzz(p, 1, 1.0, 4); @P@_At.Buzz(p, 0, 0.6, 3);
 	}
+	// how near what the free hand holds is to a place on the gun: any of it, not only its tip (cm)
+	double HeldNear(PlayerPawn p, Vector3 to)
+	{
+		Vector3 a = @P@_At.InGun(p, @P@_At.At(p, 1, heldTopAt)), d = @P@_At.InGun(p, @P@_At.At(p, 1, heldTopAt - heldAxis * 6)) - a;
+		return (a + d * clamp(((to - a) dot d) / max(0.01, d dot d), 0, 1) - to).Length();
+	}
+	int Cap() { return chambers > 0 && works != BREAKS && chamber ? clipSize - 1 : clipSize; }      // a drum's round to be fired is one of its own
+	int Shown()                                             // how many of its rounds can be seen in it
+	{
+		if (works == BREAKS) return spent ? clipSize : Direct() ? min(clipSize, Endless() ? clipSize : Spare()) : rounds;
+		return min(clipSize, Direct() ? (Endless() ? clipSize : Spare()) : rounds + chamber);
+	}
 	void Feed1() { if (!chamber && magIn && rounds > 0) { chamber = true; rounds--; } }
 	// racked: the empty case, or the live round that was in it, flies out
 	void Eject(PlayerPawn p)
@@ -566,7 +577,7 @@ class @P@_Gun : Weapon abstract
 		bool ready = w.CanShoot();
 		if (!ready) { w.Say(p, "dry"); @P@_At.Buzz(p, 0, 0.2, 1); player.SetPsprite(PSP_WEAPON, w.FindState("Dry")); return; }
 		bool first = !player.refire;
-		w.building = 0; w.fumes = 150; w.twirl = 0; w.twirlWas = 0;
+		w.sinceShot = 0; w.building = 0; w.fumes = 150; w.twirl = 0; w.twirlWas = 0;
 		if (w.Direct()) { w.Take(max(1, w.perShot)); if (w.works == PUMP || (w.works == BREAKS && w.chambers == 0)) w.spent = true; }
 		else if (w.works == BREAKS) { w.rounds -= max(1, w.perShot); w.empties += max(1, w.perShot); w.spent = true; }
 		else
@@ -638,6 +649,17 @@ class @P@_Gun : Weapon abstract
 		if (air) air.Fill(PlayerPawn(self), w, min(1.0, double(w.building) / max(1, w.chargeTics)));
 		if (w.building % 5 == 0) @P@_At.Buzz(PlayerPawn(self), 0, 0.15 + 0.5 * w.building / max(1, w.chargeTics), 5);
 		if (w.building > w.chargeTics) player.SetPsprite(PSP_WEAPON, w.FindState("Shoot"));
+	}
+	// After a shot. Fire rate unlocked: let go of the trigger and the gun is ready at once, so it shoots as fast as he pulls, and a pump gun as soon
+	// as it is pumped. Held down, or with the rate left to Doom, it waits its tics out.
+	action void A_Rest()
+	{
+		let w = invoker; let p = PlayerPawn(self);
+		A_Tend();
+		if (++w.sinceShot < 2 || w.modes != SINGLE || !@P@_At.Opt(p, "rate", 1) || (w.Direct() && (w.works == PUMP || w.works == BREAKS))) return;
+		if (player.cmd.buttons & BT_ATTACK) return;
+		player.refire = 0;
+		player.SetPsprite(PSP_WEAPON, w.FindState("Ready"));
 	}
 	action void A_Up() { A_Raise(@P@_At.Opt(PlayerPawn(self), "switch", 0) ? 200 : 18); A_Tend(); }
 	// Put away whole, with the hand that holds it and all that is on it (it sank bare, its hand and magazine gone from the first tic). All of it goes
@@ -715,7 +737,9 @@ class @P@_Gun : Weapon abstract
 		let right = suit ? null : @P@_Hand.Of(p, "@P@_HandRight"), left = suit ? null : @P@_Hand.Of(p, "@P@_HandLeft");
 		if (right) { right.Hold(grip, sq && hasPull ? 1 : 0); Layer(p, L_HAND, "Show", true, -1, right); }
 		else { Layer(p, L_HAND, "PartHand", true, sq ? 1 : 0); Wear(p, L_HAND, "U", (sq ? 1 : 0) + blue); }
-		Layer(p, L_MAG, "PartMag", hasMag && (works == BREAKS ? rounds > 0 || spent : magIn));
+		bool slides = works == PUMP && loading == SHELLS;       // a pump gun's is the shell on its way in
+		int see = counts > 0 ? Shown() : 0;
+		Layer(p, L_MAG, "PartMag", hasMag && (counts > 0 ? see > 0 : slides ? slideIn > 0 : works == BREAKS ? rounds > 0 || spent : magIn), counts > 0 ? clamp(counts - see, 0, counts - 1) : -1);
 		Layer(p, L_BOLT, "PartBolt", hasBolt);
 		Layer(p, L_RACK, "PartRack", hasRack);
 		Layer(p, L_TRIG, "PartTrigger", hasTrig, sq ? 1 : 0);
@@ -764,6 +788,7 @@ class @P@_Gun : Weapon abstract
 		if (layer == L_MAG || (layer == L_OFF && (phase == OUTHAND || phase == INSERT)))
 		{
 			double o = magWas + (magOut - magWas) * f;
+			if (layer == L_MAG && chambers == 0) o += 7 * (slideWas + (slideIn - slideWas) * f);      // shells slide in
 			t += (magWay.y * o, magWay.z * o, -magWay.x * o);
 		}
 		if (works == BREAKS)
@@ -793,7 +818,7 @@ class @P@_Gun : Weapon abstract
 			t.z -= ra * e;                                       // the hand has the pump, so it is the gun that moves
 			r.y += a;
 		}
-		if (layer == L_SPIN && SpinFrame() < 0) { [t, r] = Round(t, r, f, twirl != 0 ? Pin(trigAt) : Pivot()); }
+		if (Rolls(layer) || (layer == L_SPIN && SpinFrame() < 0)) { [t, r] = Round(t, r, f, twirl != 0 ? Pin(trigAt) : Pivot()); }
 		return t, r;
 	}
 	// a revolver's cylinder and the rounds in it

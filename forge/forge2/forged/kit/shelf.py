@@ -129,20 +129,22 @@ def on_board(m,box,how='side',axis=(0,0),reach=None):
         dy,dz=m.math('SUBTRACT',sp[1],axis[0]),m.math('SUBTRACT',sp[2],axis[1]);u=sp[0];v=m.add(m.math('DIVIDE',m.math('ARCTAN2',dy,dz),2*math.pi),.5)
         rad=m.math('SQRT',m.add(m.mul(dy,dy),m.mul(dz,dz)));face=m.mul(m.rng(rad,(reach or 0),(reach or 0)+.04),1.0);z0,z1=0.0,1.0
     m.L(m.rng(u,x0,x1),cm.inputs[0]);m.L(m.rng(v,z0,z1),cm.inputs[1]);return cm.outputs[0],(m.rng(face,.35,.60) if how!='round' else face)
-def engraved(m,pic,box,how='side',axis=(0,0),reach=None,stand=.014,proud=(.62,.60,.56),polish=.55,ground=(.010,.009,.008),gold=(1.0,.62,.20),wake=None,power=3.6):
+def engraved(m,pic,box,how='side',axis=(0,0),reach=None,stand=.014,proud=(.62,.60,.56),polish=.55,ground=(.010,.009,.008),gold=(1.0,.62,.20),wake=None,power=3.6,paint=False):
     """Ornament cut into a material that is already made (m: the M it was made with). pic: the board's name (ornament.Board.save).
     proud, polish: the colour the raised work is rubbed to and how far; ground: what lies sunk; gold: the inlay's metal, or its colour asleep
-    if it wakes (wake=a colour of light). stand: how far it stands up, cm. Call it once a side."""
+    if it wakes (wake=a colour of light). stand: how far it stands up, cm. Call it once a side.
+    proud='own': the raised work is the material's own colour, rubbed lighter (stone, gold, wood). paint: the inlay is paint, not metal, and lies flat."""
     uv,face=on_board(m,box,how,axis,reach);r_,g_,c_=[m.mul(v,face) for v in im(m,uv,pic+'_1.png')];i_=m.mul(im(m,uv,pic+'_2.png')[0],face);p=m.bs.inputs
     def was(k):
         i=p[k]
         if i.is_linked:return i.links[0].from_socket
         v=i.default_value;return tuple(v)[:3] if hasattr(v,'__len__') else v
     wear=m.rng(m.noise(1.1,5,.6),.30,.70,.55,1.0);rub=m.mul(m.mul(r_,polish),wear);dirt=m.most(m.mul(g_,.93),m.mul(c_,.80))
+    if proud=='own':proud=m.mix(.30,was('Base Color'),(.90,.82,.66))
     col=m.mix(rub,was('Base Color'),proud);col=m.mix(dirt,col,ground);col=m.mix(i_,col,lerp(gold,tuple(x*.2 for x in wake),g1) if wake else gold)
-    met,rgh=was('Metallic'),was('Roughness');met=m.add(m.mul(met,m.inv(m.mul(dirt,.75))),0.0);met=m.most(met,i_)
-    rgh=m.add(m.mul(rgh,m.inv(rub)),m.mul(rub,.20));rgh=m.add(m.mul(rgh,m.inv(m.most(dirt,i_))),m.add(m.mul(dirt,.78),m.mul(m.math('SUBTRACT',i_,dirt,cl=True),.22)))
-    h=m.math('SUBTRACT',m.add(m.mul(r_,.9),m.mul(i_,.25)),m.add(m.mul(g_,.9),m.mul(c_,.55)));nrm=p['Normal'].links[0].from_socket if p['Normal'].is_linked else None
+    met,rgh=was('Metallic'),was('Roughness');met=m.add(m.mul(met,m.inv(m.mul(dirt,.75))),0.0);met=m.mul(met,m.inv(i_)) if paint else m.most(met,i_)
+    rgh=m.add(m.mul(rgh,m.inv(rub)),m.mul(rub,.20));rgh=m.add(m.mul(rgh,m.inv(m.most(dirt,i_))),m.add(m.mul(dirt,.78),m.mul(m.math('SUBTRACT',i_,dirt,cl=True),.50 if paint else .22)))
+    h=m.math('SUBTRACT',m.add(m.mul(r_,.9),m.mul(i_,.04 if paint else .25)),m.add(m.mul(g_,.9),m.mul(c_,.55)));nrm=p['Normal'].links[0].from_socket if p['Normal'].is_linked else None
     m.set(Base_Color=col,Metallic=met,Roughness=rgh,Normal=m.bump(h,1.0,stand,nrm))
     if wake:m.set(Emission_Color=wake,Emission_Strength=m.mul(i_,power*glow))
     return m
@@ -255,3 +257,8 @@ def bone(h):                                                            # old bo
 @material
 def copper(h):                                                          # worn copper, darkened, pink where it is rubbed
     a=h.noise(2.4,7,.62);c=h.mix(h.rng(a,.3,.7),(.20,.062,.026),(.43,.155,.072));_finish(h,c,1.0,h.rng(a,.3,.7,.24,.40),h.bump(a,.08,.01),(.93,.52,.36),.8,(.016,.012,.008))
+LIB.update(blue_paint=lambda:painted('blue_paint',(.022,.075,.290),primer=(.09,.10,.11)),purple_paint=lambda:painted('purple_paint',(.120,.020,.290),primer=(.09,.10,.11)),teal_paint=lambda:painted('teal_paint',(.010,.300,.330),primer=(.09,.10,.11)),night_steel=lambda:painted('night_steel',(.040,.048,.085),(.022,.026,.050),primer=(.10,.105,.13),gloss=.34))
+@material
+def lacquer(h):                                                         # deep red over black, many coats, rubbed through to the black and then the wood at its edges. It does not light up (red_lacquer does)
+    a=h.noise(1.6,6,.6);c=h.mix(h.rng(a,.3,.7),(.150,.006,.004),(.300,.016,.008));w=worn(h);c=h.mix(h.rng(w,.15,.45),c,(.012,.008,.007));c=h.mix(h.rng(w,.60,.85),c,(.26,.13,.055));g=grime(h);c=h.mix(h.mul(g,.8),c,(.010,.004,.003))
+    h.set(Base_Color=c,Metallic=0.0,Roughness=h.add(.20,h.mul(g,.4)),Normal=h.bump(a,.03,.01),Coat_Weight=.8,Coat_Roughness=.06)

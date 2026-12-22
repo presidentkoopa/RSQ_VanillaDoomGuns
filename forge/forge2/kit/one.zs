@@ -6,7 +6,7 @@ class @P@_@N@ : @P@_@BASE@@REPLACES@
 		Tag "@TAG@";
 		Inventory.PickupMessage "@PICKUP@";
 		Inventory.PickupSound "@p@/@n@/up";
-		Weapon.UpSound "@p@/@n@/up";
+		Weapon.UpSound "@UP@";
 		Weapon.SlotNumber @SLOT@;
 		Weapon.SelectionOrder @ORDER@;
 @AMMO@		Obituary "@OBIT@";
@@ -38,7 +38,7 @@ class @P@_@N@ : @P@_@BASE@@REPLACES@
 		Loop;
 	Shoot:
 		@G@G A 1 { A_Shoot(); A_Tend(); }
-		@G@G @REST@ 1 A_Tend();
+		@G@G @REST@ 1 A_Rest();
 		TNT1 A 0 { if (invoker.full) A_ReFire(); }           // still held: on to Hold, which fires again
 		TNT1 A 0 A_JumpIf(invoker.full, "Ready");             // let go
 		Goto Wait1;

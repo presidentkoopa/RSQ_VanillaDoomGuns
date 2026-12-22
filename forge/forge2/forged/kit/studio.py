@@ -236,6 +236,10 @@ def run(args):
     f,dev=bake() if BAKE else picture()
     json.dump(dict(marks(W_,A),made=time.strftime('%Y-%m-%d %H:%M'),parts=sha(W_+'parts.npz'),on=dev,seconds=round(time.time()-t0,1)),open(f+'.json','w'))
     print('STUDIO done',shot,A.get('out'),round(time.time()-t0,1),'s on',dev,flush=True)
+    if shot!='bake' and A.get('keep')!='0':                              # every picture is kept for him (forge2/keep.py); sent to his PC alone, it has no such file and says so
+        try:
+            sys.path.insert(0,os.path.abspath(os.path.join(KIT,'..','..','..')));from forge2.keep import keep;keep(f,os.path.basename(os.path.normpath(W_))+' '+shot)
+        except Exception as e:print('KEEP',repr(e),flush=True)
 
 def main(argv):
     """Runs every line; a line that fails says why and the rest still run. Returns how many failed."""

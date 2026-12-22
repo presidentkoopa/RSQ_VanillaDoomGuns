@@ -155,4 +155,6 @@ def sheet(frames, path, cols=4, size=480, pick=None):
         ImageDraw.Draw(im).text((6, 6), str(i), fill=(255, 255, 0))
         W.paste(im, (k % cols * size, k // cols * size))
     W.save(path)
+    from .keep import keep
+    keep(path)
     return n

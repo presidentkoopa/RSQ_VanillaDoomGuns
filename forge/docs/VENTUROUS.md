@@ -12,6 +12,13 @@
 - `kit/ornament.py` has Victorian scroll, letters, roses, crosses and chequering. The set needs more words than those: temple carving, glyphs,
   serpents, maps, whatever its places give.
 
+## His answers (2026-12-22, 07:10)
+
+- **Not started yet, on purpose**: "Forge first, no set yet". The parts bin and the carving come before any set.
+- **The six with no side view** (MG42, Thompson, Macuahuitl, dynamite, spade, flare pistol): work from **the real thing**, matched to the mod's own angled pictures.
+- **Torch, machete, sword in the other hand: separate things you grab.** Draw it from the body, swing or throw it, use it with any gun. Not fixed pairs.
+- **The Yeti claw: over the glove.** The same hand underneath, fur and claws strapped on top.
+
 For the agent taking this on. Written 2026-12-21. The owner is presidentkoopa: he makes Doom VR mods and directs; he is not an engineer.
 
 His words, 2026-12-21: "get me a handoff for Veturos and the Forge so i can get weapons for it please".
@@ -29,9 +36,6 @@ after Venturous. Venturous has 40 weapons in the game and 7 cut ones. Nothing ha
 On his PC: `D:\SteamLibrary\steamapps\Common\DooM VR\Venturous_1.7.2.pk3`, 712,709,150 bytes. The same folder holds it as
 `Venturous_1.7.2.7z.001`, `.002`, `.003`. Ask for that folder **read-only** and stage the three 7z parts (the pk3 is over the size of one
 staged file). `pip install py7zr`, extract, and you have the pk3. It is a zip: read it with Python's `zipfile`.
-
-Never commit the pk3 or anything out of it: no sprite, no sound, no line of its scripts. Pictures that show its sprites next to your guns
-go to him as files, not into the repo.
 
 In the same folder: `___Sourceport` (IWADs, `qzdoom-15-6-Windows-64bit`, `qzdoom-16-RC1-Windows-64bit`, `xr`), `__Games` (other mods).
 A subfolder is named "not relevant for claude project": leave it alone.
@@ -76,7 +80,7 @@ Each weapon has up to three kinds. To find one, match the name at the start of t
 - **Held frames**: `SPRITES/_Weapons/<weapon>`, the view from behind with the hands. Shows the back, the top and how each part moves.
 
 **Six weapons have no flat side view**, only the three-quarter wheel picture and the held frames: `MG42`, `Thompson`, `Macuahuitl`,
-`Dynamite`, `Spade`, `Flarepistol`. The rule is no side view, ask him. Ask once, for all six, with the six wheel pictures in front of him.
+`Dynamite`, `Spade`, `Flarepistol`. He was asked: from the real thing (above).
 
 ## The weapons
 
@@ -164,11 +168,11 @@ From `docs/VANILLA_DOOM.md`, tested in the game today: magazine guns, and shells
 
 | Venturous needs | Weapons | In Forge² today |
 |---|---|---|
-| Revolver | Webley, WebleyTorch. **The start weapon, so first** | `revolver` is in the contract; never built |
+| Revolver | Webley, WebleyTorch. **The start weapon, so first** | **Works** (2026-12-22): `examples/venturous/webley_gun.py` |
 | Something in the other hand: torch, machete, sword | 9 weapons | Not written as a weapon. `forge2/hold.py` already closes a hand round a handle (the `wrap` hold) |
 | A gun in each hand | C96Akimbo | Not written |
 | Lever action | Levergun, LevergunTorch, LevergunCarryMan | Not written |
-| Break-open | DoubleBarrelShotgun, Flarepistol | In the contract; not written |
+| Break-open | DoubleBarrelShotgun, Flarepistol | **Works**: `works='break'`, the Vanilla Doom super shotgun and the Webley |
 | Bolt action | K98, Arisaka, ArisakaSniper | `rifle` has a bolt; a bolt worked by hand each shot is not written |
 | Drum, pan, top and side magazines | Thompson, Lewis, Owen, NambuMG, FG_Para | Magazine works; these shapes and wells are new |
 | Belt | MG42 | `loading='belt'` is written and has never been run |
@@ -178,7 +182,7 @@ From `docs/VANILLA_DOOM.md`, tested in the game today: magazine guns, and shells
 | Flintlock, hand cannon | EnchantedJezail, Handcannon | Not written |
 | Melee | Spade, Khopesh, Macuahuitl, Kris, BlazeSpear, the bayonets | In the contract; not written. `docs/VANILLA_DOOM.md` says where to take it from |
 | Thrown | Dynamite, StickGrenade, Type97Grenade, the torch | In the contract; not written |
-| A worn hand | YetiClaw | Not written. Hands are the same across every set: ask him what this one is |
+| A worn hand | YetiClaw | Not written. A claw over the glove (above) |
 | A scope to look through | ArisakaSniper | Not written |
 
 ## Order

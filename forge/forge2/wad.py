@@ -1,6 +1,6 @@
 """Pull a drawing out of a Doom WAD, to trace a gun from.    python -m forge2.wad doom2.wad out SHOTA0 SHTGA0
 
-Needs only Pillow. The pictures belong to the game: work from them, never commit them.
+Needs only Pillow.
 """
 import os
 import struct

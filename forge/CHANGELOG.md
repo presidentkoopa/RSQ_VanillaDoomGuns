@@ -2,18 +2,25 @@
 
 What this was, and everything done to it since. Newest first.
 
-## 2026-12-22, main joined with the Vanilla Doom set (branch vanilla-doom)
+## 2026-12-22, 09:00: the Vanilla Doom set's fixes, on main
 
-**For every set built from main:** these are here and not on main yet.
+**For every lane: pull and rebuild.** Nothing in a design has to change. A set that asked for `<prefix>_start` in a script now asks for `<prefix>_begin` (0, 1 or 2).
 
 - **The avatar's gauntlets are back on the guns.** `kit/one.zs` had lost its states `PartHand` and `PartOff`: with RSQ Avatar's body on, every gun hung in the
   air. The check now looks for every state a gun is asked to show (`whole`).
 - **One hand, smoother:** a hand's picture changes half way through its move, so closing fingers do not flash black; the shadows between them are never pure black.
 - **A gun is put away whole**, its hand and magazine on it to the last tic; it used to sink bare. The check looks half way down.
+- **Tubes have holes.** `lathe` closes both its ends: a profile that starts at a radius is a solid disc there. A bore is a `cut`. (Super shotgun, rocket launcher.)
+- **Loaded rounds are seen one by one** in a double barrel and in a drum (`Gun(chambers=5, spin=...)` on a gun that does not break open): draw one round, the kit fills the rest.
+- **Shells slide in**, and any part of what the hand holds counts as touching the port, not only its tip.
+- **Fire Rate** (`_rate`, unlocked by default): a one-shot-a-pull gun is ready when the trigger is let go; a pump gun fires as soon as it has fed.
+- **A reload switch for each gun** (`_rl_<gun>`; `Gun(reloads=False)` starts it off).
+- **No stand-in for the empty click**: silent unless the set brings one. `<gun>/up` and `<gun>/dry` in a set's effects are its own. Alt fire opens revolvers only.
+- **The saw** is one engine sound whose pitch drops as it bites.
 - Two robots can build the test rig at the same time.
 - **Start With** (`_begin`: Pistol, Pistol and Shotgun, Every Gun) instead of Start With All Guns. `Set(start=False)` starts with the pistol.
 
-## 2026-12-22, from the Vanilla Doom set's first time in a headset (branch vanilla-doom)
+## 2026-12-22, from the Vanilla Doom set's first time in a headset
 
 - **Hinges and axles really turn where they should.** QuestZDoom 17.3 passes `ModifyBobPivotLayer3D` three numbers too many (hw_weapon.cpp 973): it is
   always told layer 0. The gun now remembers the layer from `ModifyBobLayer3D`, which is asked just before and told right.
@@ -24,6 +31,16 @@ What this was, and everything done to it since. Newest first.
 - The free hand is held as the gun hand is; a support hand comes up from the elbow, and a wrist at its limit costs the solver.
 - `Set(effects=)`: flashes, smoke, sparks, hits by surface, explosions, bigger sounds, and a Ballistics setting (None, Low, Max). `kit/fx.zs`.
 - The check: `fresh` (a new game, nothing given), `moving` (from the side: nothing leaves the gun, barrels turn on their axle), `loud`.
+
+## 2026-12-22, morning: parts, carving and a scout
+
+- **The parts bin** (`forged/kit/bin.py`): 49 parts by name and size. Barrels, pierced jackets, muzzle pieces, revolver cylinders, seven sights, seven screws, triggers, hammers,
+  springs, chain, straps, buckles, magazines, drum, pan, rounds, rail, bolt, grip. And cutters for a part of your own: fins, vents, knurling, flutes, slots.
+- **Carving for places** (`forged/kit/carving.py`): temple frets, sun stone, glyphs of two kinds, serpents, maps, compass, runes that spell, plaits, knots, waves, clouds, skull,
+  web, church arches, stencil, maker's plate, circuits, hazard stripes. No Latin.
+- `engraved(..., paint=True)`: what is let in is paint and not metal. `proud='own'`: what stands up is the material's own colour (stone, gold, wood).
+- **The scout** (`forge2/scout.py`): give it a mod and it lays out every weapon with its frames, the first level that has it and what that place is built of, the walls used most,
+  and the colours. `tests/run_scout.py`.
 
 ## 2026-12-22: showpieces that work, and a look for every mod
 

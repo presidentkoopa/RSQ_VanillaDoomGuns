@@ -35,7 +35,7 @@ class @P@_Blow play
 // anything the bar touches is cut, Doom's damage at Doom's speed.
 class @P@_SawKind : @P@_Gun abstract
 {
-	bool biting, running, yanked; int since;
+	bool biting, running, yanked; int since; double labour;
 	Default { +WEAPON.MELEEWEAPON }
 	override bool Swing(PlayerPawn p)
 	{
@@ -83,8 +83,11 @@ class @P@_SawKind : @P@_Gun abstract
 		yanked = pulled;
 		if (!running) { shake = 0; turnWas = turn; p.A_StopSound(CHAN_5); return; }
 		if (++since > 6) biting = false;
-		Sound s = snd .. (!on ? "idle" : biting ? "hit" : "full");
+		// One engine, one sound: biting drags it down and letting go brings it back. (Doom's bite, looped, barked its first beat over and over.)
+		Sound s = snd .. (on ? "full" : "idle");
 		if (!p.IsActorPlayingSound(CHAN_5, s)) p.A_StartSound(s, CHAN_5, CHANF_LOOPING, on ? 1 : 0.7);
+		if (labour < 0.5) labour = 1;
+		labour += ((on && biting ? 0.80 : 1.0) - labour) * 0.3; p.A_SoundPitch(CHAN_5, labour);
 		shake = on ? biting ? 0.55 : 0.22 : 0.09;
 		turnWas = turn; turn += on ? 1.75 : 0.0;                 // the chain, in frames
 		if (turn >= 400) { turn -= 400; turnWas -= 400; }

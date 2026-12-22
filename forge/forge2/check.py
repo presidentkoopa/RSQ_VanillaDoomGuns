@@ -39,7 +39,8 @@ add = lambda a, b, k=1.0: tuple(x + k * y for x, y in zip(a, b))
 
 def plain(made):
     """Doom's own sounds and nothing in the air, so a test hears and sees the gun itself. ('fresh' and 'loud' try it as a player gets it.)"""
-    return '%s_ballistics 0; ' % made['prefix'].lower() if made.get('loud') else ''
+    p = made['prefix'].lower()
+    return ('%s_ballistics 0; ' % p if made.get('loud') else '') + '%s_rate 0; ' % p + ''.join('%s_rl_%s 1; ' % (p, n.lower()) for n, g in made['set'] if dict(g)['loading'] != 'belt')
 
 
 class Play:
@@ -672,6 +673,16 @@ def whole(made):
         lost = sorted(x for x in asked if x != 'Show' and not re.search(r'^\s*%s:' % x, own, re.M))
         if lost:
             first.append((False, '%s has no state for %s: that part of it would not be drawn' % (n, ', '.join(lost))))
+    # (2026-12-22: every gun was drawn with the same sound, and he heard it before anything else)
+    snd = ' '.join(z.read(f).decode(errors='replace') for f in z.namelist() if os.path.basename(f).upper().startswith('SNDINFO'))
+    ups = {}
+    for n, _ in made['set']:
+        q = re.search(r'Weapon\.UpSound "([^"]*)"', next((t for t in zs.values() if re.search(r'^class %s_%s\b' % (made['prefix'], n), t, re.M)), ''))
+        if q and q[1]:
+            to = re.search(r'^\$alias %s (\S+)' % re.escape(q[1]), snd.replace('\r', ''), re.M)
+            ups.setdefault(to[1] if to else q[1], []).append(n)
+    same = [v for v in ups.values() if len(v) > 1]
+    first.append((not same, 'every gun is drawn with a sound of its own' + (': the same for ' + '; '.join(', '.join(v) for v in same) if same else '')))
     guns = {'%s_%s' % (made['prefix'], n): dict(g)['replaces'] for n, g in made['set'] if dict(g).get('replaces')}
     if not guns:
         return first
