@@ -2,36 +2,12 @@
  "title": "Vanilla Doom VR",
  "sections": [
   {
-   "title": "Start",
+   "title": "",
    "rows": [
     {
-     "id": "begin",
-     "label": "Start With",
-     "tip": "The guns you have when a new game begins.",
-     "default": 2,
-     "choices": [
-      {
-       "v": 0,
-       "label": "Pistol"
-      },
-      {
-       "v": 3,
-       "label": "Two Pistols"
-      },
-      {
-       "v": 1,
-       "label": "Pistol and Shotgun"
-      },
-      {
-       "v": 2,
-       "label": "Every Gun"
-      }
-     ]
-    },
-    {
      "id": "hands",
-     "label": "Hands",
-     "tip": "Your avatar's hands, or black gloves.",
+     "label": "VR Hands",
+     "tip": "Whose hands hold your guns.",
      "default": 0,
      "choices": [
       {
@@ -51,40 +27,40 @@
    "rows": [
     {
      "id": "reload",
-     "label": "Reloading",
-     "tip": "By Hand: load it yourself. Button: press reload. Off: never reload.",
+     "label": "VR Reloading",
+     "tip": "Reload with your hands in VR. Off, the reload button reloads the gun for you.",
      "default": 0,
      "choices": [
       {
        "v": 0,
-       "label": "By Hand"
+       "label": "On"
       },
       {
        "v": 1,
-       "label": "Button"
-      },
-      {
-       "v": 2,
        "label": "Off"
       }
      ]
     },
     {
-     "id": "assist",
-     "label": "Reload Help",
-     "tip": "Turn this up if your controllers hit each other.",
-     "default": 1.5,
-     "slider": [
-      0.5,
-      3,
-      0.1,
-      1
+     "id": "gesture",
+     "label": "Reload Gesture",
+     "tip": "Point the gun down and pull its trigger to reload.",
+     "default": 1,
+     "choices": [
+      {
+       "v": 1,
+       "label": "Point Down, Shoot"
+      },
+      {
+       "v": 0,
+       "label": "Off"
+      }
      ]
     },
     {
      "id": "grab",
      "label": "Grab Ammo With",
-     "tip": "The button that grabs ammo, magazines and slides.",
+     "tip": "Which off-hand button takes hold of ammo.",
      "default": 0,
      "choices": [
       {
@@ -97,14 +73,14 @@
       },
       {
        "v": 2,
-       "label": "Use"
+       "label": "Use Key"
       }
      ]
     },
     {
      "id": "pouch",
-     "label": "Get Ammo From",
-     "tip": "Anywhere away from the gun, or only down at your belt.",
+     "label": "Magazine From",
+     "tip": "Where your hand takes a new magazine.",
      "default": 0,
      "choices": [
       {
@@ -113,45 +89,13 @@
       },
       {
        "v": 1,
-       "label": "Belt"
-      }
-     ]
-    },
-    {
-     "id": "magkeep",
-     "label": "Dropped Magazines",
-     "tip": "Ammo Stays In: pick it back up to get it. Green glow is full, red is almost empty.",
-     "default": 0,
-     "choices": [
-      {
-       "v": 0,
-       "label": "Ammo Comes Back"
-      },
-      {
-       "v": 1,
-       "label": "Ammo Stays In"
-      }
-     ]
-    },
-    {
-     "id": "gesture",
-     "label": "Aim Down to Reload",
-     "tip": "Point the gun at the floor and pull the trigger.",
-     "default": 1,
-     "choices": [
-      {
-       "v": 0,
-       "label": "Off"
-      },
-      {
-       "v": 1,
-       "label": "On"
+       "label": "Low"
       }
      ]
     },
     {
      "id": "shells",
-     "label": "Shells at a Time",
+     "label": "Shells Per Insert",
      "tip": "How many shells go in with each push.",
      "default": 1,
      "choices": [
@@ -174,112 +118,57 @@
      ]
     },
     {
-     "id": "pump",
-     "label": "Pump",
-     "tip": "By Hand: pump it yourself. Auto: it pumps itself.",
+     "id": "magkeep",
+     "label": "Magazines Keep Ammo",
+     "tip": "Dropped magazines keep their ammo, and glow by how much is left. Pick them back up.",
      "default": 0,
      "choices": [
       {
        "v": 0,
-       "label": "By Hand"
-      },
-      {
-       "v": 1,
-       "label": "Auto"
-      }
-     ]
-    },
-    {
-     "id": "flick",
-     "label": "One-Handed Pump",
-     "tip": "Snap the gun down and up to pump it. Toss: throw it up and catch the pump.",
-     "default": 2,
-     "choices": [
-      {
-       "v": 0,
        "label": "Off"
       },
       {
        "v": 1,
-       "label": "Snap"
-      },
-      {
-       "v": 2,
-       "label": "Snap and Toss"
+       "label": "On"
       }
      ]
     }
    ]
   },
   {
-   "title": "Which Guns Reload",
-   "rows": [
-    {
-     "id": "rl_pistol",
-     "label": "Pistol",
-     "tip": "Load it yourself. Off: it just shoots from your ammo.",
-     "default": 1
-    },
-    {
-     "id": "rl_shotgun",
-     "label": "Shotgun",
-     "tip": "Load it yourself. Off: it just shoots from your ammo.",
-     "default": 1
-    },
-    {
-     "id": "rl_super",
-     "label": "Super Shotgun",
-     "tip": "Load it yourself. Off: it just shoots from your ammo.",
-     "default": 1
-    },
-    {
-     "id": "rl_chaingun",
-     "label": "Chaingun",
-     "tip": "Load it yourself. Off: it just shoots from your ammo.",
-     "default": 1
-    },
-    {
-     "id": "rl_plasma",
-     "label": "Plasma Rifle",
-     "tip": "Load it yourself. Off: it just shoots from your ammo.",
-     "default": 1
-    },
-    {
-     "id": "rl_rocket",
-     "label": "Rocket Launcher",
-     "tip": "Load it yourself. Off: it just shoots from your ammo.",
-     "default": 0
-    }
-   ]
-  },
-  {
-   "title": "Shooting",
+   "title": "Combat",
    "rows": [
     {
      "id": "rate",
-     "label": "Fire Rate",
-     "tip": "Fast: as fast as you pull. Doom: the old speed limit.",
+     "label": "Unlock Fire Rates",
+     "tip": "Guns fire as fast as you pull the trigger.",
      "default": 1,
-     "choices": [
-      {
-       "v": 1,
-       "label": "Fast"
-      },
-      {
-       "v": 0,
-       "label": "Doom"
-      }
-     ]
-    },
-    {
-     "id": "ballistics",
-     "label": "Effects",
-     "tip": "Fire, smoke, sparks and big sounds.",
-     "default": 2,
      "choices": [
       {
        "v": 0,
        "label": "Off"
+      },
+      {
+       "v": 1,
+       "label": "On"
+      }
+     ]
+    },
+    {
+     "id": "bullets",
+     "label": "True Bullets",
+     "tip": "Shots fly as bullets you can see. Off, they hit at once.",
+     "default": 0
+    },
+    {
+     "id": "ballistics",
+     "label": "Ballistics",
+     "tip": "How shots look and sound.",
+     "default": 2,
+     "choices": [
+      {
+       "v": 0,
+       "label": "Stock"
       },
       {
        "v": 1,
@@ -292,84 +181,92 @@
      ]
     },
     {
-     "id": "spread",
-     "label": "Accuracy",
-     "tip": "Steady: bullets go where you aim. Doom: they scatter.",
-     "default": 0,
-     "choices": [
-      {
-       "v": 0,
-       "label": "Steady"
-      },
-      {
-       "v": 1,
-       "label": "Doom"
-      }
-     ]
-    },
-    {
-     "id": "bullets",
-     "label": "Real Bullets",
-     "tip": "Bullets fly through the air, and you can see them.",
+     "id": "switch",
+     "label": "Instant Switch",
+     "tip": "Weapons change at once, with no raise or lower.",
      "default": 0
     },
     {
-     "id": "recoil",
-     "label": "Recoil",
-     "tip": "How hard guns kick.",
-     "default": 1.0,
+     "id": "twin",
+     "label": "Dual Wield",
+     "tip": "Alt fire takes out a second pistol, or puts it away.",
+     "default": 1
+    }
+   ]
+  },
+  {
+   "title": "Casings",
+   "rows": [
+    {
+     "id": "casings",
+     "label": "Casing Models",
+     "tip": "Spent casings fly out as 3D models.",
+     "default": 1
+    }
+   ]
+  },
+  {
+   "title": "Guns That Reload",
+   "page": "guns",
+   "rows": [
+    {
+     "id": "rl_pistol",
+     "label": "Pistol",
+     "tip": "Reload this gun with your hands. Off, it fires straight from your ammo.",
+     "default": 1
+    },
+    {
+     "id": "rl_shotgun",
+     "label": "Shotgun",
+     "tip": "Reload this gun with your hands. Off, it fires straight from your ammo.",
+     "default": 1
+    },
+    {
+     "id": "rl_super",
+     "label": "Super Shotgun",
+     "tip": "Reload this gun with your hands. Off, it fires straight from your ammo.",
+     "default": 1
+    },
+    {
+     "id": "rl_chaingun",
+     "label": "Chaingun",
+     "tip": "Reload this gun with your hands. Off, it fires straight from your ammo.",
+     "default": 1
+    },
+    {
+     "id": "rl_rocket",
+     "label": "Rocket Launcher",
+     "tip": "Reload this gun with your hands. Off, it fires straight from your ammo.",
+     "default": 0
+    },
+    {
+     "id": "rl_plasma",
+     "label": "Plasma Rifle",
+     "tip": "Reload this gun with your hands. Off, it fires straight from your ammo.",
+     "default": 1
+    }
+   ]
+  },
+  {
+   "title": "Reloading",
+   "page": "tune",
+   "rows": [
+    {
+     "id": "assist",
+     "label": "Reload Assist",
+     "tip": "How close your hand must get for each reload step; higher is easier.",
+     "default": 1.5,
      "slider": [
-      0,
-      2,
+      0.5,
+      3,
       0.1,
       1
      ]
     },
     {
-     "id": "switch",
-     "label": "Fast Gun Switch",
-     "tip": "Change guns right away.",
-     "default": 0
-    }
-   ]
-  },
-  {
-   "title": "Extras",
-   "rows": [
-    {
-     "id": "twin",
-     "label": "Second Pistol",
-     "tip": "With the pistol out, press alt fire for one in each hand.",
-     "default": 1
-    },
-    {
-     "id": "tricks",
-     "label": "Gun Tricks",
-     "tip": "Twirl the pistol, yank the chainsaw, blow the smoke away.",
-     "default": 1
-    },
-    {
-     "id": "light",
-     "label": "Muzzle Flash Light",
-     "tip": "Shots light up the room.",
-     "default": 1
-    },
-    {
-     "id": "casings",
-     "label": "Empty Shells",
-     "tip": "They fly out and stay on the floor.",
-     "default": 1
-    }
-   ]
-  },
-  {
-   "title": "Fine Tuning",
-   "page": "tune",
-   "rows": [
-    {
      "id": "down",
-     "label": "Aim Down Angle",
-     "tip": "How far down you point to reload.",
+     "label": "Point Down Angle",
+     "tip": "How far down a gun must point for the reload gesture, in degrees.",
      "default": 60,
      "slider": [
       40,
@@ -377,11 +274,17 @@
       1,
       0
      ]
-    },
+    }
+   ]
+  },
+  {
+   "title": "Bullets",
+   "page": "tune",
+   "rows": [
     {
      "id": "bullet_speed",
-     "label": "Real Bullet Speed",
-     "tip": "Higher is faster.",
+     "label": "True Bullet Speed",
+     "tip": "How fast true bullets fly; 80 is the standard.",
      "default": 80,
      "slider": [
       20,
@@ -389,11 +292,17 @@
       10,
       0
      ]
-    },
+    }
+   ]
+  },
+  {
+   "title": "Casings",
+   "page": "tune",
+   "rows": [
     {
      "id": "casing_size",
-     "label": "Empty Shell Size",
-     "tip": "1 is real size.",
+     "label": "Casing Size",
+     "tip": "How big the spent casings are.",
      "default": 1.0,
      "slider": [
       0.5,
@@ -401,17 +310,23 @@
       0.1,
       1
      ]
-    },
+    }
+   ]
+  },
+  {
+   "title": "Debug",
+   "page": "tune",
+   "rows": [
     {
      "id": "zones",
-     "label": "Show Reload Spots",
-     "tip": "Rings show where your hand goes.",
+     "label": "Show Capture Zones",
+     "tip": "Shows the spots your hand must reach during a reload.",
      "default": 0
     },
     {
      "id": "steps",
-     "label": "Show Reload Messages",
-     "tip": "For finding problems.",
+     "label": "Print Reload Steps",
+     "tip": "Prints each reload step to the console.",
      "default": 0
     }
    ]

@@ -25,6 +25,8 @@ are right. It does not mean the gun is good. Read this before handing him any gu
    an option, not the default.
 10. **Reloading is a switch for each gun.** On: pistol, shotgun, super shotgun, chaingun, plasma rifle. Off until he turns it on: everything else.
 11. **No button does something he was not told about.** Alt fire opened the super shotgun. Say what every button does when a build is handed over.
+    **The options page is BD22 VR's**: its names, its order, its length. He said so twice, was given 31 lines of our own words, and then a page to edit them on. He hated
+    both. Do not invent a menu, and do not hand him a tool to fix one.
 12. **Try it as he plays it:** a new game, nothing given, his own settings, walking, turning, both hands.
 
 ## His PC (QuestZDoom 17.3, OpenVR). The kit does all four; do not undo them

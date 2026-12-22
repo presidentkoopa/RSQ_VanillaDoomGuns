@@ -10,6 +10,7 @@ What this was, and everything done to it since. Newest first.
   air. The check now looks for every state a gun is asked to show (`whole`).
 - **One hand, smoother:** a hand's picture changes half way through its move, so closing fingers do not flash black; the shadows between them are never pure black.
 - **A gun is put away whole**, its hand and magazine on it to the last tic; it used to sink bare. The check looks half way down.
+- **What a new game gives is not a setting.** Doom's start; `_begin` is now the robot's own `_begin_test`. A `menu.json` may have a page of its own for the list of guns (`page: guns`).
 - **What falls out of a gun lies on the floor** (`@P@_Dropped`): a dead missile is put back into it by the engine unless `bNoInteraction` is set.
 - **Magazines that keep their rounds** (`_magkeep`, off by default): they glow by how many, and are picked up by hand or by walking back over them.
 - **Two guns:** `Gun(twin=True)`. The kit works in either hand; alt fire takes the second one out. (`kit/twin.zs`)

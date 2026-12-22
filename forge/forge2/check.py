@@ -508,7 +508,7 @@ def fresh(made, n, g, fit):
             p.r.press(t, 'reload' if g['works'] != 'break' else 'reload')
             t += 60
     p.say(t + 2, 'ready')
-    log = p.r.run('fresh', t + 4, console='%s_ballistics 2; %s_begin 2' % ((made['prefix'].lower(),) * 2), start='notarget')
+    log = p.r.run('fresh', t + 4, console='%s_ballistics 2; %s_begin_test 2' % ((made['prefix'].lower(),) * 2), start='notarget')
     s = states(log)
     if 'ready' not in s:
         return [(False, 'a new game could be played with it')], log
@@ -695,7 +695,7 @@ def whole(made):
     for i, k in enumerate(guns.values()):
         r.do(20, 'spawn %s %d %d' % (k, 150 + i * 10, -35 + i * 10))
     r.do(34, 'say floor')
-    log = r.run('whole', 40, console='%s_begin 0' % made['prefix'].lower())
+    log = r.run('whole', 40, console='%s_begin_test 0' % made['prefix'].lower())
     s, floor = states(log), re.findall(r'^ROBOT   (\S+) hp', log, re.M)
     if 'floor' not in s:
         return first + [(False, 'a new game could be played')]
@@ -709,7 +709,7 @@ def whole(made):
         r.always = plain(made)
         r.hand('R', 0, r.gun()), r.hand('L', 0, at_gun(AWAY))
         r.do(14, 'right ' + sg), r.do(56, 'say both')
-        b = states(r.run('both', 60, console='%s_begin 1' % made['prefix'].lower())).get('both', {})
+        b = states(r.run('both', 60, console='%s_begin_test 1' % made['prefix'].lower())).get('both', {})
         clip = dict(dict(made['set'])[sg[len(made['prefix']) + 1:]])['clip']
         out.append((b.get('main') == sg and b.get('rounds', 0) + b.get('chamber', 0) == clip and 0 < b.get('spare', 0) <= 16, 'and with a loaded shotgun too, if he picks it (%s, %d and %d)' % (b.get('main'), b.get('rounds', 0) + b.get('chamber', 0), b.get('spare', 0))))
     return out

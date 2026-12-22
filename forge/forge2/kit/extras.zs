@@ -275,7 +275,7 @@ class @P@_Game : EventHandler
 			if (body[i] != p) { body[i] = p; since[i] = 0; }
 			if (++since[i] == 1) Swap(p);
 			if (since[i] < 5) continue;
-			let cv = CVar.GetCVar("@p@_begin", players[i]);
+			let cv = CVar.GetCVar("@p@_begin_test", players[i]);
 			int with = cv ? cv.GetInt() : 0;
 			if (since[i] == 5 && with == 1)                         // the shotgun, whoever's it is by now, full, with what came with it in his pocket
 			{

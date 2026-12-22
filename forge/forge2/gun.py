@@ -563,7 +563,6 @@ def settings(s):
     by = lambda *w: [g for g in loads if g.works in w]
     MAIN = [
         ('Hands On Guns', 'hands', 'int', 0, 'Hands', 'With RSQ Avatar loaded and its body on, your guns are held by its own armoured hands. Gloves: always the black gloves.', s.avatar),
-        ('Start With', 'begin', 'int', 2 if s.start else 0, 'Begin', 'What a new game puts in your hands. Pistol: as Doom does, with your fists. Two Pistols: one in each hand. Pistol and Shotgun: the shotgun too, loaded, and a few shells. Every Gun: all of them, and all the ammo you can carry.', True),
         ('Reloading',),
         ('VR Reloading', 'reload', 'int', 0, 'Rel', 'By Hand: take a fresh magazine or shells and load the gun yourself. Automatic: the reload button does it all. Off: no reloading, as in classic Doom.', loads),
         ('Reload Assist', 'assist', 'float', 1.5, (.5, 3, .1, 1), 'How close your hand must get for each reload step, and how far a magazine must be pushed. Higher is easier: turn it up if your controllers touch.', loads),
@@ -600,19 +599,21 @@ def settings(s):
         ('Show Capture Zones', 'zones', 'bool', 0, 'OnOff', 'Draws rings where your free hand has to go: green on the pump or slide, blue on the magazine, gold where ammo goes in.', loads),
         ('Print Reload Steps', 'steps', 'bool', 0, 'OnOff', 'Prints each reload step to the console.', loads),
     ]
-    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Begin=((0, 'Pistol'), (3, 'Two Pistols'), (1, 'Pistol and Shotgun'), (2, 'Every Gun')), Keep=((0, 'Ammo Comes Back'), (1, 'Ammo Stays In')), Rate=((0, 'Doom'), (1, 'Unlocked')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
+    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Keep=((0, 'Ammo Comes Back'), (1, 'Ammo Stays In')), Rate=((0, 'Doom'), (1, 'Unlocked')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
                   Pouch=((0, 'Anywhere'), (1, 'Low')), Num=tuple((i, str(i)) for i in (1, 2, 3, 4)), Spr=((0, 'Steady'), (1, 'Doom')), OnOff=((0, 'Off'), (1, 'On')))
     cv, used, tips = [], set(), []
-    tuning = 'Test and Debug'
+    tuning, GUNS, listed = 'Test and Debug', [], 'Guns That Reload'
     if s.menu:                                                 # the owner's own words and order (examples/vanilla/menu.json; he edits it on a page): his rows, our settings under them
         mine = json.load(open(s.menu, encoding='utf-8'))
         known = {r[1]: r for r in MAIN + DEBUG if len(r) > 1}
         MAIN, DEBUG = [], []
+        del GUNS[:]
         for sec in mine['sections']:
-            to = DEBUG if sec.get('page') == 'tune' else MAIN
-            if to is DEBUG:
-                tuning = sec['title']
-            to.append((sec['title'],))
+            to = {'tune': DEBUG, 'guns': GUNS}.get(sec.get('page'), MAIN)      # 'guns': a page of its own, the list of guns, as BD22 VR has Dual Wield
+            if to is GUNS:
+                listed = sec['title']
+            elif sec['title']:
+                to.append((sec['title'],))
             for r in sec['rows']:
                 if r['id'] not in known:
                     raise SystemExit('%s: there is no setting called %s' % (s.menu, r['id']))
@@ -622,7 +623,7 @@ def settings(s):
                     VALUES[how] = tuple((c['v'], c['label']) for c in r['choices'])
                 first = r['default']
                 to.append((r['label'].replace('"', "'"), var, kind, int(first) if kind in ('bool', 'int') else float(first), how, r['tip'].replace('"', "'"), on, bool(r.get('hide'))))
-        MAIN += [(*r, True) for r in known.values()]           # one he left out is still a setting, only not on the page
+        MAIN = [(*r, True) for r in known.values()] + MAIN           # one he left out is still a setting, only not on the page
 
     def page(name, rows):
         out, head = [], None
@@ -650,14 +651,18 @@ def settings(s):
             k = 'RSTIP_%s_%s' % (name, ''.join(c for c in label if c.isalnum()))
             tips.extend(['%s = "%s";' % (k, tip), '%s_D = "%s";' % (k, shown), '%s_V = "%g";' % (k, first)])
         return out
-    main, more = page(P + '_Menu', MAIN), page(P + '_Debug', DEBUG)
+    main, more, own = page(P + '_Menu', MAIN), page(P + '_Debug', DEBUG), page(P + '_Guns', GUNS)
+    if own:
+        main += ['\tStaticText " "', '\tSubmenu "%s", "%s_Guns"' % (listed, P)]
+        tips.append('RSTIP_%s_Menu_%s = "Which guns you reload with your hands.";' % (P, ''.join(c for c in listed if c.isalnum())))
     main += ['\tStaticText " "', '\tSubmenu "%s", "%s_Debug"' % (tuning, P)]
-    tips.append('RSTIP_%s_Menu_%s = "Small adjustments, and help with finding problems.";' % (P, ''.join(c for c in tuning if c.isalnum())))
+    tips.append('RSTIP_%s_Menu_%s = "Fine-tuning sliders and debug switches.";' % (P, ''.join(c for c in tuning if c.isalnum())))
     vals = ''.join('OptionValue "%s_%s"\n{\n%s}\n' % (P, k, ''.join('\t%d, "%s"\n' % v for v in VALUES[k])) for k in VALUES if k in used and k != 'OnOff')
     menu = 'AddOptionMenu "OptionsMenu"\n{\n\t%s_Link "%s", "%s_Menu"\n}\n%s' % (P, s.title, P, vals)
-    for name, title, rows in ((P + '_Menu', s.title.upper(), main), (P + '_Debug', tuning.upper(), more)):
+    for name, title, rows in ((P + '_Menu', s.title.upper(), main), (P + '_Debug', tuning.upper(), more), *([(P + '_Guns', listed.upper(), own)] if own else [])):
         menu += 'OptionMenu "%s"\n{\n\tClass "%s_TipMenu"\n\tTitle "%s"\n%s\n}\n' % (name, P, title, '\n'.join(rows))
         tips[:0] = ['RSTIP_%s__ACCENT = "FFC446";' % name, 'RSTIP_%s__ICON = "graphics/rstip/%s.png";' % (name, p)]
+    cv.append('nosave noarchive user int %s_begin_test = 0;      // the test robot\'s: 1 the shotgun too, 2 every gun, 3 two pistols' % p)
     return '\n'.join(cv) + '\n', menu, '[enu default]\n\n%s\n' % '\n'.join(tips)
 
 
