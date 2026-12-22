@@ -19,9 +19,11 @@ import math
 import os
 import pickle
 import shutil
+import struct
 import subprocess
 import sys
 import time
+import zlib
 from dataclasses import dataclass, field, replace
 from types import SimpleNamespace
 
@@ -1084,6 +1086,10 @@ class Pk3:
             if tics:
                 anim.append('texture %s\n' % nm[0] + ''.join('\tpic %s tics %d\n' % (x, tics) for x in nm))
         w('ANIMDEFS.txt', '\n'.join(anim))
+        # the soft light once more as a sprite that sits on its middle: kit/fx.zs lays it on floors and walls
+        g = open(os.path.join(self.s.effects, 'GW00.png'), 'rb').read()
+        g = g[:33] + struct.pack('>I', 8) + (c := b'grAb' + struct.pack('>ii', 64, 64)) + struct.pack('>I', zlib.crc32(c)) + g[33:]
+        open(os.path.join(self.dir, 'sprites', SP + 'GLA0.png'), 'wb').write(g)
         for name, files in F['sounds'].items():
             g, _, ev = name.partition('/')
             to = '%s/%s/x/%s' % (self.p, g, ev) if g in guns and name != 'plasma/hit' and name != 'bfg/boom' else '%s/fx/%s' % (self.p, name)
@@ -1102,7 +1108,7 @@ class Pk3:
         P, p, SP = self.s.prefix, self.p, letters(self.s)
         w = lambda f, t: open(os.path.join(self.dir, f), 'w', newline='\n').write(t)
         names = [x.name for x in self.s.guns]
-        stamp = lambda t: t.replace('@P@', P).replace('@p@', p).replace('@S@', SP).replace('@GUNS@', ', '.join('"%s_%s"' % (P, x) for x in names)).replace('@COUNT@', str(len(names))).replace('@PATH@', self.path).replace('@TEX@', self.ext).replace('@SUIT@', 'true' if self.sg else 'false').replace('@FX@', 'true' if self.s.effects else 'false')
+        stamp = lambda t: t.replace('@P@', P).replace('@p@', p).replace('@S@', SP).replace('@GUNS@', ', '.join('"%s_%s"' % (P, x) for x in names)).replace('@COUNT@', str(len(names))).replace('@PATH@', self.path).replace('@TEX@', self.ext).replace('@SUIT@', 'true' if self.sg else 'false').replace('@FX@', 'true' if self.s.effects else 'false').replace('@GLOW@', SP + 'GL' if self.s.effects else 'TNT1')
         files = [(f, open(os.path.join(KIT, f)).read()) for f in ('menu.zs', 'hand.zs', 'gun.zs', 'tricks.zs', 'melee.zs', 'extras.zs', 'bullets.zs', 'fx.zs')] + self.zs
         for f, t in files:
             w('zscript/%s_%s' % (p, f), stamp(t))

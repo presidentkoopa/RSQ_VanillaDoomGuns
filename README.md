@@ -24,6 +24,10 @@ Every picture here is QuestZDoom itself.
 - **Ballistics: None, Low or Max.** At Max every shot is a ball of fire, sparks, smoke and an echo that knows whether you are indoors, no two alike.
   Metal showers sparks, brick and stone burst into dust and chips, wood splinters, computers short out, bodies bleed, rockets leave a real explosion
   behind them, and the BFG drags lightning into its mouth before it lets go. None is Doom as it was in 1993.
+- **Shots light the room.** Rockets, plasma and the BFG ball throw their light on the floor as they fly, and the ball lights the walls and licks them with lightning.
+
+  ![The BFG ball, plasma, a rocket and its blast, each lighting the room](pictures/light_on_the_walls.jpg)
+
 - **True Bullets, if you want them.** Your shots fly as real glowing rounds instead of landing at once. Same damage, same spread.
 - **Everything moves.** Barrels spin, the slide cycles, the saw's chain runs, the BFG's lamps come on as it builds up.
 
@@ -89,12 +93,16 @@ Every word on it is in [`guns/menu.json`](guns/menu.json).
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_Test_9.pk3`](pk3/Vanilla_Doom_VR_Test_9.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
+[`pk3/Vanilla_Doom_VR_Test_10.pk3`](pk3/Vanilla_Doom_VR_Test_10.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
 A new game starts as Doom's does: a pistol, 50 bullets and your fists.
 
 ## Where it stands (2026-12-22)
 
-**Ninth test build.** A magazine goes in when it comes near the gun, 8 cm before it gets there and at almost any angle: no pushing it home. Dropped magazines keep their
+**Tenth test build.** The rocket's explosion is cut right down: a white crack, a ball of fire about the size of what it kills, a little smoke. Rockets, plasma and the BFG ball
+light the room. One rocket takes a quarter of the drawing it did; the numbers and what comes next are in [`EFFECTS_COST.md`](forge/docs/EFFECTS_COST.md), and what ten builds taught us is in
+[`LEARNED_IN_HIS_HANDS.md`](forge/docs/LEARNED_IN_HIS_HANDS.md).
+
+Test 9 added: a magazine goes in when it comes near the gun, 8 cm before it gets there and at almost any angle: no pushing it home. Dropped magazines keep their
 ammo and glow by how much is left from the start, with nothing to switch on. The menu's title says which test it is.
 
 ![Full, half, one round, empty](pictures/magazine_glow.jpg)
@@ -153,7 +161,7 @@ Before that: the second build was the first to be worn in a headset (PC, Virtual
 
 The robot now also plays a new game with nothing given to it, and measures every moving part from the side. Test 2 fails both.
 
-Not known yet, because only a headset can tell: Test 9 itself, how the new sounds feel, and the frame rate at Max.
+Not known yet, because only a headset can tell: Test 10's new blast and light, and the frame rate at Max.
 
 ## Building it
 

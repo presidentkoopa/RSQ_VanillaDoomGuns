@@ -10,6 +10,7 @@ extend class @P@_Game
 	transient bool ready; transient TextureID pic[PICS];
 	transient Array<int> known;                                 // what each texture is made of, once asked
 	Array<@P@_Missile> flights; Array<@P@_Haze> hazes;
+	transient Vector3 eye; transient double paint, ends[128]; transient int beat;        // how many times over the view is painted by what is in the air now, and what of it goes when
 	int hitTic, hits, noise, spent;                             // this tic: how many rounds landed, how many of them were heard, how many particles
 
 	void FxTick()
@@ -17,6 +18,8 @@ extend class @P@_Game
 		let me = players[consoleplayer].mo;
 		fx = @FX@ && me ? clamp(@P@_At.Opt(me, "ballistics", 2), 0, 2) : 0;
 		hits = 0; noise = 0; spent = 0;
+		beat = (beat + 1) & 127; paint = max(0, paint - ends[beat]); ends[beat] = 0;
+		if (me) eye = me.pos + (0, 0, 41);
 		if (fx && !ready) Load();
 		for (int i = hazes.Size() - 1; i >= 0; i--) if (--hazes[i].wait <= 0) { Smoke(hazes[i]); hazes.Delete(i); }
 		for (int i = flights.Size() - 1; i >= 0; i--) if (!Follow(flights[i])) flights.Delete(i);
@@ -34,10 +37,16 @@ extend class @P@_Game
 	}
 
 	// ---- one particle. `wide` is how wide it is drawn, in map units
-	const LIT = 1; const ADD = 2; const MOVIE = 4; const ROLLS = 8;
+	const LIT = 1; const ADD = 2; const MOVIE = 4; const ROLLS = 8; const SURE = 16;                 // SURE: shown however full the air is
 	void Puff(int what, Vector3 at, Vector3 vel, double wide, double grow, int life, double alpha, int how, Color c = 0xFFFFFF, Vector3 acc = (0, 0, 0), double fade = -1, double roll = -999, double spin = 0)
 	{
-		if (++spent > (fx > 1 ? 700 : 160)) return;
+		// Every see-through layer is painted again for each eye: that is what a headset pays for, not how many there are. So each is priced by how much of
+		// the view it covers, and when the air is full the big slow ones are left out. A flash always shows. Under two dots wide, nothing does.
+		double s = wide / (2 * max(8.0, (at - eye).Length()));
+		if (s < 0.0007 || spent >= (fx > 1 ? 400 : 120)) return;
+		s = min(1.0, s * s);
+		if (s > 0.004 && life > 6 && !(how & SURE) && paint > (fx > 1 ? 2.5 : 0.7)) return;
+		spent++; paint += s; ends[(beat + clamp(life, 1, 127)) & 127] += s;
 		FSpawnParticleParams q;
 		q.color1 = c; q.texture = pic[what];
 		q.style = (how & ADD) ? STYLE_Add : STYLE_Translucent;
@@ -77,10 +86,10 @@ extend class @P@_Game
 			Puff(random[FX](0, 1) ? D1 : D2, at + n * Rnd(1, 4), go, wide * Rnd(0.7, 1.3), wide * 0.045, 36, alpha * Rnd(0.7, 1), MOVIE, c, go * -0.03 + (0, 0, 0.01), 0, -999, Rnd(-1.5, 1.5));
 		}
 	}
-	void Arcs(Vector3 at, int many, double wide, Color c, double far = 0)
+	void Arcs(Vector3 at, int many, double wide, Color c, double far = 0, Vector3 vel = (0, 0, 0))
 	{
 		if (fx < 2) many = (many + 1) / 2;
-		for (int i = 0; i < many; i++) Puff(EC, at + Any() * far, (0, 0, 0), wide * Rnd(0.6, 1.4), 0, 8, 1, LIT | ADD | MOVIE, c, (0, 0, 0), 0);
+		for (int i = 0; i < many; i++) Puff(EC, at + Any() * far, vel, wide * Rnd(0.6, 1.4), 0, 8, 1, LIT | ADD | MOVIE, c, (0, 0, 0), 0);
 	}
 
 	// ---- smoke is laid two tics after the flash, so the flash never lights it up into a white wall in front of the gun
@@ -125,8 +134,8 @@ extend class @P@_Game
 		}
 		if (k == 6)
 		{
-			Puff(GW, m, v, 74, 5, 5, 0.6, LIT | ADD, GREEN);
-			Puff(GB, m + fw * 12, v + fw * 3, 42, 1, 14, 1, LIT | ADD | MOVIE, 0xFFFFFF, (0, 0, 0), 0, 0);
+			Puff(GW, m, v, 52, 4, 4, 0.55, LIT | ADD, GREEN);
+			Puff(GB, m + fw * 14, v + fw * 5, 30, 1, 14, 1, LIT | ADD | MOVIE | SURE, 0xFFFFFF, (0, 0, 0), 0, 0);
 			Puff(GL, m + fw * 8, v + fw * 3, 24, 1.5, 12, 0.9, LIT | ADD | MOVIE);
 			Puff(RG, m + fw * 6, v + fw * 2, 8, 10, 7, 0.6, LIT | ADD, GREEN);
 			Arcs(m + fw * 4, 8, 26, GREEN, 12);
@@ -165,7 +174,7 @@ extend class @P@_Game
 	{
 		if (!fx) return;
 		Vector3 m = @P@_At.At(p, g.side, g.muzzleAt), v = p.vel;
-		Puff(GW, m, v, 14 + 70 * full * full, 0, 2, 0.25 + 0.4 * full, LIT | ADD, GREEN);
+		Puff(GW, m, v, 12 + 46 * full * full, 0, 2, 0.25 + 0.4 * full, LIT | ADD, GREEN);
 		if (fx < 2) return;
 		for (int i = 0; i < 2 + int(full * 7); i++) { Vector3 a = Any() * Rnd(14, 34); Puff(DT, m + a, v - a * 0.11, Rnd(0.7, 1.9), -0.05, 9, 0.9, LIT | ADD, GREEN, (0, 0, 0), -0.02); }
 		if (random[FX](0, 100) < 18 + 70 * full) Arcs(m, 1 + int(full * 2), 9 + 18 * full, GREEN, 3 + 6 * full);
@@ -302,9 +311,11 @@ extend class @P@_Game
 	override void WorldThingSpawned(WorldEvent e)
 	{
 		let a = e.Thing;
-		if (!a || !fx) return;
+		if (!@FX@ || !a) return;
 		int kind = a is "Rocket" ? 4 : a is "PlasmaBall" && !(a is "BFGBall") ? 5 : a is "BFGBall" ? 6 : a is "BFGExtra" ? 7 : -1;
 		if (kind < 0) return;
+		if (kind < 7) for (int i = 0; i < (kind == 6 ? 3 : 1); i++) @P@_Glow.Under(a, kind, i);     // the same on every machine in a game, seen or not
+		if (!fx) return;
 		if (kind == 7) { Puff(GL, a.pos + (0, 0, 8), (0, 0, 0.5), 50, 2, 12, 1, LIT | ADD | MOVIE); Puff(GW, a.pos, (0, 0, 0), 80, 4, 6, 0.6, LIT | ADD, GREEN); Arcs(a.pos, 3, 30, GREEN, 14); Sparks(a.pos, (0, 0, 1), 20, 1.6, 8, GREEN, 1.4); return; }
 		if (flights.Size() > 80) return;
 		let f = new("@P@_Missile");
@@ -321,7 +332,7 @@ extend class @P@_Game
 		if (l > 0.1 && fx)
 		{
 			bool lots = fx > 1;
-			int n = clamp(int(l / (f.kind == 4 ? lots ? 4 : 10 : lots ? 9 : 22)), 1, 8);
+			int n = clamp(int(l / (f.kind == 4 ? lots ? 4 : 10 : lots ? f.kind == 6 ? 18 : 14 : 28)), 1, 6);
 			for (int i = 0; i < n; i++)
 			{
 				Vector3 q = f.was + mid + d * ((i + Rnd(0, 1)) / n);
@@ -331,12 +342,43 @@ extend class @P@_Game
 					Puff(wisp ? SG : D1, q, Any() * 0.25 + (0, 0, 0.12), 7, 0.34, wisp ? 48 : 36, 0.42, MOVIE, 0xA8A29A, (0, 0, 0.004), 0, -999, Rnd(-3, 3));
 					if (lots) { Puff(KE, q, d * 0.1 + Any() * 0.4, 6, -0.5, 7, 0.9, LIT | ADD); if (random[FX](0, 2) == 0) Puff(DT, q, Any() * 1.2, 0.9, 0, 18, 1, LIT | ADD, GOLD, (0, 0, -0.12), 0.05); }
 				}
-				else if (f.kind == 5) { Puff(GW, q, (0, 0, 0), 11, -0.9, 8, 0.4, LIT | ADD, BLUE); if (lots && random[FX](0, 3) == 0) Puff(DT, q, Any(), 0.9, 0, 12, 1, LIT | ADD, BLUE); }
-				else { Puff(GW, q, (0, 0, 0), 34, -1.4, 14, 0.4, LIT | ADD, GREEN); if (lots) { Puff(DT, q + Any() * 9, Any() * 1.4, Rnd(1, 2.4), -0.05, 22, 1, LIT | ADD, GREEN, (0, 0, -0.03), 0.04); if (random[FX](0, 1)) Puff(EC, q + Any() * 8, d * 0.2, Rnd(18, 34), 0, 8, 1, LIT | ADD | MOVIE, GREEN); } }
+				else if (f.kind == 5) { Puff(GW, q, (0, 0, 0), 12, -1.0, 8, 0.5, LIT | ADD, BLUE); if (lots && random[FX](0, 3) == 0) Puff(DT, q, Any(), 0.9, 0, 12, 1, LIT | ADD, BLUE); }
+				else { Puff(GW, q, (0, 0, 0), 34 * clamp((q - eye).Length() / 200, 0.3, 1), -1, 12, 0.4, LIT | ADD, GREEN); if (lots) { Puff(DT, q + Any() * 9, Any() * 1.4, Rnd(1, 2.4), -0.05, 22, 1, LIT | ADD, GREEN, (0, 0, -0.03), 0.04); if (random[FX](0, 1)) Puff(EC, q + Any() * 8, d * 0.2, Rnd(18, 34), 0, 8, 1, LIT | ADD | MOVIE, GREEN); } }
+			}
+		}
+		if (fx && f.kind > 4)
+		{
+			Vector3 q = a.pos + mid;
+			double pulse = (1 + 0.14 * sin(level.maptime * 47)) * clamp((q - eye).Length() / 260, 0.2, 1);     // it does not blind you on its way out of the gun
+			if (f.kind == 5) Puff(GW, q, a.vel, 30 * pulse, 0, 2, 0.45, LIT | ADD, BLUE);
+			else
+			{
+				Puff(GW, q, a.vel, 120 * pulse, 0, 2, 0.5, LIT | ADD, GREEN); Puff(KB, q, a.vel, 40 * pulse, 0, 2, 0.75, LIT | ADD, 0xD0FFC0);
+				if (fx > 1)
+				{
+					Puff(LX, q + Any() * 5, a.vel, 52 * Rnd(0.8, 1.2), 0, 4, 0.8, LIT | ADD | MOVIE, GREEN); Arcs(q, 1, 46, GREEN, 9, a.vel);
+					if (level.maptime % 3 == 0) Lick(a, q);
+				}
 			}
 		}
 		f.was = a.pos; if (a.vel.Length() > 1) f.go = a.vel;
 		return true;
+	}
+	// lightning from the ball to whatever is near it
+	void Lick(Actor a, Vector3 q)
+	{
+		FLineTraceData t;
+		if (!a.LineTrace(Rnd(0, 360), 170, Rnd(-35, 60), TRF_THRUACTORS, a.height * 0.5, 0, 0, t) || t.HitType == TRACE_HasHitSky) return;
+		Vector3 to = t.HitLocation - q, was = q;
+		int n = clamp(int(to.Length() / 7), 3, 24);
+		Vector3 off = Any() * 9;
+		for (int i = 1; i <= n; i++)
+		{
+			double k = double(i) / n;
+			if (i % 4 == 0) off = Any() * 9;
+			Puff(DT, q + to * k + off * (sin(k * 180) * Rnd(0.7, 1)), (0, 0, 0), Rnd(1.6, 2.6), -0.2, 5, 1, LIT | ADD, i % 3 ? GREEN : 0xE0FFD0);
+		}
+		Puff(GW, t.HitLocation, (0, 0, 0), 26, 0, 5, 0.7, LIT | ADD, GREEN); Sparks(t.HitLocation, -to / max(1, to.Length()), 7, 1, 5, GREEN, 1.1);
 	}
 	// the black smoke comes out of the fire as it dies, a few at a time, and rolls up
 	void After(Vector3 at, Vector3 see, int n, double wide, Color c, int from)
@@ -376,34 +418,31 @@ extend class @P@_Game
 		Vector3 f = at + see;
 		if (kind == 6)
 		{
-			Puff(GW, f, (0, 0, 0), 520, 26, 12, 0.8, LIT | ADD, GREEN); Puff(GB, f, (0, 0, 0), 420, 8, 14, 1, LIT | ADD | MOVIE, 0xFFFFFF, (0, 0, 0), 0, 0);
-			for (int i = 0; i < (lots ? 12 : 3); i++) Puff(GL, f + Any() * 80, Any() * 2, Rnd(80, 190), 4, 12, 1, LIT | ADD | MOVIE);
-			Puff(RG, f, (0, 0, 0), 30, 42, 16, 0.8, LIT | ADD, GREEN);
-			Arcs(f, 30, 110, GREEN, 120); Sparks(at, d, 170, 2, 20, GREEN, 2.6);
-			After(at, see, lots ? 14 : 3, 110, 0x88B088, 10);
+			Puff(GW, f, (0, 0, 0), 330, 14, 6, 0.7, LIT | ADD, GREEN); Puff(GB, f, (0, 0, 0), 290, 6, 14, 1, LIT | ADD | MOVIE | SURE, 0xFFFFFF, (0, 0, 0), 0, 0);
+			for (int i = 0; i < (lots ? 5 : 2); i++) Puff(GL, f + Any() * 60, Any() * 2, Rnd(60, 120), 3, 12, 1, LIT | ADD | MOVIE);
+			Puff(RG, f, (0, 0, 0), 30, 32, 11, 0.7, LIT | ADD, GREEN);
+			Arcs(f, 14, 84, GREEN, 90); Sparks(at, d, 90, 2, 18, GREEN, 2.2);
+			After(at, see, lots ? 6 : 1, 64, 0x88B088, 10);
 			a.A_StartSound("@p@/fx/bfg/boom", CHAN_AUTO, CHANF_OVERLAP, 1, 0.5);
 			if (lots) a.A_StartSound("@p@/fx/roll", CHAN_AUTO, CHANF_OVERLAP, 0.8, 0.4);
 			Feel(at, 1.2);
 			return;
 		}
-		// A ROCKET. White, then fire, then the black smoke that was in it
-		Puff(GW, f, (0, 0, 0), 340, 24, 6, 0.9, LIT | ADD, HOT); Puff(KT, f, (0, 0, 0), 190, 14, 4, 1, LIT | ADD); Puff(KB, f, (0, 0, 0), 120, 24, 5, 1, LIT | ADD);
-		Puff(MU, f + (0, 0, 46), (0, 0, 0.6), 170, 0.6, 54, 0.95, LIT | MOVIE, 0xFFFFFF, (0, 0, 0), 0, 0);
-		for (int i = 0; i < (lots ? 11 : 2); i++) { Vector3 o = Any(); Puff(random[FX](0, 2) ? F2 : F1, f + o * Rnd(8, 44), o * Rnd(0.6, 3.4) + d, Rnd(55, 125), 1.3, 32, 0.9, LIT | ADD | MOVIE, 0xFFFFFF, o * -0.05, 0); }
-		for (int i = 0; i < (lots ? 5 : 1); i++) Puff(F4, f + Any() * 26, (0, 0, 0), Rnd(70, 120), 4, 8, 1, LIT | ADD | MOVIE);
-		Puff(RG, f, (0, 0, 0), 20, 38, 10, 0.4, LIT | ADD, HOT);
-		Sparks(at, d, 110, 1.7, 19, GOLD, 1.9);
-		Chips(CH, at, d, 32, 10, 3.6, 0x8C857A);
-		After(at, see, lots ? 15 : 3, 95, 0xA8A098, 5);
+		// A ROCKET. A hard white crack, a ball of fire no bigger than the room it kills in, a little black smoke. Gone in a second
+		Puff(GW, f, (0, 0, 0), 150, 9, 4, 0.75, LIT | ADD, HOT); Puff(KT, f, (0, 0, 0), 90, 7, 3, 1, LIT | ADD); Puff(KB, f, (0, 0, 0), 54, 10, 4, 1, LIT | ADD);
+		for (int i = 0; i < (lots ? 6 : 2); i++) { Vector3 o = Any(); Puff(random[FX](0, 2) ? F2 : F1, f + o * Rnd(5, 23), o * Rnd(0.4, 1.8) + d * 0.6, Rnd(42, 70), 0.7, random[FX](15, 22), 0.9, LIT | ADD | MOVIE, 0xFFFFFF, o * -0.05, 0); }
+		if (lots) Puff(F4, f, (0, 0, 0), 76, 3, 8, 1, LIT | ADD | MOVIE);
+		Sparks(at, d, 44, 1.5, 14, GOLD, 2.1);
+		Chips(CH, at, d, 12, 8, 2.8, 0x8C857A);
+		After(at, see, lots ? 5 : 1, 40, 0xA8A098, 6);
 		if (lots)
 		{
-			for (int i = 0; i < 14; i++) Puff(KE, at, Any() * Rnd(3, 9) + (0, 0, 2.5), Rnd(2.5, 5.5), -0.05, random[FX](30, 52), 1, LIT | ADD, 0xFFFFFF, (0, 0, -0.2), 0.015);         // burning lumps, and what hangs in the air after
-			for (int i = 0; i < 26; i++) Puff(DT, at + Any() * 40, Any() * 0.6 + (0, 0, 0.5), Rnd(0.6, 1.4), 0, random[FX](50, 95), 0.9, LIT | ADD, 0xFF8830, (0, 0, 0.004), 0.01);
-			if (at.z - ground < 110) for (int i = 0; i < 16; i++) { double o = i * 22.5; Puff(D1, (at.xy, ground + 8), (cos(o), sin(o), 0.08) * Rnd(5, 9), 28, 1.7, 36, 0.5, MOVIE, 0xA89C8C, (cos(o), sin(o), 0) * -0.17, 0); }      // it blows the dust off the floor
+			for (int i = 0; i < 5; i++) Puff(KE, at, Any() * Rnd(3, 7) + (0, 0, 2), Rnd(2, 4), -0.05, random[FX](18, 32), 1, LIT | ADD, 0xFFFFFF, (0, 0, -0.24), 0.02);         // a few burning lumps
+			if (at.z - ground < 72) for (int i = 0; i < 7; i++) { double o = i * 51.4 + Rnd(-14, 14); Puff(D1, (at.xy, ground + 6), (cos(o), sin(o), 0.08) * Rnd(3, 5.5), 15, 0.8, 26, 0.35, MOVIE, 0xA89C8C, (cos(o), sin(o), 0) * -0.14, 0); }      // it blows the dust off the floor
 		}
 		a.A_StartSound("@p@/fx/boom", CHAN_AUTO, CHANF_OVERLAP, 1, 0.6);
-		if (lots) a.A_StartSound("@p@/fx/roll", CHAN_AUTO, CHANF_OVERLAP, 0.9, 0.35);
-		Feel(at, 1.0);
+		if (lots) a.A_StartSound("@p@/fx/roll", CHAN_AUTO, CHANF_OVERLAP, 0.55, 0.45);
+		Feel(at, 0.8);
 	}
 
 	// ---- WHAT IT IS MADE OF, by the texture's name (RS_Ballistics' own list, SURFACES.txt; a later line wins)
@@ -444,3 +483,53 @@ extend class @P@_Game
 }
 class @P@_Haze { bool black; int wait, n; Vector3 at, fw, vel; double wide, alpha; Color c; }
 class @P@_Missile { Actor a; Vector3 was, go; int kind; }
+
+// THE LIGHT IT THROWS on the floor under it, and from the ball on the walls it passes: a soft picture lying on them, so it is there with the engine's own
+// lights off. With those on, it carries a real one as well. When the thing lands this is the flash of it.
+class @P@_Glow : Actor
+{
+	Actor of; int kind, way, left;
+	Default { +NOINTERACTION +NOBLOCKMAP +NOGRAVITY +BRIGHT +DONTSPLASH +NOTONAUTOMAP RenderStyle "AddShaded"; Alpha 0; }
+	static void Under(Actor a, int kind, int way)
+	{
+		let g = @P@_Glow(Spawn("@P@_Glow", a.pos, NO_REPLACE));
+		if (!g) return;
+		g.of = a; g.kind = kind; g.way = way; g.left = kind == 6 ? 12 : kind == 5 ? 4 : 7;
+		Color c = kind == 4 ? 0xFF9030 : kind == 5 ? 0x4090FF : 0x40FF40;
+		g.SetShade(c);
+		if (way) g.bWallSprite = true; else { g.bFlatSprite = true; a.A_AttachLight('@p@glow', DynamicLight.PointLight, c, kind == 6 ? 200 : kind == 5 ? 72 : 110, 0, DYNAMICLIGHT.LF_ATTENUATE, (0, 0, a.height * 0.5)); }
+	}
+	void Show(double wide, double hard) { double s = wide / 128; scale = (s, s); alpha = hard; }
+	override void Tick()
+	{
+		if (level.isFrozen()) return;
+		let me = players[consoleplayer].mo;
+		double on = me ? min(1, @P@_At.Opt(me, "ballistics", 2)) : 1;
+		double wide = kind == 6 ? 230 : kind == 5 ? 70 : 100, hard = kind == 6 ? 0.75 : 0.5;
+		if (of && of.bMissile)
+		{
+			if (way)
+			{
+				FLineTraceData t;
+				alpha = 0;
+				if (!of.LineTrace(of.angle + (way == 1 ? 90 : -90), 190, 0, TRF_THRUACTORS, of.height * 0.5, 0, 0, t) || t.HitType != TRACE_HitWall || !t.HitLine) return;
+				Vector3 n = (Actor.AngleToVector(of.angle + (way == 1 ? -90 : 90)), 0);
+				double a = VectorAngle(t.HitLine.delta.x, t.HitLine.delta.y) + 90;
+				if (AngleToVector(a) dot n.xy < 0) a += 180;
+				SetOrigin(t.HitLocation + (AngleToVector(a), 0), false); angle = a;
+				Show(wide * (0.6 + t.Distance / 260), hard * on * (1 - t.Distance / 190));
+			}
+			else
+			{
+				double h = max(0, of.pos.z - of.floorz);
+				SetOrigin((of.pos.xy, of.floorz + 0.6), true);
+				Show(wide * (0.7 + h / 130), hard * on * max(0, 1 - h / 170));
+			}
+			return;
+		}
+		if (left-- <= 0) { Destroy(); return; }
+		if (of && !way) { Show(wide * (kind == 6 ? 2.0 : 1.9), 0.9 * on * left / (kind == 6 ? 11.0 : kind == 5 ? 3.0 : 6.0) * max(0, 1 - max(0, pos.z < of.pos.z ? of.pos.z - pos.z : 0) / 170)); return; }
+		alpha *= 0.7;
+	}
+	States { Spawn: @GLOW@ A -1; Stop; }
+}

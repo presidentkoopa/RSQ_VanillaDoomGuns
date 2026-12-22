@@ -2,6 +2,15 @@
 
 What this was, and everything done to it since. Newest first.
 
+## 2026-12-22, 12:30: blasts, light, and what effects cost
+
+- **The rocket's blast is a quarter of what it was**, to look at and to draw, and the BFG's under half. (`Blast()` in `kit/fx.zs`)
+- **Rockets, plasma and the BFG ball light the floor under them; the ball lights the walls it passes and throws lightning at them.** It is a picture lying on
+  the surface (`@P@_Glow`), so it shows with the engine's lights off, and a real light too for those who have them on. Any set with `Set(effects=...)` gets it.
+- **A ceiling on the whole air:** `Puff()` prices each particle by how much of the view it covers.
+- **`tests/fx_cost.py`** measures it for any set. Numbers, and what to cut next: [docs/EFFECTS_COST.md](docs/EFFECTS_COST.md).
+- **[What the Vanilla Doom set taught us](docs/LEARNED_IN_HIS_HANDS.md)**: 38 points. Read it before handing him a gun.
+
 ## 2026-12-22, 09:00: the Vanilla Doom set's fixes, on main
 
 **For every lane: pull and rebuild.** Nothing in a design has to change. A set that asked for `<prefix>_start` in a script now asks for `<prefix>_begin` (0, 1 or 2).
