@@ -1,5 +1,8 @@
 # the set and his RSQ Avatar in one pk3. The avatar's own files keep their place; its root lumps get another ending, which the engine reads beside ours
+# with_avatar.py <the set> <RSQ_Avatar.pk3> <out> [--doomguy]      --doomguy: he is the marine you start as (Your Body, Marine changes it)
 import sys,zipfile
+DG='--doomguy' in sys.argv
+if DG:sys.argv.remove('--doomguy')
 gun,av,out=sys.argv[1:4]
 with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     g=zipfile.ZipFile(gun);a=zipfile.ZipFile(av);have=set()
@@ -12,4 +15,7 @@ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
             if n.lower() in('readme.md',):n='docs/RSQ_Avatar_README.md'
             elif n.lower().endswith('.txt'):n=n[:-4]+'.rsqav'          # one that already has an ending of its own (GLDEFS.rsqavshine) keeps it
         assert n.lower() not in have,n
-        z.writestr(n,a.read(i));have.add(n.lower())
+        d=a.read(i)
+        if DG and i.filename=='CVARINFO.txt':
+            x=b'rsqav_body       = 0;';assert d.count(x)==1,'this avatar has one body';d=d.replace(x,b'rsqav_body       = 1;')
+        z.writestr(n,d);have.add(n.lower())
