@@ -10,11 +10,12 @@ part of the gun hand's model is laid on the stiff part of the other pose's, mirr
 """
 import io, os, sys, tempfile, zipfile, re
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import md3lite
 M = np.array([1.0, -1.0, 1.0])
 POSES = ('support', 'mag', 'slide')
-def _md3(z, n, md3io):
+def _md3(z, n):
     with tempfile.NamedTemporaryFile(suffix='.md3', delete=False) as f: f.write(z.read(n)); p = f.name
-    try: return md3io.read_md3(p)['pos'][0].astype(float)
+    try: return md3lite.read_md3(p)['pos'][0].astype(float)
     finally: os.unlink(p)
 def _fit(a, b):
     """the turn and move that lay a on b"""
@@ -29,7 +30,7 @@ def stiff(pairs, part=0.16):
             R, t = _fit(a[k], b[k]); worst = np.maximum(worst, np.linalg.norm(a @ R.T + t - b, axis=1))
         k = worst <= np.quantile(worst, keep)
     return k
-def wrists(z, md3io, say=None):
+def wrists(z, say=None):
     out = {}; lines = {}; job = []
     for l in z.read('RSQAVHND.txt').decode().splitlines():
         w = l.split()
@@ -39,10 +40,10 @@ def wrists(z, md3io, say=None):
     for m in re.finditer(r'Model (\S+)\s*\{[^}]*?Model 0 "vdvr_(\w+)_main\.md3"', md):
         cls, g = m.group(1), m.group(2)
         if cls not in lines or any(j[0] == cls for j in job): continue
-        a = _md3(z, 'models/rsqav/vdvr_%s_main.md3' % g, md3io)
+        a = _md3(z, 'models/rsqav/vdvr_%s_main.md3' % g)
         for p in POSES:
             n = 'models/rsqav/vdvr_%s_%s.md3' % (g, p)
-            if n in names: job.append((cls, p, a, _md3(z, n, md3io) * M))
+            if n in names: job.append((cls, p, a, _md3(z, n) * M))
     k = stiff([(a, b) for _, _, a, b in job])
     for cls, p, a, b in job:
         R, t = _fit(a[k], b[k]); e = np.linalg.norm(a[k] @ R.T + t - b[k], axis=1); off = float(np.sqrt((e ** 2).mean()))
@@ -59,5 +60,4 @@ def zscript(w):
     for (c, p), v in sorted(w.items()): o.append('\t\tif (look == %d && g is "%s") return true, (%.2f, %.2f, %.2f);' % (LOOK[p], c, *v))
     return '\n'.join(o + ["\t\treturn false, (0, 0, 0);", "\t}", "}", ""])
 if __name__ == '__main__':
-    sys.path.insert(0, sys.argv[2]); import md3io
-    wrists(zipfile.ZipFile(sys.argv[1]), md3io, print)
+    wrists(zipfile.ZipFile(sys.argv[1]), print)

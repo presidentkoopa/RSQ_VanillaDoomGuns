@@ -11,8 +11,8 @@ model wears. Run on a pack by arms_pack.py; the repo's own models are not touche
 import os, sys, tempfile
 import numpy as np
 from PIL import Image
-def close(data, skin, av_tools):
-    sys.path.insert(0, av_tools); import md3io, wrist
+def close(data, skin):
+    import md3lite as md3io, md3lite as wrist
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, 'a.md3'); open(p, 'wb').write(data); s = md3io.read_md3(p)
         tex = np.asarray(Image.open(skin).convert('RGB')); n = 0
@@ -24,13 +24,13 @@ def close(data, skin, av_tools):
         q = os.path.join(d, 'b.md3'); md3io.write_md3(q, list(s['pos']), list(s['nrm']), s['uv'], s['tris'], 'rsqav', s['frames'])
         t = md3io.read_md3(q); assert not wrist.rims(t), 'an end is still open'
         return open(q, 'rb').read(), n
-def wrist(data, skin, joint, radius, av_tools):
+def wrist(data, skin, joint, radius):
     """A WRIST IN THE SLEEVE for a body that had none (Doomguy: his own glove ran up inside it, the gauntlet ends at the joint). As RSQ Avatar's
     wrist.py does for the others: a ball on the wrist joint, as thick as the hand's end, in the colour of the sleeve's own mouth. The hand turns about
     that joint, so however far it bends there is wrist between sleeve and hand and not a slit to look through. It is no wider than the gauntlet's cuff.
     joint: how far down the forearm the joint is, in the model's own measure on its first frame's scale (consts ArmL2); radius: the same measure.
     A model with several lengths (arm_fore, the layer's) has the ball on each, as long as that frame is."""
-    sys.path.insert(0, av_tools); import md3io, wrist as W
+    import md3lite as md3io, md3lite as W
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, 'a.md3'); open(p, 'wb').write(data); s = md3io.read_md3(p)
         tex = np.asarray(Image.open(skin).convert('RGB')); P0 = s['pos'][0]
