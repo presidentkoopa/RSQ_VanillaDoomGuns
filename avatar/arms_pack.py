@@ -9,6 +9,7 @@ What changes, and nothing else:
   RSQ Avatar's own.zs, handler.zs, armlayer.zs
   the bridge (avatar/bridge), the other hand's wrists on each gun (off_wrists.py), and MODELDEF.vdvrav: the free hand's pictures on the body's hand pieces (dg_hands.kept)
   Doomguy's hands (dg_hands.py): two pictures, the gauntlets' MODELDEF blocks again with them, a sprite frame for each
+  every open end of the arms and the gauntlets closed (solid.py)
   the second pistol's wrist lines in RSQAVHND, and the menu's title
 The forge's own gun.py does not make Doomguy's hands yet: a set built again from there has to be patched again with this."""
 import os, subprocess, sys, zipfile, tempfile, re
@@ -59,6 +60,25 @@ kp = dg_hands.kept(md2, 'VDXG'); assert len(kp) == 32, len(kp)
 new['MODELDEF.vdvrav'] = ('// the free hand\'s own pictures on the body\'s hand pieces: the other hand on a steadied gun (avatar/dg_hands.py kept)\n' + '\n'.join(kp)).encode()
 sys.path.insert(0, os.path.join(av, 'tools')); import md3io, off_wrists
 new['zscript/vdvr_avatar_wrists.zs'] = off_wrists.zscript(off_wrists.wrists(z, md3io)).encode()
+# no looking into a wrist: every open end of the arms and the gauntlets closed (solid.py). After the wrists above: those read the models as they came
+import solid
+with tempfile.TemporaryDirectory() as d:
+    sk = {}
+    for k, n in solid.SKIN.items(): sk[k] = os.path.join(d, k + '.png'); open(sk[k], 'wb').write(z.read(n))
+    closed = 0; tools = os.path.join(av, 'tools')
+    # Doomguy's wrist: on the joint (consts_doomguy.zs ArmL2). The gauntlet's cuff is 4.4 cm in radius and sits up to 1.7 cm off that joint (the pack's
+    # models), so 3 cm is what stays inside the cuff from every side: at 4.1 it stood out beside the hand as a ball (the rig, 2026-12-23)
+    cz = open(os.path.join(av, 'zscript/rsqav/consts_doomguy.zs')).read()
+    l2 = float(re.search(r'return ([\d.]+);', cz[cz.index('double ArmL2('):])[1]); eye = float(re.search(r'EYEHEIGHT = ([\d.]+)', cz)[1])
+    DG_CM = 165.0 / eye; LEN_LO = 0.90                                       # tools/armlayer.py: EYE, LO (armlayer.zs has the same)
+    for i in z.infolist():
+        if not solid.WHICH(i.filename): continue
+        data = z.read(i); body = i.filename.split('/')[1]; base = i.filename.split('/')[-1].split('.')[0]
+        if body == 'rsqavdg' and base in ('farm_l', 'farm_r', 'arm_fore'):
+            u = DG_CM if base == 'arm_fore' else 1.0                         # arm_fore is in centimetres (tools/armlayer.py), the pieces in the body's measure
+            data = solid.wrist(data, sk[body], l2 * u * (LEN_LO if base == 'arm_fore' else 1.0), 3.0 / DG_CM * u, tools)
+        new[i.filename], n = solid.close(data, sk[body], tools); closed += n
+    print('open ends closed:', closed)
 B = os.path.join(HERE, 'bridge')
 for r, _, fs in sorted(os.walk(B)):
     for f in sorted(fs): new[os.path.relpath(os.path.join(r, f), B).replace(os.sep, '/')] = open(os.path.join(r, f), 'rb').read()
