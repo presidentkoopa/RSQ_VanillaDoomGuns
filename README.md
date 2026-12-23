@@ -2,7 +2,12 @@
 
 **The guns of Doom and Doom 2, rebuilt as real 3D VR weapons for stock [QuestZDoom 17.3](https://github.com/emawind84/QuestZDoom).**
 Traced from the game's own sprites, held in your own two hands, reloaded by hand, and worn like they have been through hell.
-Every picture here is QuestZDoom itself.
+Every picture here is QuestZDoom itself, but for the film right below.
+
+![The pistol reloaded, finger by finger](pictures/pistol_reload.gif)
+
+**Fingers that move.** A thumb on the release, a hand that wraps the magazine, a palm that slaps it home, a pinch on the slide, and both hands back on the gun.
+(A render of the real models. It is being built into every gun now, for the version after 0.99.8.)
 
 | | |
 |:---:|:---:|
@@ -35,13 +40,13 @@ Every picture here is QuestZDoom itself.
 |---|---|
 | Fists | Punch for real, either hand. Four steel thorns on the right |
 | Chainsaw | Cuts whatever the bar touches |
-| Pistol | Magazine in the grip. Your hand clamps on the slide and rides it back. **Alt fire takes out a second one** for the other hand |
+| Pistol | Magazine in the grip. Your hand clamps on the slide and rides it back. The **Dual** button takes out a second one for the other hand |
 | Shotgun | Shells one at a time, and three ways to pump it |
 | Super shotgun | Breaks open, throws the empties, two shells slide into the barrels, snaps shut |
 | Chaingun | Ammo box underneath, and a carrying bar for the other hand (the drawing has none: the drum is too fat to hold) |
 | Rocket launcher | A drum of five you can see from behind, one step round a shot. Loading it by hand is off until you turn it on |
 | Plasma rifle | Swap the cell |
-| BFG 9000 | Never reloads, it drinks straight from your cells: 40 a shot. Hold on |
+| BFG 9000 | It drinks straight from your cells: 40 a shot. Or turn its reload on and feed it a plasma cell, two shots each |
 
 ![The rocket launcher's drum, full and with two fired, and two shells in the super shotgun](pictures/loading_ends.jpg)
 
