@@ -5,12 +5,25 @@
   Doomguy's own hands        dg_hands.py: two pictures, the gauntlets' MODELDEF blocks again with them, a sprite frame for each
   the other hand's wrists    off_wrists.py: where the wrist is when the set has that hand on the gun; the bridge's table (zscript/vdvr_avatar_wrists.zs)
   the kept hand              dg_hands.kept: the free hand's pictures on the body's hand pieces (MODELDEF.vdvrav)
+  the hand that holds        dg_hands.held: the first body's hand pieces in Doomguy's colours, for a paddle or a cue (MODELDEF.vdvrav; held() below)
   the second pistol          its wrist lines in RSQAVHND: the first one's, which the avatar mirrors
   no looking into a wrist    solid.py: every open end of the arms and the gauntlets closed, and a wrist in Doomguy's sleeve
 The bridge itself (avatar/bridge) is put in by whoever packs. Dressing a pack twice is refused."""
 import os, re, sys, tempfile, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import dg_hands, off_wrists, solid
+def held(z, modeldef):
+    """what a hand that holds something needs (RSQ Avatar's Hold; the bridge's HeldHand): -> {name: bytes}. `modeldef`: MODELDEF.vdvrav so far."""
+    new = {}
+    assert dg_hands.HELD not in modeldef, 'this pack has the hand that holds already'
+    hb = dg_hands.held(z.read('MODELDEF.rsqav').decode())
+    new['MODELDEF.vdvrav'] = (modeldef.rstrip('\n') + '\n\n// the first body\'s hand in Doomguy\'s colours: what he shows while his hand holds something (avatar/dg_hands.py held)\n' + '\n'.join(hb)).encode()
+    with tempfile.TemporaryDirectory() as d:
+        for n in ('models/rsqav/rsqav.png', 'models/rsqavdg/doomguy.png', 'models/rsqavdg/doomguy_blue.png'): open(os.path.join(d, os.path.basename(n)), 'wb').write(z.read(n))
+        for o, body in zip(dg_hands.HELD_SKINS, ('doomguy.png', 'doomguy_blue.png')):
+            dg_hands.recolour(os.path.join(d, 'rsqav.png'), os.path.join(d, body), os.path.join(d, o), dg_hands.HELD_BOX); new['models/rsqav/' + o] = open(os.path.join(d, o), 'rb').read()
+    for l in 'ABCDEFGHIJKLMNOP': new['sprites/%s%s0.png' % (dg_hands.HELD, l)] = z.read('sprites/RQAVA0.png')
+    return new
 def dress(z, say=print):
     names = {i.filename for i in z.infolist()}; new = {}
     assert 'MODELDEF.vdvrav' not in names, 'this pack is dressed already'
@@ -29,6 +42,7 @@ def dress(z, say=print):
     for a, b in dg_hands.sprites(md): new['sprites/%s.png' % b] = z.read('sprites/%s.png' % a)
     kp = dg_hands.kept(md2, 'VDXG'); assert len(kp) == 32, len(kp)
     new['MODELDEF.vdvrav'] = ('// the free hand\'s own pictures on the body\'s hand pieces: the other hand on a steadied gun (avatar/dg_hands.py kept)\n' + '\n'.join(kp)).encode()
+    new.update(held(z, new['MODELDEF.vdvrav'].decode()))
     new['zscript/vdvr_avatar_wrists.zs'] = off_wrists.zscript(off_wrists.wrists(z)).encode()       # (reads the models as they came, before any lid)
     # no looking into a wrist. Doomguy's: on the joint (consts_doomguy.zs ArmL2). The gauntlet's cuff is 4.4 cm in radius and sits up to 1.7 cm off that
     # joint, so 3 cm is what stays inside the cuff from every side: at 4.1 it stood out beside the hand as a ball (the rig, 2026-12-23)

@@ -33,7 +33,7 @@ def armour(doomguy):
     h, s, v = _hsv(a); k = (s > 0.25) & (v > 0.15)
     return float(np.median(h[k])), float(np.median(s[k])), float(np.percentile(v[k], 80))      # (the lit side: his sleeve is seen from above, in the light)
 
-def recolour(slayer, doomguy, out):
+def recolour(slayer, doomguy, out, BOX=BOX):
     A = Image.open(slayer).convert('RGB'); a = np.asarray(A.crop(BOX), float) / 255
     H, S, V = armour(doomguy); h, s, v = _hsv(a)
     plate = (h > 0.17) & (h < 0.50) & (s > 0.10)                   # the green plates
@@ -76,4 +76,21 @@ def kept(text, sprite):
         b = m.group(2); assert b.count('Scale -1.0 1.0 1.0') == 1
         b = b.replace('Scale -1.0 1.0 1.0', 'Scale 1.0 1.0 1.0')       # it rides the main controller there: RSQ Avatar's armlayer.zs says why
         for c in ('RSQAV_HandL', 'RSQAV_HandR'): out.append('Model %s\n{%s\n}\n' % (c, b))
+    return out
+
+# ---- the hand that holds something for another mod (RSQ Avatar's handler.zs Hold, HeldHand): a paddle, a joystick, a cue
+HELD = 'VDXH'                          # the picture's name: frames A to H the first body's eight poses in Doomguy's green, I to P in his blue
+HELD_BOX = (340, 216, 840, 432)        # where the first body's own two hand pieces take their colour from (hand_l reaches further right than the gauntlets)
+HELD_SKINS = ('rsqav_dgh.png', 'rsqav_dgh_blue.png')
+def held(avatar_text):
+    """the first body's hand pieces again in Doomguy's colours, on the body's hand pieces: what Doomguy shows while his hand holds something. His own
+    hand has no fingers and is a third the width of his sleeve; on the guns he wears these gauntlets, so he wears them here."""
+    out = []
+    for c in ('RSQAV_HandL', 'RSQAV_HandR'):
+        m = [m for m in re.finditer(r'Model %s\s*\{(.*?)\n\}' % c, avatar_text, re.S) if 'FrameIndex RQAV A ' in m.group(1)]; assert len(m) == 1, c
+        for k, skin in enumerate(HELD_SKINS):
+            b = m[0].group(1); assert b.count('Skin 0 "rsqav.png"') == 1
+            b = b.replace('Skin 0 "rsqav.png"', 'Skin 0 "%s"' % skin)
+            b = re.sub(r'FrameIndex RQAV (\S)(?= )', lambda f: 'FrameIndex %s %s' % (HELD, 'ABCDEFGHIJKLMNOP'[ord(f.group(1)) - 65 + k * ON]), b); assert b.count(HELD) == 8
+            out.append('Model %s\n{%s\n}\n' % (c, b))
     return out

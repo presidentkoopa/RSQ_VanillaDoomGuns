@@ -1,33 +1,111 @@
-# The rules every weapon set is made to
+# What every weapon must be
 
-Drafted 2026-12-22 from the owner's words that morning, for him to change. Until he says yes, the parts marked **proposed** are proposals. The rest is his.
+Brought together 2026-12-22 from the owner's words, his answers that day, and what the Vanilla Doom lane learned with the guns in his hands
+([the 38 points](LEARNED_IN_HIS_HANDS.md)). A lane making a weapon fills in the sheet below for it, one line each, and shows him the sheet with the gun.
+**must** = no gun is handed over without it. **pick** = at least the number asked for. "proposed" = he has not said yes.
+
+**This is his "massive list of standards" (he asked for it 2026-12-22 21:27).** Show him all of it, never a short version. It is read together with:
+
+- [LEARNED_IN_HIS_HANDS.md](LEARNED_IN_HIS_HANDS.md): the 38 points.
+- RSQ_UBQSeries `weaponsets/VR_WEAPONSET_LESSONS.md`: what Brutal Wolf VR taught. Engine traps, the names the RSQ series finds a weapon pack by (`RSQ_Hands`, `RSQ_BD22OffhandService`), dual wield, True Bullets as actors.
+- RSQ_UBQSeries `design/MENU_STANDARD.md`: short rows, On / Off, under 15 on the front page, the rest under Test and Debug.
+- RS_Avatar `reference/GUN_POSE_STANDARD.md`: where a hand sits on a gun and on each part it works.
+
+## The sheet
+
+"robot" below means the **one** godmode rig check at the end of the set, all guns together, and not a launch for each line. The testing rule is in `CLAUDE.md`.
+
+| | What | | How it is judged |
+|---|---|---|---|
+| **LOOK** | 1. Its own mod's gun, from that mod's pictures and that mod's kit (`forge2/forged/mods/<mod>/`). Nothing shared | must | beside its sprite, by eye |
+| | 2. **Forged, every time** (`forge2/forged/README.md`): 4096 picture, real cut geometry, carving that belongs there. Lighter versions are made from the finished gun (`forge2.lighter`), never instead of it | must | `python -m forge2.bar` measures it without starting the game |
+| | 2a. **Not clinical.** Worn where hands go, grime in the corners, edges a little uneven, one repair or scar with a reason. Nothing straight out of the box | must | by eye, beside a photo or the sprite |
+| | 3. **Every tube is open.** `lathe` closes both its ends, so a tube drawn as a tube is a solid bar: a bore is a `cut`. Barrels, launchers, magazine wells, sights, from behind and with the gun broken open | must | pictures from behind and open |
+| | 4. **Loaded rounds are seen and counted** (a gun that holds five shows five), and what goes in is seen going in: **shells slide into the shotgun**, they do not vanish near it | must | picture at full, one gone, empty |
+| | 5. One thing on it that is alive: glow, glass, a counter, a chain, blood that stays | must (proposed) | by eye, moving |
+| | 5a. **The right size for VR**: life size looks like a toy. Sized to the avatar's hand, 1.25 to 1.55 times for what is held in one hand | must | by eye, in the hand |
+| **MOVES** | 6. **Every control that is drawn works**: trigger, selector, bolt, slide, hammer, cover, magazine catch. The UAC rifle's selector turning with its fire mode is the example | must | `moving` in the check, by eye |
+| | 7. Springs back, locks open on empty, closes on a fresh magazine | must | robot |
+| | 8. Hand on it to the last tic, going away too. A hand on a slide or pump **locks on**, over the top, and rides it | must | robot |
+| **LOADS** | 9. By hand, **with a switch for each gun**. On from the start: pistol, shotgun, super shotgun, chaingun, plasma. Off: everything else | must | robot, then him |
+| | 9a. **Magazines are not strict**: home 8 to 9 cm short of the well, at any tilt; caught within 11 cm; one just pulled out leaves first. Controllers meet there and knock | must | robot |
+| | 9b. **Shells are not strict**: any part of the shell touching the port counts, not its tip. The kit's `Reload Assist` scales it all | must | robot |
+| | 9c. One button takes hold of ammo, the one he set, and no other | must | robot |
+| | 9e. **Two easy ways beside the hands, always on**: **point it down and shoot** reloads it; a **flick down** pumps a pump gun and opens a gun that breaks (up shuts it). With a gun in each hand these are how both are loaded | must | robot |
+| | 9d. What is dropped lies **on** the floor. Magazines keep their rounds, glow by how many (green, yellow, red, nothing), and can be picked up. On from the start | must | robot |
+| | 10. The gun remembers: chamber, magazine, cocked, open | must | robot |
+| | 11. One fast or showy way: flick shut, toss, ram, slap | must | robot |
+| **SHOOTS** | 12. As fast as he pulls (5 or 6 a second); a pump the moment it is fed | must | robot |
+| | 13. Shot lands where the sight says | must | robot |
+| | 14. A second thing to do: fire mode, alt fire, second barrel, melee | must | robot |
+| | 15. **One fun thing only this gun has.** "one fun thing per gun, i like that idea" (2026-12-22 14:12). Something for the hands: the pistol twirls, the saw is yanked to start, barrels are spun, smoke is blown off. Different on every gun, and said in the hand-over. The mod's KIT.md has ideas for each | must | by eye |
+| **SOUNDS** | 16. The mod's own first, then RS CombatFX (`draw` `cycle` `magin` `magout`), **never a stand-in**. Every part that moves is heard: shell in, magazine in, magazine out, slide, bolt, pump | must | the check listens |
+| | 16a. No two guns drawn, fired or shut with the same sound. Empty click on every gun: `sounds/shared/dry/AKEMPT.wav` | must | the check listens |
+| | 17. Nothing made to play once is looped | must | by ear |
+| **EFFECTS** | 17a. A blast is the size of what it kills. What flies lights the floor and walls. There is a ceiling on it all ([what it costs](EFFECTS_COST.md)) | must | by eye, a few tenths of a second apart |
+| **MENU** | 17b. **The options page is BD22 VR's**: its sections, names, order and length. `examples/vanilla/menu.json` is the one he passed: copy it, change the gun names. A new row only for a new thing, in its voice. No menu of ours | must | him |
+| | 17c. **Every row has a tooltip**, in the RSQ series' panel beside the list: what it does, its default, and "Changed" when it is. The set's own colour and icon. One short tip a row, American spelling, no parentheses. No page without the panel (`kit/menu.zs` draws it; `tip` in `menu.json`) | must | look at every row |
+| | 17d. **What he asked for is on** when the game starts. A changed default needs a new setting name, or his saved one wins | must | new game |
+| | 17e. The build number is in the page's title, and it goes up with every build | must | |
+| **HANDS** | 18. Glove and RSQ Avatar, main and support, looked at both ways. The set ships with the **newest** `pk3/RSQ_Avatar.pk3` from RSQ_UBQSeries `main` inside it, fetched when it is packed | must | the check, and pictures with the Avatar on and off |
+| | 18a. **It plays well with the avatar that goes with it**: "RSQ Avatar from the UBQS repo needs to play well with this, as does the Jones avatar from Venturos and the BJ avatar from BWolf" (2026-12-22 21:34) | must | by eye, with that avatar on, and him |
+| | 18b. **It plays well with the whole UBQSeries**: "all weaponsets have to play well with the UBQSeries, across the board, but specifically for melee, this means we need standardized melee and fist naming and conventions" ... "our weapon wheel, our laser sights, our melee, our Avatars" (2026-12-22 22:13) | must | its names are read against the series, one launch with the series loaded, and him |
+| | 19. **Left-handed players**: everything works mirrored, hands, sights, ports, pouch, attachments (`vr_control_scheme` 10 and up) | must | one launch left-handed, by eye |
+| | 19a. **Two at once, every gun**: `Gun(twin=True)` on all of them, not only pistols. Its own rounds, trigger and reload in each hand. Alt fire takes the second one out | must | one launch, two of each |
+| **TAKES** | 20. Places for attachments (`Gun(mounts=...)`): long guns at least 4 of the 7, pistols 2, odd weapons 1 | must | `mounts.judge` |
+| | 21. At least 3 attachments of its own mod's that fit it, one of them only a joy | must (proposed) | by eye |
+| | 22. If it has a sight: a mark that floats (`glass`), or a scope that is looked through (`scope`) | must | `tests/try_dot.py`, `try_scope.py`, by eye |
+| **TELLS** | 23. What is new and which button does it, written with the hand-over | must | |
+| | 24. What was not tried, written with the hand-over | must | |
+| | 24a. One launch for the whole set, at the end: godmode, every gun and all ammo given, avatar on, his settings (`python -m forge2.once`). The long check only if he asks | must | one launch |
+| **LAST** | 25. **He has held it.** Until then it is "robot-tested", never "done" | must | him |
+
+## Left hands, two guns, easy reloads: what the kit does today
+
+He asked for all of these again 2026-12-22 14:12: "left hand support, dual weild support for all guns, immersive vr reloading, but flick down and point down and shoot".
+
+| | Today | Still to do |
+|---|---|---|
+| Reloading by hand | works, he passed it on Vanilla Doom | - |
+| Point down, shoot | works, on from the start (`gesture`) | - |
+| Flick down | works on pump guns and guns that break open (`flick`) | magazine guns: a flick down should drop the magazine |
+| Left-handed | the kit reads the setting and has the hands mirrored | **never tried**: no test plays left-handed. Try one gun of each kind, fix what is on the wrong side |
+| Two at once | the pistol only (`examples/vanilla/pistol.py`) | every other gun. Three things to settle in the kit first: alt fire is also the selector and the launcher on some guns; a pump, bolt or break gun has no free hand, so it must be flicked; a two-handed hold must let go when the second gun is out |
+
+## His answers, 2026-12-22
+
+- No Latin, no gold lettering, no scrollwork, on anything, unless that mod has it. He has said it four times. Do not show him the engraved revolver again.
+- "we want the hard way being taken all the time, with later choices for lower quality verssions."
+- On Vanilla Doom, cleared at Test 9: "lovely guns, could use some work to make them less clinical ubt for a vanilla set i think we got it". That is line 2a.
+
+- How deep: "we let them choose, sure, we default to simple but we can opt into H3 or whatever". Handling: Simple or Full, in the options. Reloading keeps its own rows and switches.
+- Attachments: "im more interested in the framework... either we can have them dropped by high level enemies or we can do a loadout". Both are there: Attachments Come From: The Start, or Big Monsters.
+- "the Forge2 needs to output attachment-and-expansion capable models within our framework". It does: [how](ATTACHMENTS.md).
+- Jams: not asked for again; none.
+
+## What the Vanilla Doom guns taught, that a lane would not guess
+
+Beside [the 38 points](LEARNED_IN_HIS_HANDS.md), from Tests 6, 7 and 8:
+
+- A hand laid on a slide **locks on** and rides it; nobody can aim at a slide in the air.
+- Reloads forgive as BD22 VR's do: caught within 8 cm and 60 degrees, home at 60% of the way. One button takes hold of ammo, not a choice of two at once.
+- Small guns come in pairs (`Gun(twin=True)`), and everything works in either hand.
+- What drops stays on the floor. Magazines can keep what was in them, and glow by it.
+- A fist is one solid model and not a posed hand.
+- What he asks for is **on** from the start, not behind a switch.
+- A new game starts as the mod starts it. Only a build for trying guns gives them all (`Set(start='every')`).
+- **Look at a magazine in the hand, not only in the gun.** The clean finish baked its shadow in the well, and it came out black half way down (found in the UAC rifle's pictures 2026-12-22, by
+  looking; every number had passed).
+
+---
+
+The thinking behind it, as first drafted that morning. Where it differs from the sheet, the sheet is right.
 
 His words: "need some hard rules for weaponset design... highly manipulatable levels of vr weapons, I'm talkin like Pavlov or H3, we want to completely blow people away with
 what they can do in QZD and more specifically our series of mods, be it the RSQ UBQSeries or stuff we make on REMA. we will need to use RS ballistics and RS CombatFX for sounds and
 effects when the base mod doesn't provide them. weapons need to at least reload, have support for attachments (lets go on a universal attachment concept, or framework), maybe fire
 modes, alt fires, maybe synergistic behavior. we want ungodly high detailed 4k... ideally posed in a way that our avatars or our generic hands can comfortably and convincingly hold
 them. We want advanced reload mechanics, ammo-display-on-guns as an option."
-
-## 1. Every weapon, no exceptions
-
-1. **It is its own mod's.** Drawn from that mod's sprites, walls and signs. Never shared, never another gun in new clothes. The code under it may be shared; what you see and hear may not.
-2. **Showpiece quality.** 4096 maps, real cut geometry, carving that belongs to the place it comes from. `forge2.check` refuses less.
-3. **It reloads by hand**, and the gun remembers everything: rounds in the magazine, round in the chamber, open or shut, cocked or not.
-4. **What looks like it moves, moves, and a hand can move it.** Magazine, bolt, slide, pump, hammer, selector, cover, cylinder.
-5. **The parent mod's own sounds and damage come first.** Missing ones come from the well (section 5). A gun is never silent anywhere: every part a hand moves has its own sound.
-6. **Every hand fits it.** The generic hand and the RSQ Avatar's, main grip and support grip, both solved from the gun's own shape. The set ships the Avatar's `RSQAVHND` lines.
-7. **Left-handed and one-handed play work.** Nothing needs a second controller that cannot be done some other way.
-8. **At least one second thing to do with it**: a fire mode, an alt fire, or a use of its own.
-9. **One trick that is only this gun's** (proposed). The thing you show a friend.
-
-## 2. Depth: three levels, the player picks (proposed)
-
-| | Easy | Hands on (default) | Full |
-|---|---|---|---|
-| Reload | The button does it | Drop, fetch, push in, rack | Also: safety, open bolt, round in the chamber, topping up a magazine |
-| A dropped magazine | Keeps its rounds | Keeps its rounds | What you drop is on the floor; pick it up |
-| Jams | None | None | Dirty or rushed guns can jam; slap, rack, clear |
-| Attachments | Swap in the menu | By hand | By hand |
 
 ## 3. Reloads
 
@@ -40,17 +118,9 @@ them. We want advanced reload mechanics, ammo-display-on-guns as an option."
 
 Each gets: a wrong way to do it that fails sensibly, a quick way that rewards practice (flick shut, toss and catch, slap the bolt), and its own sounds and buzz.
 
-## 4. Attachments: one framework, each mod's own looks (proposed)
+## 4. Attachments
 
-**The framework is universal. The attachment you see never is.** A mount on a Star Wars rifle and one on a Blood shotgun run the same code; one takes a scope, the other a candle lantern.
-
-- **Seven places a gun can offer:** muzzle, top, under the barrel, side, stock, magazine, charm. A gun lists the ones it has, where they are, and what fits.
-- **What one does, in one short list:** sight, scope, light, laser, quieter, steadier, bigger magazine, second barrel (launcher, shotgun), blade, element, charm.
-- **On and off by hand.** Bring it near, the place lights up, let go, it clicks. Pull to take it off.
-- **It stays** with that gun through maps, saves and holsters.
-- **Every mod gets at least one for each of its weapons** that belongs to its world.
-- **It uses what the series already has.** RSQ LaserSight draws the laser, the series' flashlight draws the light, RSQ Tactical Rig holds spares. The attachment turns them on; it does not
-  copy them. (`WHO_OWNS_WHAT.md`: one home per mechanic.) Alone, it has a plain version of its own.
+Built: [ATTACHMENTS.md](ATTACHMENTS.md). The framework is the same everywhere; what an attachment looks like never is.
 
 ## 5. Sounds and effects
 
@@ -80,7 +150,7 @@ throws). At least two pairs a set, taken from that mod's own weapons.
 | | Why it matters |
 |---|---|
 | **Weight** | A big gun should lag, swing and settle; two hands should tame it. Most of why H3 feels real. Ours all follow the hand like air |
-| **Sights you really aim with** | Iron sights that truly line up, and a check that measures it. Scopes with a picture in them look possible in QuestZDoom (a camera texture works there) and have not been tried on a gun |
+| **Sights you really aim with** | **Built 2026-12-22:** a red dot that floats out at the target, and scopes with a live picture (the way of RSQ_BrutalDoom_Reloaded's railgun) |
 | **Recoil in the hands** | One hand, two hands and shouldered must feel like three different guns |
 | **Hitting with it** | Butt, barrel, bayonet. RSQ Melee owns the swing; the gun says how heavy and how sharp |
 | **Buzz** | A different one for the magazine seating, the bolt closing, an empty click |
@@ -91,14 +161,3 @@ throws). At least two pairs a set, taken from that mod's own weapons.
 | **Frame rate** | A budget for a whole set at 4096, and a lower size in the menu. Never measured with a full set in a headset |
 | **Netplay** | On REMA every hand action must come out the same on every machine. Built in from the start or never |
 | **The gun when you are not holding it** | Holstered, on the floor, on the wheel, in the other hand: light copies of each |
-
-## 9. When a weapon is finished
-
-Every line of section 1 has a check that passes; its picture stands beside its sprite; every sound was heard by the robot; both hands were looked at on it; and **he has held it in the
-headset**. Until that last one it is called "robot-tested", not done.
-
-## His to decide
-
-1. Three depth levels, or always full?
-2. Attachments: found in the maps, or all there from the start?
-3. Jams: never, or only at Full?

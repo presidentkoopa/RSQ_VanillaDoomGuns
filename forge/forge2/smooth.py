@@ -422,7 +422,7 @@ class Shop:
             R['keys'] = np.array(keys)
             np.savez(keep, **R)
         else:
-            self._paint(ob, picture, size, samples, keys, wear, maps)
+            self._paint(ob, picture, size, samples, keys, wear, maps, [i for i, p in enumerate(parts) if p in LOOSE])
         # back out, one surface a part, corners shared where they can be
         nt = len(me.polygons)
         g = lambda c, a, n, t=np.float32: (lambda x: (c.foreach_get(a, x), x.reshape(-1, n) if n > 1 else x)[1])(np.empty(len(c) * n, t))
@@ -442,7 +442,7 @@ class Shop:
             out[p] = (co[lv[s]].astype(float), nr[s].astype(float), u, inv.ravel().reshape(-1, 3))
         return out
 
-    def _paint(self, ob, picture, size, samples, keys, wear, maps=False):
+    def _paint(self, ob, picture, size, samples, keys, wear, maps=False, loose=()):
         bpy, sc = self.bpy, self.sc
         from PIL import Image
         from scipy import ndimage as nd
@@ -487,6 +487,20 @@ class Shop:
             bpy.data.images.remove(im)
             return a.reshape(k, k, 4)[::-1, :, :3]
 
+        # what leaves the gun is shaded by itself, away from it: a magazine baked in its well came out of it black half way down (2026-12-22)
+        home, away = np.empty(len(me.vertices) * 3, np.float32), np.zeros(len(me.vertices), bool)
+        me.vertices.foreach_get('co', home)
+        pid, lv = np.empty(len(me.polygons), np.int32), np.empty(len(me.loops), np.int32)
+        me.attributes['part'].data.foreach_get('value', pid)
+        me.loops.foreach_get('vertex_index', lv)
+        away[lv.reshape(-1, 3)[np.isin(pid, list(loose))].ravel()] = True
+
+        def stand(apart):
+            c = home.reshape(-1, 3).copy()
+            c[away, 1] += 400 * apart
+            me.vertices.foreach_set('co', c.ravel())
+            me.update()
+
         # which material, and where the edges are: an edge is where a wide rounded normal leaves the true one
         L(em.outputs[0], out.inputs[0])
         at = nt.nodes.new('ShaderNodeAttribute')
@@ -507,7 +521,9 @@ class Shop:
         L(dot.outputs['Value'], inside.inputs[1])
         L(ao.outputs['AO'], inside.inputs[2])
         L(inside.outputs[0], em.inputs[0])
+        stand(1)
         info = bake('EMIT', size, 10)
+        stand(0)
         tc = nt.nodes.new('ShaderNodeTexCoord')
         ns = []
         com = nt.nodes.new('ShaderNodeCombineXYZ')
@@ -519,7 +535,9 @@ class Shop:
         L(com.outputs[0], em.inputs[0])
         noise = bake('EMIT', size, 1)
         L(bs.outputs[0], out.inputs[0])
+        stand(1)
         light = bake('DIFFUSE', size // 2, samples, pass_filter={'DIRECT', 'INDIRECT'})[..., 0]
+        stand(0)
         light = np.clip(nd.zoom(nd.gaussian_filter(light, .8), 2, order=1), 0, 1.8)
         nrm = bake('NORMAL', size // 2, 1, normal_space='OBJECT') * 2 - 1
         nrm = np.stack([nd.zoom(nrm[..., i], 2, order=1) for i in range(3)], -1)
@@ -551,7 +569,7 @@ class Shop:
         occ = np.clip(light, 0, 1.2) ** 1.2
         roll = (.50 + .80 * sm(-.75, .95, z))[..., None]             # what faces up is lit, what faces down falls away
         img = c * light[..., None] * np.clip(light, .15, 1.6)[..., None] ** .45 * roll * 2.05 * (1 - .45 * ref[..., None]) + F * env[..., None] * occ[..., None] * (.6 + .4 * c / np.maximum(c.max(-1, keepdims=True), 1e-4)) * (1 + 1.2 * fine[..., None] * (1 - sharp[..., None]))
-        g_ = mid == keys.index('glow')
+        g_ = np.isin(mid, [i for i, k in enumerate(keys) if k.startswith('glow')])      # 'glow', and any other light a design adds ('glow_blue')
         img[g_] = alb[g_]
         a = srgb(img)
         if maps is not True:

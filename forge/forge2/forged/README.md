@@ -7,6 +7,8 @@ brief each maker was given: read it. Forge² adds the hands, the holds, the robo
 
 `smooth.py` and `gun.py` stay for what they do: quick plain guns with moving parts and a reload.
 
+**Read [`SKILL_castlevania.md`](SKILL_castlevania.md) first**: the method, step by step, and what went wrong on the first seven. Where a script there has a copy in `kit/`, use `kit/`.
+
 ## Making one
 
 There is **one** forge (`kit/`), and every weapon goes through it. A weapon's folder holds only what is its own. A fix in `kit/` reaches
@@ -43,7 +45,7 @@ made with. Rebuilding the dagger from its drawing on another machine moves 4 dot
 ## Making it a gun
 
 `Gun(forged='<the weapon's folder>', wears=dict(body=[...], charge=[...], spin=[...], mag=[...]), ...)` gives it the kit's hands, reload, tricks and check. Copy
-`examples/venturous/webley_gun.py`. `python -m forge2.gun it.py -o out`. The check measures it against the Castlevania weapons (`forge2/bar.py`): it must pass.
+`examples/venturous/webley_gun.py` (the wiring; never its Latin, gold or scrollwork). `python -m forge2.gun it.py -o out`. The check measures it against the Castlevania weapons (`forge2/bar.py`): it must pass.
 
 ## Work for the owner's PC
 

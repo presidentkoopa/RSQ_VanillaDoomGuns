@@ -9,11 +9,12 @@
 class @P@_Gun : Weapon abstract
 {
 	const L_HAND = 2310; const L_MAG = 2311; const L_BOLT = 2312; const L_RACK = 2313; const L_TRIG = 2314; const L_SEL = 2315;
-	const L_OFF = 2316; const L_GLASS = 2317; const L_FLASH = 2318; const L_HEAT = 2319; const L_SPIN = 2320;
+	const WET = 1050;                                           // tics before what is on the knuckles has dried
+	const L_OFF = 2316; const L_GLASS = 2317; const L_FLASH = 2318; const L_HEAT = 2319; const L_SPIN = 2320; const L_TUBE = 2322; const L_HULL = 2323; const L_LEVER = 2324;
 	const IDLE = 0; const DROP = 1; const EMPTY = 2; const CARRY = 3; const INSERT = 4; const OUTHAND = 5; const BYSELF = 6;
 	const POUCH_MIN = 20.0; const LEAVE_BELOW = 9.0;
 	// how forgiving a reload is: BD22 VR's own numbers (rsr_assist.zs), which he plays with. Reload Assist scales them all, as there
-	const CAPTURE = 8.0; const TILT = 60.0; const SEATFRAC = 0.60; const PULLFRAC = 0.70; const LEAVE_MUL = 1.5; const MOUTH = 6.0; const REACH = 11.0;
+	const CAPTURE = 8.0; const TILT = 180.0; const SEATFRAC = 0.60; const PULLFRAC = 0.70; const LEAVE_MUL = 1.5; const MOUTH = 6.0; const REACH = 11.0;
 	const SEAT = 0.6; const GRAB = 10.0; const GRAB_PUMP = 11.0; const LEAVE_HANDLE = 12.0; const RACKED = 0.85; const SPRING = 4.0; const DROP_CM = 24.0; const PULL_CM = 5.5; const SNAP_CM = 3.2; const TOSS_CM = 4.0; const TOSS_DEG = 52.0; const AIR = 9.0;
 	const TOSS_UP = 1; const TOSS_HELD = 2; const TOSS_BACK = 3;
 	const PORT_NEAR = CAPTURE; const PORT_AWAY = CAPTURE * 1.2;
@@ -41,10 +42,16 @@ class @P@_Gun : Weapon abstract
 	int phase, clock;                // clock: the rounds in the magazine (or the shells) in the hand, or tics
 	double magOut, magWas, rack, rackWas, bolt, boltWas, kick, kickWas, grabAt;
 	int sinceShot, counts; double slideIn, slideWas;               // counts: how many rounds its model can show, one by one
-	bool racking, pulled, wasOff, wasRel, away, braced, exact, classic, wantLoad, opened, wasAlt, wasOn;
+	bool racking, pulled, wasOff, wasRel, away, braced, exact, classic, wantLoad, heldOver, opened, wasAlt, wasOn;
 	int snap;          // a pump worked with one hand
 	int tossing, tossClock; double toss, tossWas;   // thrown up and caught by the pump: 0 in the grip, 1 hanging by it
 	double shake, turn, turnWas, turnBy, heat, heatWas, recoil, assist;
+	double low, lowWas; bool begun;      // 1 away, 0 up: how far down it is as it comes up or goes
+	int marks, gore, goreAge;            // what stays on it after a blow (melee.zs): how many pictures of it there are, how much, how old
+	bool hasSuited;                      // knuckles: there is a second picture of them, on the avatar's gauntlet
+	bool hasLever, hasSafe; int safeOff, letGo; // a pistol's small parts, and tics until the thumb takes its safety off
+	int stack;                           // rounds seen in its magazine
+	int tubeBy;                          // 1: what is seen in its window is a share of what is in it, not one for one
 	int cycle, building; bool bareFist;
 	int flash, flashTurn;
 	class<Ammo> feed;
@@ -70,7 +77,7 @@ class @P@_Gun : Weapon abstract
 		Super.AttachToOwner(o);
 		if (!loaded)
 		{
-			loaded = true; magIn = true; full = modes != SINGLE; recoil = 1; assist = 1;
+			loaded = true; Bare(); magIn = true; full = modes != SINGLE; recoil = 1; assist = 1;
 			Array<String> kinds;
 			feeds.Split(kinds, ",");
 			for (int i = 0; i < kinds.Size() && !feed; i++) { Name n = kinds[i]; class<Ammo> c = n; feed = c; }
@@ -130,7 +137,7 @@ class @P@_Gun : Weapon abstract
 	// ---- every tic in the hand
 	// WHICH HAND. 0 the main hand's, 1 the other's (a second pistol: twin.zs). The engine draws what the off hand holds as a mirror image.
 	bool hasOver; int offLook;                                  // a grip for the hand that works the slide; what the hand on the gun is doing
-	int side; Name twinKind; bool two;
+	int side; Name twinKind; bool two, wasDual, pair, hasHull; int tubes;      // pair: small enough that alt fire takes the second one out too. tubes: shells seen in it
 	clearscope int Fires() { return side ? BT_OFFHANDATTACK : BT_ATTACK; }
 	clearscope int Alts() { return side ? BT_OFFHANDALTATTACK : BT_ALTATTACK; }
 	clearscope int Psp() { return side ? PSP_OFFHANDWEAPON : PSP_WEAPON; }
@@ -139,6 +146,7 @@ class @P@_Gun : Weapon abstract
 	void Tend(PlayerPawn p)
 	{
 		if (!p || !p.player) return;
+		lowWas = low;
 		magWas = magOut; rackWas = rack; boltWas = bolt; kickWas = kick; tossWas = toss;
 		kick *= 0.55; if (kick < 0.01) kick = 0;
 		if (flash > 0) flash--;
@@ -150,12 +158,13 @@ class @P@_Gun : Weapon abstract
 		bool off = trig, press = off && !wasOff;
 		bool rel = b & BT_RELOAD, relPress = (rel && !wasRel) || wantLoad;
 		wantLoad = false;
+		if (!(b & Fires())) heldOver = false;
 		wasOff = off; wasRel = rel;
 		if (modes == SINGLE) full = classic;                 // with no reloading a held trigger goes on shooting, as in Doom
 		int how = @P@_At.Opt(p, "rl_" .. grip, 1) ? @P@_At.Opt(p, "reload", 0) : 2;      // 0 by hand, 1 the button does it, 2 none; each gun has its own switch
 		slideWas = slideIn; slideIn = max(0, slideIn - 0.2);
 		SetDirect(how == 2);
-		recoil = @P@_At.OptF(p, "recoil", 1); assist = clamp(@P@_At.OptF(p, "assist", 1.5), 0.5, 3.0);
+		recoil = @P@_At.OptF(p, "recoil", 1) * fKick; assist = clamp(@P@_At.OptF(p, "assist", 1.5), 0.5, 3.0);
 		bool both = fh && @P@_At.Good(p, side) && @P@_At.Good(p, 1 - side), byHand = both && (how == 0 || loading == BELT);
 		if (hasSpin && SpinFrame() < 0)
 		{
@@ -187,12 +196,15 @@ class @P@_Gun : Weapon abstract
 			}
 		}
 		heatWas = heat;
-		heat = building > 0 ? min(1.0, double(building) / max(1, chargeTics)) : max(0, heat - 0.12);
+		heat = building > 0 ? min(1.0, double(building) / max(1, Charge())) : max(0, heat - 0.12);
 		Vector3 hand = both ? InMe(p, @P@_At.At(p, 1 - side, (-1.5, 0, -4.2))) : (0, 0, 0);
 		int look = trig && !braced ? 1 : 0;                  // the free hand: 0 open, 1 closed, 2 with a magazine or shells, 3 on the magazine, 4 on the gun
 
 		Moves(p);
 		Fool(p, both, trig, hand);
+		bool swaps = Swaps(p, both, press, trig, hand);
+		if (swaps) press = false;
+		PartWork(p);
 
 		// a pump that is due needs no button: a hand on it, back and forward. Or one hand: snap the gun down and up
 		if (works == PUMP && !Direct())
@@ -220,6 +232,12 @@ class @P@_Gun : Weapon abstract
 				@P@_At.Buzz(p, side, 0.4, 2);
 			}
 		}
+
+		// a gun in each hand: nobody has a hand for the pump, so it is flicked, and does not work itself
+		bool flicked = works == PUMP && !Direct() && how == 0 && (side || @P@_Gun(p.player.OffhandWeapon)) && @P@_At.Good(p, side) && @P@_At.Opt(p, "flick", 2) > 0;
+		bool dualNow = b & BT_USER3;
+		if (dualNow && !wasDual && !side) Second(p);
+		wasDual = dualNow;
 
 		// THE HANDLE, SLIDE OR PUMP: worked at any time
 		bool nearMag = loading == MAGAZINE && magIn && (hand - magGrabAt).Length() < (hand - (knobAt - (rack, 0, 0))).Length();      // a pistol's slide is a hand's width from its magazine
@@ -267,9 +285,12 @@ class @P@_Gun : Weapon abstract
 		else if (works == BREAKS) LoadBreech(p, byHand, press && trig, relPress, trig, hand);
 		else if (loading == MAGAZINE) LoadMagazine(p, byHand, press, relPress, off, hand);
 		else if (loading == SHELLS) LoadShells(p, byHand, press && trig, relPress, trig, hand);
-		if (!classic && works == PUMP && phase != BYSELF && (!byHand || @P@_At.Opt(p, "pump", 0) == 1) && !racking && (spent || !chamber) && rounds > 0 && kick == 0 && rack == 0 && !pulled) { phase = BYSELF; clock = 32; }
+		if (!classic && works == PUMP && phase != BYSELF && ((!byHand && !flicked) || @P@_At.Opt(p, "pump", 0) == 1) && !racking && (spent || !chamber) && rounds > 0 && kick == 0 && rack == 0 && !pulled) { phase = BYSELF; clock = 32; }
+		// nothing to pump, and a hand on the pump all the same: it holds the wood, and the pump stays shut
+		if (works == PUMP && look == 0 && !classic && byHand && !tossing && !racking && phase == IDLE && @P@_At.Opt(p, "pump", 0) == 0 && (hand - knobAt).Length() < GRAB_PUMP * assist) look = 4;
 		look = phase == OUTHAND || phase == INSERT ? 3 : phase == CARRY ? 2 : braced ? 4 : look;
 		if (look == 4 && !hasOff) look = trig ? 1 : 0;
+		if (partIn != 'None') look = 1;
 		if (racking && hasOver) look = 5;                       // his hand is ON the slide, and rides it until he lets go
 		if (fh) fh.Show(p, look, self);
 		Extra(p);
@@ -421,10 +442,10 @@ class @P@_Gun : Weapon abstract
 			if (!off) { if (!Keeps(p)) GiveBack(clock); Spill(p, 1, clock); phase = EMPTY; break; }
 			Vector3 top = InMe(p, @P@_At.At(p, 1 - side, heldTopAt)), d = top - wellAt;
 			double deep = Up(d);
-			Vector3 beside = d + magWay * deep, ax = @P@_At.Way(p, 1 - side, heldAxis), gu = @P@_At.Way(p, side, -magWay);
+			Vector3 beside = d + magWay * deep;
 			double cap = REACH * assist, mouth = (wellAt - magTopAt) dot magWay;
 			if (beside.Length() > cap || deep < -cap) away = true;                 // one just pulled out has to leave the gun before it can go back in
-			if (away && beside.Length() < cap && deep < mouth + cap * 0.5 && deep > -cap && acos(clamp(ax dot gu, -1, 1)) < min(85, TILT * assist))      // caught: it goes on the well's own line, and he only has to push along it
+			if (away && beside.Length() < cap && deep < mouth + cap * 0.5 && deep > -cap)      // caught, however he holds it (his answer, 2026-12-22): it goes on the well's own line, and he only has to push along it
 			{
 				phase = INSERT; magIn = true; rounds = clock;
 				magOut = magWas = (top - magTopAt) dot magWay;
@@ -496,7 +517,7 @@ class @P@_Gun : Weapon abstract
 			clock++;
 			if (clock < 32)
 			{
-				if ((p.player.cmd.buttons & Fires()) && rounds > 0) clock = 31;
+				if ((p.player.cmd.buttons & Fires()) && !heldOver && rounds > 0) clock = 31;      // (not the very pull that asked for it)
 				else if (clock >= 12)
 				{
 					if (rounds < Cap() && Any()) { rounds += Take(1); if (!hasRack) Feed1(); Say(p, "magin"); clock = 0; }
@@ -586,7 +607,7 @@ class @P@_Gun : Weapon abstract
 		if (!c) return;
 		let m = Actor.Spawn(c, hand ? @P@_At.At(p, 1 - side, heldTopAt - heldAxis * 9) : @P@_At.At(p, side, magGrabAt + magWay * magOut), NO_REPLACE);
 		let dm = @P@_DroppedMag(m);
-		if (dm) { dm.left = Keeps(p) ? n : 0; dm.full = clipSize; dm.kind = feed; dm.target = p; }
+		if (dm) { dm.left = Keeps(p) ? n : 0; dm.full = clipSize; dm.kind = feed; dm.target = p; if (stack > 0) dm.frame = Gone(n); }
 		if (m) { m.angle = p.angle; m.vel = p.vel + (frandom(-0.4, 0.4), frandom(-0.4, 0.4), -1.0) + fling; }
 		fling = (0, 0, 0);
 	}
@@ -598,6 +619,13 @@ class @P@_Gun : Weapon abstract
 		if (!c) return;
 		c.vel = p.vel + @P@_At.Way(p, side, (frandom(-1.6, -0.6), (side ? 1 : -1) * frandom(3.0, 4.4), frandom(1.8, 2.8)));
 		c.angle = p.angle + frandom(-20, 20); c.pitch = frandom(-30, 30);
+		if (hasHull)                                             // it was seen riding out on the bolt: it leaves from there, lying as it lay, and only then turns over
+		{
+			c.angle = p.angle; c.pitch = p.pitch;
+			if (@P@_At.Good(p, side)) { Vector3 d = @P@_At.Dir(p, side, 0, 0); c.angle = atan2(d.y, d.x); c.pitch = -@P@_At.Pitch(p, side); }
+			c.vel = p.vel + @P@_At.Way(p, side, (frandom(-1.0, -0.5), (side ? 1 : -1) * frandom(2.6, 3.4), frandom(1.6, 2.2)));
+			c.prev = c.pos;
+		}
 		double big = @P@_At.OptF(p, "casing_size", 1);
 		c.Scale *= big;
 	}
@@ -611,7 +639,7 @@ class @P@_Gun : Weapon abstract
 		// pointed at the floor, the trigger asks for a reload
 		if (@P@_At.Opt(p, "gesture", 1) == 1 && !w.Direct() && w.phase == IDLE && !w.racking && w.WantsAmmo() && !w.opened && w.Any() && @P@_At.Good(p, invoker.side) && @P@_At.Pitch(p, invoker.side) < -@P@_At.OptF(p, "down", 60))
 		{
-			w.wantLoad = true; w.building = 0;
+			w.wantLoad = true; w.heldOver = true; w.building = 0;
 			player.SetPsprite(invoker.Psp(), w.FindState("DryHold"));
 			return;
 		}
@@ -629,11 +657,12 @@ class @P@_Gun : Weapon abstract
 			else if (w.hasRack) w.locked = true;                // the last one: it stays open
 		}
 		Sound s = w.Heard("fire");
-		if (w.chargeTics == 0) A_StartSound(s, CHAN_WEAPON, CHANF_OVERLAP);
+		if (w.chargeTics == 0) A_StartSound(s, CHAN_WEAPON, CHANF_OVERLAP, 1 - w.fQuiet * 0.7, ATTN_NORM, 1 + w.fQuiet * 0.2);
+		if (w.fQuiet > 0.4) w.PartSay(p, w.With('quiet'), "quiet");      // its own shot, small, and the silencer's thump on top: two guns with one still sound like two
 		// a shot leaves the hand, not the sight above it, so the sight is zeroed: the two meet zeroCm ahead
 		// (the engine turns these angles with the hand, roll and all)
-		double up = w.zeroCm > 0 ? atan(w.sightAt.z * @P@_At.F('vr_weaponScale', 1) / w.zeroCm) : 0;
-		double wide = w.exact ? 0 : w.braced ? w.spreadTwo : w.spreadOne;
+		double up = w.Rise();
+		double wide = w.exact ? 0 : (w.braced ? w.spreadTwo : w.spreadOne) * w.fSpread;
 		Name still = '@P@_StillPuff';
 		class<Actor> puff = w.exact ? still : w.puffKind, shot = w.missileKind;
 		// Doom's own scatter: always for a shotgun's pellets, for the rest only if asked (and never on the first shot, as in Doom)
@@ -656,26 +685,29 @@ class @P@_Gun : Weapon abstract
 					Console.Printf("BALL slope %.4f turn %.2f", go.z / go.xy.Length(), Actor.DeltaAngle(VectorAngle(go.x, go.y), VectorAngle(line.x, line.y)));
 				}
 			}
-			else A_FireBullets(sx, up + sy, -1, w.shotDamage, puff, (w.dice ? 0 : FBF_NORANDOM) | FBF_EXPLICITANGLE | FBF_NORANDOMPUFFZ);   // -1: one bullet, and the first of a burst is aimed too
+			else A_FireBullets(sx, up + sy, -1, max(1, int(w.shotDamage * w.fHurt + 0.5)), puff, (w.dice ? 0 : FBF_NORANDOM) | FBF_EXPLICITANGLE | FBF_NORANDOMPUFFZ);   // -1: one bullet, and the first of a burst is aimed too
 		}
 		if (air) { air.taking = null; if (!w.exact) air.Shot(p, w); }
 		if (w.exact)
 		{
-			Vector3 m = @P@_At.At(p, invoker.side, w.muzzleAt), q = @P@_At.At(p, invoker.side, w.muzzleAt + (1000, 0, 0)) - m, e = @P@_At.At(p, invoker.side, w.sightAt) - p.AttackPos;
+			Vector3 m = @P@_At.At(p, invoker.side, w.muzzleAt), q = @P@_At.At(p, invoker.side, w.muzzleAt + (1000, 0, 0)) - m, e = @P@_At.At(p, invoker.side, w.Eye()) - p.AttackPos;
 			Console.Printf("BARREL slope %.4f sight up %.2f zero %.1f", q.z / q.xy.Length(), e.z, w.zeroCm * @P@_At.F('vr_vunits_per_meter', 34) * 0.01);
 		}
 		A_GunFlash("Nothing", GFF_NOEXTCHANGE);
-		p.A_AlertMonsters();
+		if (w.fQuiet > 0) p.A_AlertMonsters(1024 * (1 - w.fQuiet)); else p.A_AlertMonsters();
 		if (w.chambers > 0) w.turnGoal += 360.0 / w.chambers;
 		w.kick = 1; w.kickWas = 0.4; w.flash = 3; w.flashTurn = (w.flashTurn + random(1, 2)) % 3;
 		if (w.works != PUMP && w.works != BREAKS) { w.bolt = w.boltCm; w.Brass(p); }
 		@P@_At.Buzz(p, invoker.side, 0.9, 3);
 		if (w.braced) @P@_At.Buzz(p, 1 - invoker.side, 0.45, 2);
-		if (!@P@_At.Opt(p, "light", 1)) return;
-		let l = @P@_FlashLight(Actor.Spawn("@P@_FlashLight", @P@_At.At(p, invoker.side, w.muzzleAt + (6, 0, 0)), NO_REPLACE));
+		if (!@P@_At.Opt(p, "light", 1) || w.fQuiet > 0.4) return;
+		let l = @P@_FlashLight(Actor.Spawn("@P@_FlashLight", @P@_At.At(p, invoker.side, w.Nose() + (6, 0, 0)), NO_REPLACE));
 		if (l) l.tint = w.flashColor;
+		if (air && air.fx) @P@_Glow.OfShot(p, @P@_At.At(p, invoker.side, w.Nose()), @P@_At.Way(p, invoker.side, (1, 0, 0)), w.flashColor, w.boom);
 	}
 	// a gun that builds up: it hums, its lamps come on, and nothing stops it once it has begun
+	// how long it builds up: a third of it with the fire rates unlocked
+	clearscope int Charge() { return owner && @P@_At.Opt(PlayerPawn(owner), "rate", 1) ? (chargeTics + 2) / 3 : chargeTics; }
 	action void A_Build()
 	{
 		let w = invoker;
@@ -687,9 +719,9 @@ class @P@_Gun : Weapon abstract
 		}
 		w.building++;
 		let air = @P@_Game(EventHandler.Find("@P@_Game"));
-		if (air) air.Fill(PlayerPawn(self), w, min(1.0, double(w.building) / max(1, w.chargeTics)));
-		if (w.building % 5 == 0) @P@_At.Buzz(PlayerPawn(self), invoker.side, 0.15 + 0.5 * w.building / max(1, w.chargeTics), 5);
-		if (w.building > w.chargeTics) player.SetPsprite(invoker.Psp(), w.FindState("Shoot"));
+		if (air) air.Fill(PlayerPawn(self), w, min(1.0, double(w.building) / max(1, w.Charge())));
+		if (w.building % 5 == 0) @P@_At.Buzz(PlayerPawn(self), invoker.side, 0.15 + 0.5 * w.building / max(1, w.Charge()), 5);
+		if (w.building > w.Charge()) player.SetPsprite(invoker.Psp(), w.FindState("Shoot"));
 	}
 	// After a shot. Fire rate unlocked: let go of the trigger and the gun is ready at once, so it shoots as fast as he pulls, and a pump gun as soon
 	// as it is pumped. Held down, or with the rate left to Doom, it waits its tics out.
@@ -697,23 +729,35 @@ class @P@_Gun : Weapon abstract
 	{
 		let w = invoker; let p = PlayerPawn(self);
 		A_Tend();
-		if (++w.sinceShot < 2 || w.modes != SINGLE || !@P@_At.Opt(p, "rate", 1) || (w.Direct() && (w.works == PUMP || w.works == BREAKS))) return;
+		bool slow = w.chargeTics > 0 || (w.chambers > 0 && w.works != BREAKS);       // a launcher or a gun that builds up: Doom holds these back too, and he wants them let go
+		if (++w.sinceShot < 2 || (w.modes != SINGLE && !slow) || !@P@_At.Opt(p, "rate", 1) || (w.Direct() && (w.works == PUMP || w.works == BREAKS))) return;
 		if (player.cmd.buttons & invoker.Fires()) return;
 		player.refire = 0;
 		player.SetPsprite(invoker.Psp(), w.FindState("Ready"));
 	}
-	action void A_Up() { A_Raise(@P@_At.Opt(PlayerPawn(self), "switch", 0) ? 200 : 18); A_Tend(); }
+	// UP AND DOWN ARE THE GUN'S OWN. The engine tips a gun that is on its way about a place of its own, and a part that is turned (barrels, a drum) is tipped
+	// the wrong way with it: it stood off the gun. So the engine is told it is up, and the gun tips itself (Placed), all of it about one place.
+	void StayUp(PlayerPawn p) { let g = p && p.player ? p.player.FindPSprite(Psp()) : null; if (g) { g.y = WEAPONTOP; g.oldy = WEAPONTOP; } }
+	action void A_Up()
+	{
+		let p = PlayerPawn(self); let w = invoker;
+		if (!w.begun) { w.begun = true; w.low = 1; w.safeOff = 6; }
+		w.StayUp(p);
+		A_Tend();
+		w.low = @P@_At.Opt(p, "switch", 0) ? 0 : max(0, w.low - 0.19);
+		if (w.low <= 0) A_Raise(200);
+	}
 	// Put away whole, with the hand that holds it and all that is on it (it sank bare, its hand and magazine gone from the first tic). All of it goes
 	// in the tic that ends it: A_Lower brings the next gun up from inside that call, so this is the last chance.
 	action void A_Down()
 	{
-		let p = PlayerPawn(self); int by = @P@_At.Opt(p, "switch", 0) ? 200 : 18;
-		let g = p && p.player ? p.player.FindPSprite(invoker.Psp()) : null;
-		bool last = !g || g.y + by >= WEAPONBOTTOM || (p.player.cheats & CF_INSTANTWEAPSWITCH);
-		if (last) invoker.PutAway(p);
-		A_Lower(by);
-		if (last) return;
-		for (let ps = p.player.psprites; ps; ps = ps.Next) if (ps.Caller == invoker && ps != g) { ps.oldy = g.oldy; ps.y = g.y; }
+		let p = PlayerPawn(self); let w = invoker;
+		w.lowWas = w.low;
+		w.low = min(1, w.low + 0.19);
+		bool last = w.low >= 1 || @P@_At.Opt(p, "switch", 0) || !p || !p.player || (p.player.cheats & CF_INSTANTWEAPSWITCH);
+		if (!last) { w.StayUp(p); return; }
+		w.PutAway(p);
+		A_Lower(200);
 	}
 	// alt fire: lets a bolt or slide that stayed open run home on a new magazine, or else turns the selector
 	action void A_Selector()
@@ -725,15 +769,21 @@ class @P@_Gun : Weapon abstract
 			invoker.Say(p, "close"); @P@_At.Buzz(p, invoker.side, 0.6, 2);
 			return;
 		}
-		if (invoker.twinKind != 'None' && !invoker.side && @P@_At.Opt(p, "twin", 1))      // the second pistol, out or away
-		{
-			invoker.two = !invoker.two; @P@_At.Buzz(p, 1, 0.5, 4);
-			return;
-		}
+		if (invoker.pair && invoker.Second(p)) return;       // a pistol's second one, out or away: alt fire does it too
+		if (A_Zoom()) return;                               // the eye at a scope: alt fire is its zoom
+		if (A_Launch()) return;                             // the barrel that was put under it
 		if (invoker.modes != SELECTOR) return;             // (alt fire opens a gun that breaks: Hinge)
 		invoker.full = !invoker.full;
 		invoker.Say(p, "select", 0.8);
 		@P@_At.Buzz(p, invoker.side, 0.25, 1);
+	}
+	// THE SECOND GUN, out or away: the Dual button (+user3: Brutal Doom's, and RSQ Controls has it bound). dual: 0 none, 1 the pistol only, 2 every gun
+	bool MayTwo(PlayerPawn p) { return twinKind != 'None' && !side && @P@_At.Opt(p, "dual", 1) >= (pair ? 1 : 2); }
+	bool Second(PlayerPawn p)
+	{
+		if (!MayTwo(p)) return false;
+		two = !two; @P@_At.Buzz(p, 1, 0.5, 4);
+		return true;
 	}
 	action void A_Tend()
 	{
@@ -743,6 +793,8 @@ class @P@_Gun : Weapon abstract
 			A_OverlayFlags(i, PSPF_RENDERSTYLE | PSPF_FORCESTYLE, true);
 			A_OverlayRenderStyle(i, STYLE_Add);
 		}
+		if (invoker.signOn) for (int c = 0; c < 3; c++) for (int k = 0; k < invoker.SIGNPARTS; k++) { int i = invoker.L_SIGN + c * 10 + k + invoker.side * 30; A_OverlayFlags(i, PSPF_RENDERSTYLE | PSPF_FORCESTYLE | PSPF_FORCEALPHA, true); A_OverlayRenderStyle(i, STYLE_Add); A_OverlayAlpha(i, min(1.0, invoker.signTone[c] * (k == 8 && invoker.signLook % 10 != 6 ? invoker.signDim : 1))); }
+		if (invoker.fLens && !invoker.fScope) { A_OverlayFlags(L_LENS + invoker.side * 30, PSPF_RENDERSTYLE | PSPF_FORCESTYLE, true); A_OverlayRenderStyle(L_LENS + invoker.side * 30, STYLE_Add); }
 		if (invoker.hasHeat) { A_OverlayFlags(L_HEAT + invoker.side * 30, PSPF_FORCEALPHA, true); A_OverlayAlpha(L_HEAT + invoker.side * 30, invoker.heat); }
 	}
 	action void A_GunReady() { A_WeaponReady(WRF_ALLOWRELOAD); A_Tend(); }
@@ -788,9 +840,13 @@ class @P@_Gun : Weapon abstract
 		else { Layer(p, L_HAND, "PartHand", true, sq ? 1 : 0); Wear(p, L_HAND, suit ? "U" : "Y", (sq ? 1 : 0) + blue); }     // (Y: a second gun's glove is a model of that gun's, because the engine draws it in the off hand only for the weapon itself)
 		bool slides = works == PUMP && loading == SHELLS;       // a pump gun's is the shell on its way in
 		int see = counts > 0 ? Shown() : 0;
-		Layer(p, L_MAG, "PartMag", hasMag && (counts > 0 ? see > 0 : slides ? slideIn > 0 : works == BREAKS ? rounds > 0 || spent : magIn), counts > 0 ? clamp(counts - see, 0, counts - 1) : -1);
+		Layer(p, L_MAG, "PartMag", hasMag && (counts > 0 ? see > 0 : slides ? slideIn > 0 : works == BREAKS ? rounds > 0 || spent : magIn), counts > 0 ? clamp(counts - see, 0, counts - 1) : stack > 0 ? Gone(Direct() ? min(clipSize, Endless() ? clipSize : Spare()) : rounds) : -1);
 		Layer(p, L_BOLT, "PartBolt", hasBolt);
-		Layer(p, L_RACK, "PartRack", hasRack);
+		Layer(p, L_RACK, "PartRack", hasRack, hasSafe ? (low > 0 || safeOff > 0 ? 1 : 0) : -1);
+		if (safeOff > 0 && low <= 0) safeOff--;
+		// the hammer: back once the slide has been, down on an empty chamber. The stop: up when the slide stays back. The button: in while the magazine is being let go
+		if (hasLever) Layer(p, L_LEVER, "PartLever", true, (chamber || locked || rack > 1 || bolt > 0.5 || (Direct() && Any()) ? 0 : 1) + (locked ? 2 : 0) + (!Direct() && !magIn && letGo > 0 ? 4 : 0));
+		letGo = magIn ? 7 : max(0, letGo - 1);
 		Layer(p, L_TRIG, "PartTrigger", hasTrig, sq ? 1 : 0);
 		Layer(p, L_SEL, "PartSelector", hasSel, full ? 1 : 0);
 		if (left)
@@ -800,21 +856,173 @@ class @P@_Gun : Weapon abstract
 			Layer(p, L_OFF, "Show", look >= 3, -1, left);
 		}
 		else { Layer(p, L_OFF, "PartOff", look >= 3, look == 3 ? 1 : 0); if (look >= 3) Wear(p, L_OFF, look == 5 ? "N" : "V", (look == 3 ? 1 : 0) + blue); }
-		if (suit && bareFist) { let ps = p.player.FindPSprite(Psp()); if (ps) ps.Sprite = GetSpriteIndex("TNT1"); }      // the knuckles are a glove's size
+		if (suit && bareFist) { let ps = p.player.FindPSprite(Psp()); if (ps) { if (hasSuited) ps.Frame = 1; else ps.Sprite = GetSpriteIndex("TNT1"); } }      // the knuckles are a glove's size
 		Layer(p, L_GLASS, "PartGlass", hasGlass);
 		let air = @P@_Game(EventHandler.Find("@P@_Game"));
-		Layer(p, L_FLASH, "PartFlash", flash > 0 && boom != 6 && !(air && air.fx), flashTurn);      // (fx.zs has its own, and this one would cut a square out of it)
-		Layer(p, L_HEAT, "PartHeat", hasHeat && heat > 0.01);
+		Layer(p, L_FLASH, "PartFlash", flash > 0 && fQuiet < 0.4 && boom != 6 && !(air && air.fx), flashTurn);      // (fx.zs has its own, and this one would cut a square out of it)
+		Layer(p, L_HEAT, "PartHeat", hasHeat && heat > 0.01 && (!(suit && bareFist) || hasSuited), hasSuited ? (suit ? 1 : 0) : -1);
 		Layer(p, L_SPIN, "PartSpin", hasSpin, SpinFrame());
+		if (marks > 0) Layer(p, L_TUBE, "PartTube", gore > 0 && (!suit || hasSuited), clamp(gore - 1 + (goreAge > WET ? marks / 2 : 0), 0, marks - 1) + (suit ? 8 : 0));      // what stays on the knuckles
+		else if (tubes > 0 && tubeBy) Layer(p, L_TUBE, "PartTube", Direct() || magIn, tubes - Share());
+		else if (tubes > 0) Layer(p, L_TUBE, "PartTube", true, clamp(tubes - (Direct() ? min(tubes, Endless() ? tubes : Spare()) : loading == MAGAZINE ? (tubes > 1 ? rounds : 0) + chamber : rounds), 0, tubes));       // what is in the tube, seen through its windows
+		if (hasHull) Layer(p, L_HULL, "PartHull", spent && !tossing);                                                                            // the empty in the chamber: the bolt has it by the rim, and it goes with the bolt
+		PartLayers(p);
+		Signs(p);
 	}
-	void NoLayers(PlayerPawn p) { for (int i = L_HAND; i <= L_SPIN; i++) p.player.SetPsprite(i + side * 30, null); }
+	int Gone(int n) { return stack - clamp((n * stack + clipSize - 1) / max(1, clipSize), 0, stack); }      // the picture of a magazine with n in it
+	int Share() { int n = Direct() ? min(clipSize, Endless() ? clipSize : Spare()) : rounds; return clamp((n * tubes + clipSize - 1) / max(1, clipSize), 0, tubes); }
+	void NoLayers(PlayerPawn p) { for (int i = L_HAND; i <= L_LEVER; i++) if (i != 2321) p.player.SetPsprite(i + side * 30, null); if (signOn) for (int k = 0; k < 30; k++) p.player.SetPsprite(L_SIGN + k + side * 30, null); p.player.SetPsprite(L_SIGNBOX + side * 30, null); signOn = false; }
 	virtual void PutAway(PlayerPawn p)
 	{
-		NoLayers(p);
+		NoLayers(p); NoParts(p);
 		if (phase == CARRY) GiveBack(clock);
 		tossing = 0; toss = 0; tossWas = 0; snap = 0; wasOn = false; twirl = 0; twirlWas = 0; fumes = 0; lamp = 0; byPalm = false; tracked = false;
 		racking = false; rack = 0; magOut = 0; building = 0; heat = 0; turnBy = 0; cycle = 0; opened = false; spent = spent && !classic;
-		phase = magIn ? IDLE : EMPTY; clock = 0;
+		phase = magIn ? IDLE : EMPTY; clock = 0; begun = false;
+	}
+
+	// ---- AMMO, SHOWN ON THE GUN (forge2/ammo.py puts the figures into a pack, and says by a service where each gun has them; without it there is nothing here).
+	// The big arc: beside the gun, on the free hand's side: a mark a round in an arc, the number loaded, what is left over and what it is. It breathes: green, down through
+	// yellow and orange to a red that pants (his words, 05:18), or from whatever colour he picks in the menu. Every figure is there in pure red, green and blue light, laid over each other: how strong
+	// each is makes the shade. A reload counts up, an empty one says RELOAD in turns with 0, and when it is low it stutters.
+	const L_SIGN = 2370; const SIGNPARTS = 9;                       // the arc, three figures, three small ones, the word, RELOAD
+	bool signAsked, signOn; Vector3 signAt; double signBig; int signMarks, signWord, signShown, signFrom; double signX[9], signY[9], signTone[3], signShare, signBreath;
+	// WHICH LOOK (forge2/ammo_looks.py): 0 a box over the gun, 1 let into its metal, 2 a screen, 3 a counter in its side, 4 a bar of light, 5 the end of a line, 6 the big arc.
+	// 10 more: the same with something on top of the gun. Only the figures are moved about; the rest is made where it stands.
+	const L_SIGNBOX = 2339;                                          // the metal of it: below the lights, so that it is drawn before them
+	int signKey, signLook, signMine, signSpr[37], signDig, signAge, signPhase; bool signRide, signSmall, signPad, signFrame; Vector3 signA, signB; double signBX, signBY, signSX, signSY, signDim, signSize[3];
+	bool SignLoad(PlayerPawn p, Service sv, int key)
+	{
+		String s = key % 10 == 6 ? "" : sv.GetString("look", "", key, 0, self);
+		if (s == "" && key >= 10) { key -= 10; s = key == 6 ? "" : sv.GetString("look", "", key, 0, self); }
+		if (s.Left(1) == "@") { key = s.Mid(1).ToInt(); s = sv.GetString("look", "", key, 0, self); }
+		signLook = key;
+		Array<String> w;
+		if (key % 10 == 6)
+		{
+			s = sv.GetString("spot", "", 0, 0, self); s.Split(w, " ");
+			if (w.Size() < 6) return false;
+			signAt = (w[0].ToDouble(), w[1].ToDouble(), w[2].ToDouble()); for (int i = 0; i < 3; i++) signSize[i] = w[3].ToDouble();
+			signA = (0.042, -0.999, 0); signB = (0.295, 0.012, 0.955); signBX = -1.6; signBY = 0; signSX = 1.75; signSY = 0.95; signDig = 3; signRide = false; signSmall = true; signPad = false;
+		}
+		else
+		{
+			s.Split(w, " ");
+			if (w.Size() < 20) return false;
+			signAt = (w[0].ToDouble(), w[1].ToDouble(), w[2].ToDouble()); signA = (w[3].ToDouble(), w[4].ToDouble(), w[5].ToDouble()); signB = (w[6].ToDouble(), w[7].ToDouble(), w[8].ToDouble());
+			for (int i = 0; i < 3; i++) signSize[i] = w[9 + i].ToDouble();
+			signBX = w[12].ToDouble(); signBY = w[13].ToDouble(); signSX = w[14].ToDouble(); signSY = w[15].ToDouble();
+			signDig = w[16].ToInt(); signRide = w[17].ToInt() > 0; signSmall = w[18].ToInt() > 0; signPad = w[19].ToInt() > 0;
+		}
+		Array<String> n; s = sv.GetString("names", "", key % 10); s.Split(n, " ");
+		for (int i = 0; i < 37; i++) { Name nm = i < n.Size() ? n[i] : "TNT1"; signSpr[i] = GetSpriteIndex(nm); }
+		signFrame = n.Size() > 36 && n[36] != "TNT1";
+		return true;
+	}
+	void SignSet(PlayerPawn p, int k, bool on, int kind, int skin, int frame, double x, double y)
+	{
+		signX[k] = x; signY[k] = y;
+		for (int c = 0; c < 3; c++)
+		{
+			bool lit = on && signTone[c] > 0.03;
+			Layer(p, L_SIGN + c * 10 + k, "PartSign", lit);
+			if (!lit) continue;
+			let ps = p.player.FindPSprite(L_SIGN + c * 10 + k + side * 30);
+			if (!ps || ps.Caller != self) continue;
+			ps.Sprite = signSpr[kind + skin + c]; ps.Frame = frame;
+		}
+	}
+	// red, green and blue for how much of it is left, 0 to 1. From: the player's own color, by the picker (as RSQ Laser Sight's)
+	static Vector3 SignColour(double s, int rgb, bool warns)
+	{
+		static const double AT[] = { 0.72, 0.46, 0.26, 0.10 };
+		static const double DOWN[] = { 0, 0, 0,  1.00, 0.86, 0.08,  1.00, 0.42, 0.04,  1.00, 0.07, 0.05 };       // yellow, orange, red
+		Vector3 c = (((rgb >> 16) & 255) / 255.0, ((rgb >> 8) & 255) / 255.0, (rgb & 255) / 255.0);
+		if (!warns || s >= AT[0]) return c;
+		for (int i = 1; i < 4; i++)
+		{
+			Vector3 to = (DOWN[i * 3], DOWN[i * 3 + 1], DOWN[i * 3 + 2]);
+			if (s >= AT[i]) { double k = (s - AT[i]) / (AT[i - 1] - AT[i]); return c * k + to * (1 - k); }
+			c = to;
+		}
+		return c;
+	}
+	void SignsOff(PlayerPawn p) { for (int k = 0; k < 30; k++) if (k % 10 < SIGNPARTS) Layer(p, L_SIGN + k, "PartSign", false); signOn = false; }
+	void Signs(PlayerPawn p)
+	{
+		let sv = Service.Find("@P@_SignSpots");
+		if (!sv) return;
+		if (!signAsked)
+		{
+			signAsked = true; signKey = -2; signMine = sv.GetString("mine", "", 0, 0, self).ToInt();
+			Array<String> w; String s = sv.GetString("spot", "", 0, 0, self); s.Split(w, " ");
+			if (w.Size() >= 6) { signMarks = w[4].ToInt(); signWord = w[5].ToInt(); } else signMarks = 0;
+		}
+		if (signMarks <= 0) return;
+		int want = @P@_At.Opt(p, "ammo_show", 1), key = want <= 0 ? -1 : want == 1 ? signMine : clamp(want - 2, 0, 6);
+		if (key >= 0 && fitted[1] != 'None') key += 10;
+		if (key != signKey) { SignsOff(p); Layer(p, L_SIGNBOX, "PartSignBox", false); signKey = key; if (key < 0 || !SignLoad(p, sv, key)) { signKey = key; signLook = -1; } }
+		if (signLook < 0) return;
+		int look = signLook % 10, late = signLook >= 10 ? 10 : 0;
+		bool air = look == 0 || look >= 5;                       // it hangs in the air: it goes when the eye is behind the sights, and it has no metal
+		Layer(p, L_SIGNBOX, "PartSignBox", signFrame);
+		if (signFrame) { let ps = p.player.FindPSprite(L_SIGNBOX + side * 30); if (ps && ps.Caller == self) { ps.Sprite = signSpr[36]; ps.Frame = 0; } }
+		bool on = feed && !sighting && (!air || (low <= 0.01 && twirl == 0 && !tossing));
+		if (on && air && (sightAt.x != 0 || sightAt.z != 0) && @P@_At.Good(p, side))             // an eye behind the sights sees the sights
+		{
+			Vector3 eye = InMe(p, (p.pos.xy, p.player.viewz)), se = Eye();
+			if (eye.x < se.x && abs(eye.y - se.y) < 5 && abs(eye.z - se.z) < 6) on = false;
+		}
+		if (!on) { if (signOn) SignsOff(p); return; }
+		int cost = max(1, perShot), n, top, spare = -1;
+		if (Direct()) { let a = Ammo(p.FindInventory(feed)); n = Spare() / (cost > 2 ? cost : 1); top = max(1, (a ? a.MaxAmount : 1) / (cost > 2 ? cost : 1)); }
+		else { n = rounds + (works != BREAKS && chamber ? 1 : 0); top = max(1, clipSize + (works == PUMP ? 1 : 0)); spare = Spare(); }
+		if (Endless()) { n = max(n, 1); if (Direct()) n = top; }
+		// a reload counts up, and the line comes out again
+		if (!signOn || (phase != signPhase && phase == DROP)) signAge = 0; else signAge++;
+		signPhase = phase;
+		if (!signOn || n <= signShown) { signShown = n; signFrom = n; }
+		else { if (signFrom > signShown) signFrom = signShown; signShown = min(n, signShown + max(1, (n - signFrom) / 18)); }
+		int show = min(signDig > 2 ? 999 : 99, signShown);
+		double share = clamp(double(signShown) / top, 0, 1);
+		bool low4 = signShown * 4 <= top || (signShown <= 3 && top > 6);       // a quarter (RSQ Gun Cards), or three shots left (RSQ Laser Sight, his word 12-15)
+		int bars = clamp(int(share * 20 + 0.95), 0, 20);
+		if (low4) share = min(share, 0.10);
+		signShare = signOn ? signShare + (share - signShare) * 0.06 : share;      // from one shade to the next slowly
+		signOn = true;
+		bool alive = @P@_At.Opt(p, "ammo_breathe", 1), warns = @P@_At.Opt(p, "ammo_warn", 1);
+		double hurry = warns ? signShare : 1;
+		signBreath += 360.0 / (20 + 50 * hurry); if (signBreath >= 360) signBreath -= 360;      // a breath every two seconds, as Gun Cards' (Cards Alive); a little over half a second when it is dry
+		double wave = alive ? sin(signBreath) : 0;
+		Vector3 tint = SignColour(signShare + 0.05 * wave, @P@_At.Opt(p, "ammo_color", 0x1AFF48), warns);
+		double air2 = alive ? 0.84 + (0.16 + 0.10 * (1 - hurry)) * wave : 1;
+		signTone[0] = tint.x * air2; signTone[1] = tint.y * air2; signTone[2] = tint.z * air2;
+		signDim = signAge < 30 ? 1 : max(0, 1 - (signAge - 30) / 15.0);
+		if (low4 && warns && (level.maptime * 7 + side * 11) % 41 < 6) signDim = frandom[Sign](0.4, 1);                  // it crackles back when there is little left
+		int font = clamp(@P@_At.Opt(p, "ammo_font", 0), 0, 2), skin = font * 3; signBig = signSize[font];
+		static const double BIG[] = { 2.10, 2.25, 3.10 }; static const double SMALL[] = { 0.95, 1.00, 1.25 }; static const double STEP[] = { 1.07, 1.16, 0.64 };
+		static const double WIDE[] = { 3.30, 3.30, 3.30, 3.30, 3.30, 3.30, 3.30, 3.30, 3.30, 3.30, 3.30, 3.30, 2.77, 3.21, 3.30, 2.23, 2.83, 2.45 };       // how wide each word is (forge2/ammo.py, wide)
+		bool turned = (side == 1) != @P@_At.LeftHanded();       // drawn as a mirror image: the figures are the ones made the other way round, in the other order
+		int flip = turned ? 10 : 0; double way = turned ? -1 : 1;
+		bool empty = n == 0 && spare > 0 && (level.maptime / (look == 6 ? 52 : 12)) % 2 == 0;      // the arc says RELOAD in turns with 0; the others blink it
+		double jig = low4 && warns && (level.maptime * 7 + side * 11) % 41 < 9 ? frandom[Sign](-0.45, 0.45) : 0;
+		if (look == 4) { SignSet(p, 7, true, 30, 0, bars, 0, 0); return; }
+		bool begun2 = !(look == 5 || late) || signAge > 6;        // the figures come on when the line has got there
+		if (look == 6) SignSet(p, 0, true, 0, 0, clamp((signShown * signMarks + top - 1) / top, 0, signMarks), -2.45, 0);
+		else if (look != 1 && look != 3) SignSet(p, 0, begun2, 0, 0, late, 0, 0);
+		int d = show > 99 ? 3 : show > 9 || signPad ? 2 : 1, q = show; double w = BIG[font] * STEP[font], bx = signBX;
+		for (int i = 0; i < 3; i++) { bool there = i < d && !empty && begun2; SignSet(p, 1 + i, there, 3, skin, q % 10 + flip, bx + way * ((d - 1) * 0.5 - i) * w + (i == 1 ? -jig : jig), signBY); q /= 10; }
+		double by = look == 6 && d == 3 ? 2.95 : signSX;       // three figures want more room
+		q = clamp(spare, 0, 999); int e = q > 99 ? 3 : q > 9 ? 2 : 1; w = SMALL[font] * STEP[font];
+		for (int i = 0; i < 3; i++) { SignSet(p, 4 + i, signSmall && begun2 && i < e && spare >= 0, 12, skin, q % 10 + flip, by + e * w * 0.5 + way * ((e - 1) * 0.5 - i) * w, signSY); q /= 10; }
+		if (look == 6)
+		{
+			SignSet(p, 7, true, 21, skin, signWord + flip, by + WIDE[font * 6 + signWord] * 0.5, spare >= 0 ? -0.45 : 0.1);
+			SignSet(p, 8, empty, 21, skin, 4 + flip, -1.6 + jig, 0);
+			return;
+		}
+		SignSet(p, 7, look == 2 && signSpr[30] != signSpr[21], 30, 0, bars, 0, 0);
+		SignSet(p, 8, (look == 5 || late) && signDim > 0.02, 33, 0, late + min(7, signAge), 0, 0);
 	}
 
 	// THE ENGINE ASKS EACH FRAME. Its space: x to the left as this model is drawn (Scale -1), y up, z back; cm.
@@ -833,11 +1041,31 @@ class @P@_Gun : Weapon abstract
 			if (gs && gs.Has(layer)) [t, r] = gs.Place(self, layer, f);
 			return t, r;
 		}
+		if (layer >= L_SIGN && layer < L_SIGN + 60)
+		{
+			int k = (layer - L_SIGN) % 30, c = k / 10;
+			k %= 10;
+			[t, r] = Placed(t, r, signRide ? L_RACK : PSP_WEAPON, f);
+			Vector3 near = (signA.y * signB.z - signA.z * signB.y, signA.z * signB.x - signA.x * signB.z, signA.x * signB.y - signA.y * signB.x) * (0.012 * (c + 1));       // (one a hair in front of the other, or the second would not be drawn)
+			if (signLook % 10 == 6 || (k > 0 && k < 7)) near += signAt + (signA * signX[k] + signB * signY[k]) * signBig;
+			t += Off(near);
+			return t, r;
+		}
+		if (layer == L_SIGNBOX + side * 30) { [t, r] = Placed(t, r, signRide ? L_RACK : PSP_WEAPON, f); return t, r; }
 		if (layer >= L_HAND) layer -= side * 30;
+		if (layer == L_PART) { asked = PSP_WEAPON; askedAt = f; return Off(partWas + (partAt - partWas) * f), (0, 0, 0); }
+		int i = PlaceOf(layer);
+		if (i < 0) { [t, r] = Placed(t, r, layer, f); if (layer == L_FLASH) t += Off((fLong, 0, 0)); return t, r; }
+		[t, r] = Placed(t, r, Host(i), f);                     // where what it is on is, and what that turns about (asked): the engine turns after it moves
+		return t + Off(mountAt[i]), r;
+	}
+	ui Vector3, Vector3 Placed(Vector3 t, Vector3 r, int layer, double f)
+	{
 		asked = layer; askedAt = f;
 		double k = kickWas + (kick - kickWas) * f, bo = boltWas + (bolt - boltWas) * f, ra = rackWas + (rack - rackWas) * f;
 		k *= recoil;
-		t = (0, 0, k * kickCm); r = (0, k * kickDeg, 0);
+		double lo = lowWas + (low - lowWas) * f; lo *= lo;
+		t = (0, -9 * lo, k * kickCm); r = (0, k * kickDeg - 34 * lo, 0);
 		if (shake > 0)
 		{
 			double n = (level.time + f) * 360;                   // an engine running
@@ -866,7 +1094,7 @@ class @P@_Gun : Weapon abstract
 		}
 		if (layer == L_RACK) t.z += works == SLIDE && boltCm > 0 ? max(ra, bo / boltCm * rackCm) : ra;
 		if (layer == L_OFF && (works == PUMP || offLook == 5)) t.z += ra;
-		if (layer == L_BOLT) t.z += bo;
+		if (layer == L_BOLT || layer == L_HULL) t.z += bo;
 		if (twirl != 0 && layer != L_HAND) r.y += twirlWas + (twirl - twirlWas) * f;
 		double air = tossWas + (toss - tossWas) * f;
 		if (air > 0 && layer != L_HAND)
@@ -907,6 +1135,13 @@ class @P@_Gun : Weapon abstract
 
 	States
 	{
+	PartShow:
+		TNT1 A -1;
+		Stop;
+	PartSign:
+		TNT1 A -1 Bright;
+		Stop;
+	PartSignBox: TNT1 A -1; Stop;
 	Nothing:
 		TNT1 A 1;
 		Stop;
@@ -920,9 +1155,16 @@ class @P@_F2State : Service
 	{
 		let w = @P@_Gun(objectArg);
 		if (!w) return "";
+		if (request.IndexOf("mount ") == 0)                  // put one on, whatever it takes: for tests, and for a loadout screen
+		{
+			let p = PlayerPawn(w.owner); Name n = request.Mid(6);
+			for (int i = 0; p && i < w.PLACES; i++) if (w.Fits(n, i)) return w.Mounted(p, i, n) ? "on" : "no";
+			return "it does not fit";
+		}
 		if (request == "exact") { w.exact = true; return "exact shots"; }
 		if (request != "state") return "";
-		return String.Format("rounds %d chamber %d mag %d phase %d magOut %.1f rack %.1f bolt %.1f full %d spare %d braced %d kick %.2f locked %d direct %d turn %.0f heat %.2f toss %.2f tricks %d", w.rounds, w.chamber, w.magIn, w.phase, w.magOut, w.rack, w.bolt, w.full, w.Spare(), w.braced, w.kick, w.locked, w.classic, w.turnBy, w.heat, w.toss, w.tricks);
+		Vector3 eye = w.Eye();
+		return String.Format("rounds %d chamber %d mag %d phase %d magOut %.1f rack %.1f bolt %.1f full %d spare %d braced %d kick %.2f locked %d direct %d turn %.0f heat %.2f toss %.2f tricks %d clip %d fitted %d carry %d fires %d eye %.2f long %.1f spread %.2f zoom %d fov %.2f sighting %d", w.rounds, w.chamber, w.magIn, w.phase, w.magOut, w.rack, w.bolt, w.full, w.Spare(), w.braced, w.kick, w.locked, w.classic, w.turnBy, w.heat, w.toss, w.tricks, w.clipSize, w.On(), w.partIn != 'None', w.fLaunch != 'None', eye.z, w.fLong, w.fSpread, w.zoom, w.scopeFov, w.sighting);
 	}
 }
 class @P@_StillPuff : BulletPuff { Default { VSpeed 0; } }

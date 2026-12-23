@@ -29,6 +29,20 @@ def blank():
     return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 6, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b'')
 
 
+def dot(path, size=33, colour=(255, 40, 24)):
+    """A soft lit spot, hung by its middle: a laser's dot."""
+    c = size // 2
+    raw = b''
+    for y in range(size):
+        raw += b'\0'
+        for x in range(size):
+            r = min(1.0, ((x - c) ** 2 + (y - c) ** 2) ** .5 / c)
+            k, core = (1 - r) ** 2, max(0.0, 1 - r * 3.2)
+            raw += bytes([min(255, int(q * k + (255 - q) * core)) for q in colour] + [int(255 * min(1, k * 1.4))])
+    ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0)) + ch(b'grAb', struct.pack('>ii', c, c)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b''))
+
+
 def zip_up(folder, out):
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for r, _, fs in sorted(os.walk(folder)):

@@ -51,6 +51,17 @@ def develop(a, bright=1.0, colour=1.0, depth=1.0):
     return a / (1 + np.maximum(a - .6, 0) * .7)
 
 
+def grade(a, metal, steel=.35, wood=(1.16, .98, .74)):
+    """A bake is lit by a blue sky, and the game lights it again: steel went navy and walnut went pink. Blue is taken out of the steel, and what is brown is warmed."""
+    m = np.clip(metal, 0, 1)[..., None]
+    g = (a @ np.float32([.2126, .7152, .0722]))[..., None]
+    blue = np.clip((a[..., 2:3] - a[..., 0:1]) / np.maximum(a.max(-1, keepdims=True), 1e-4) * 6, 0, 1)
+    cool = g + (a - g) * steel
+    a = a * (1 - m * blue) + cool * .92 * m * blue
+    brown = (1 - m) * np.clip((a[..., 0:1] - a[..., 2:3]) / np.maximum(a[..., 0:1], 1e-4) * 3, 0, 1) * np.clip((a[..., 1:2] / np.maximum(a[..., 0:1], 1e-4) - .22) * 8, 0, 1)
+    return a * (1 - brown + brown * np.float32(wood))
+
+
 def pictures(job, skin, size=4096, bright=1.0, look='calm', colour=1.0, depth=1.0):
     """The baked look as a picture at `skin`, and what it is made of beside it (n r m c.npy, if they were baked)."""
     L = lambda k: np.load(os.path.join(job, k + '.npy')).astype(np.float32)
@@ -62,7 +73,10 @@ def pictures(job, skin, size=4096, bright=1.0, look='calm', colour=1.0, depth=1.
             if json.load(open(f))['low'] != sha(low):
                 raise SystemExit('%s was baked from another low.npz than the one beside it: bake it again' % f[:-5])
     fit = lambda p: p if p.size[0] == size else p.resize((size, size), Image.LANCZOS)
-    fit(Image.fromarray((np.clip(srgb(develop(L(look), bright, colour, depth)), 0, 1) * 255 + .5).astype(np.uint8))).save(skin)
+    lit = develop(L(look), bright, colour, depth)
+    if os.path.exists(os.path.join(job, 'm.npy')):
+        lit = grade(lit, L('m')[..., 0])
+    fit(Image.fromarray((np.clip(srgb(lit), 0, 1) * 255 + .5).astype(np.uint8))).save(skin)
     if not all(os.path.exists(os.path.join(job, k + '.npy')) for k in 'nrmc'):
         return False
     n, r, m, col = L('n') * 2 - 1, L('r')[..., 0], np.clip(L('m')[..., 0], 0, 1), np.clip(L('c'), 0, 1)
@@ -84,3 +98,21 @@ def pictures(job, skin, size=4096, bright=1.0, look='calm', colour=1.0, depth=1.
         if os.path.exists(p) and Image.open(p).size[0] != size:
             Image.open(p).resize((size, size), Image.LANCZOS).save(p)
     return True
+
+
+def lit(job, skin, names, size=1024):
+    """The glow map beside the picture `skin`: where the parts called `names` lie on it, as bright as they were painted. None: no map (and an old one goes)."""
+    to = os.path.splitext(skin)[0] + '_g.png'
+    if not names:
+        if os.path.exists(to):
+            os.remove(to)
+        return
+    from PIL import ImageDraw, ImageFilter
+    D, im = np.load(os.path.join(job, 'low.npz')), Image.new('L', (size, size), 0)
+    dr = ImageDraw.Draw(im)
+    for k in names:
+        for t in (D[k + '_uv'].reshape(-1, 3, 2) * (size, size)):
+            dr.polygon([tuple(q) for q in t], fill=255, outline=255)
+    a = np.asarray(im, np.float32) / 255
+    c = np.asarray(Image.open(skin).convert('RGB').resize((size, size), Image.BOX), np.float32).max(-1) / 255
+    Image.fromarray((np.clip(a * np.clip(c * 1.5 - .15, 0, 1), 0, 1) * 255).astype(np.uint8)).save(to)

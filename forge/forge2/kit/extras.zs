@@ -96,7 +96,7 @@ class @P@_FreeHand : Weapon
 			h.bAddWeapon = false; h.bAddBob = false;
 		}
 		Name m = g.code .. "J";
-		h.Sprite = GetSpriteIndex(m); h.Frame = 0;
+		h.Sprite = GetSpriteIndex(m); h.Frame = g.stack > 0 ? g.Gone(g.clock) : 0;
 		h.x = 0; h.y = WEAPONTOP; h.oldx = 0; h.oldy = WEAPONTOP;
 	}
 	// the engine asks the off hand's weapon where the layers of the hand on the gun are, because that hand is not the gun's own: they kick with it
@@ -112,14 +112,14 @@ class @P@_FreeHand : Weapon
 			return t, r;
 		}
 		let g = owner && owner.player ? @P@_Gun(owner.player.ReadyWeapon) : null;
-		if (g && (layer == @P@_Gun.L_HAND || layer == @P@_Gun.L_OFF)) { [t, r] = g.ModifyBobLayer3D(t, r, layer, f); }
+		if (g && (layer == @P@_Gun.L_HAND || layer == @P@_Gun.L_OFF || (layer >= @P@_Gun.L_PARTS && layer <= @P@_Gun.L_PART))) { [t, r] = g.ModifyBobLayer3D(t, r, layer, f); }
 		return t, r;
 	}
 	override Vector3 ModifyBobPivotLayer3D(int layer, double f)
 	{
 		layer = asked; f = askedAt;
 		let g = owner && owner.player ? @P@_Gun(owner.player.ReadyWeapon) : null;
-		return g && (layer == @P@_Gun.L_HAND || layer == @P@_Gun.L_OFF) ? g.ModifyBobPivotLayer3D(layer, f) : BobPivot3D;
+		return g && (layer == @P@_Gun.L_HAND || layer == @P@_Gun.L_OFF || (layer >= @P@_Gun.L_PARTS && layer <= @P@_Gun.L_PART)) ? g.ModifyBobPivotLayer3D(layer, f) : BobPivot3D;
 	}
 	States
 	{
@@ -137,7 +137,7 @@ class @P@_FreeHand : Weapon
 // (hw_weapon.cpp, GetWeaponPosition3D), and that weapon is always one of this set's: the free hand, or the second of a pair. So a pack that wants
 // layers of its own drawn with these guns, moved every frame as they are, makes a class of this one, and the set finds it by itself. RSQ Avatar's
 // arms are such layers: without this they stand in the world, move 35 times a second, and the guns are drawn over them.
-// The set starts without any guest too.
+// The set starts without any guest too. (From the RSQ Avatar session, avatar-armlayer-vanilla-not-tested, 2026-12-22.)
 class @P@_LayerGuest ui
 {
 	const FROM = 3000;                                          // this set's own layers are all below it, but for the other hand's own (PSP_OFFHANDWEAPON)
@@ -202,7 +202,7 @@ class @P@_DroppedMag : @P@_Dropped
 		a.Amount += n; left -= n; lying = 4;
 		p.A_StartSound("misc/i_pkup", CHAN_ITEM); if (p.player) p.player.bonuscount = 6;
 	}
-	States { Spawn: "####" A 1 { pitch += 19; } Loop; Death: "####" A 1; Rest: "####" A 4 { return Lie(); } Loop; Gone: "####" A 1 A_FadeOut(0.05); Wait; }
+	States { Spawn: "####" "#" 1 { pitch += 19; } Loop; Death: "####" "#" 1; Rest: "####" "#" 4 { return Lie(); } Loop; Gone: "####" "#" 1 A_FadeOut(0.05); Wait; }
 }
 class @P@_Casing : @P@_Dropped
 {
@@ -327,7 +327,7 @@ class @P@_Game : EventHandler
 			// the other hand: empty, or with the second of a pair (alt fire takes it out and puts it away: gun.zs, A_Selector)
 			let mg = @P@_Gun(pl.ReadyWeapon); Name want = '@P@_FreeHand';
 			if (mg && since[i] == 5 && with == 3) mg.two = true;
-			if (mg && mg.two && mg.twinKind != 'None' && @P@_At.Opt(p, "twin", 1)) want = mg.twinKind;
+			if (mg && mg.two && mg.MayTwo(p)) want = mg.twinKind;
 			if (up && !(o is want) && (!o || o is "@P@_FreeHand" || o is "@P@_Gun" || o.GetClassName() == 'RSQ_Hands'))
 			{
 				if (!(o is "@P@_FreeHand") && !(o is "@P@_Gun")) before[i] = o;

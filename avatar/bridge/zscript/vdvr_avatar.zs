@@ -44,4 +44,13 @@ class VDVR_AvatarHands : RSQAV_WristSource
 		if (!f || !suit || f.looks < 0 || f.looks > 1) return 'None', 0;
 		return 'VDXG', f.looks + VDVR_At.SuitFrame(suit);
 	}
+	// A hand that holds something for another mod (a paddle, a cue: RSQ Avatar's Hold). Doomguy's own hand has no fingers and is a third the
+	// width of his sleeve; on the guns he wears the first body's gauntlets in his colours, so he wears that body's hand here too, in the same
+	// colours: VDXH, its eight poses in green and then in blue (MODELDEF.vdvrav, written by avatar/dg_hands.py held). The first body shows its own.
+	override Name, int HeldHand(PlayerInfo p)
+	{
+		int suit = VDVR_At.Suit(p.mo);
+		if (suit < 3) return 'None', 0;
+		return 'VDXH', suit == 4 ? 8 : 0;
+	}
 }

@@ -20,7 +20,7 @@ Every picture here is QuestZDoom itself.
 - **Doom's own numbers, measured.** Every gun was shot beside the game's own on the same range: rate, damage, pellets and spread match, in Doom and in Doom 2.
   The sounds play from your own wad.
 - **Guns with a past.** Bluing worn thin where hands go, chips down to primer, dents, old scratches, rust weeping from the screws, soot at the muzzle,
-  a little blood, and thirteen notches in the shotgun's stock. The metal shines as you turn it.
+  a little blood. The metal shines as you turn it.
 - **Ballistics: None, Low or Max.** At Max every shot is a ball of fire, sparks, smoke and an echo that knows whether you are indoors, no two alike.
   Metal showers sparks, brick and stone burst into dust and chips, wood splinters, computers short out, bodies bleed, rockets leave a real explosion
   behind them, and the BFG drags lightning into its mouth before it lets go. None is Doom as it was in 1993.
@@ -93,12 +93,34 @@ Every word on it is in [`guns/menu.json`](guns/menu.json).
 
 ## Get it
 
-[`pk3/Vanilla_Doom_VR_0.99.3.pk3`](pk3/Vanilla_Doom_VR_0.99.3.pk3): load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it.
+[`pk3/Vanilla_Doom_VR_0.99.3.pk3`](pk3/Vanilla_Doom_VR_0.99.3.pk3) is the newest pack that can be downloaded here: load it with your `doom2.wad` or `doom.wad`. **RSQ Avatar is inside it**, so do not load `RSQ_Avatar.pk3` or RSQ Tactical Rig beside it. (0.99.7, below, is 397 MB. GitHub takes no file over 100 MB, so its pack is not here yet; its whole source is.)
 A new game starts as Doom's does: a pistol, 50 bullets and your fists.
 
-## Where it stands (2026-12-22)
+## Where it stands (2026-12-23)
 
-**Version 0.99.3.** Two marines: you start as **Doomguy**, lillwasa's classic marine, in the set's black gloves, and **Marine** in RSQ Avatar's menu turns you into the **Doom Slayer** with his own fitted gauntlets,
+**Version 0.99.7: every gun forged again from nothing**, the way the Castlevania set was: sculpted, then baked on a real graphics card. It loads and starts; presidentkoopa is playing it now, and it is not cleared yet.
+
+| | | |
+|:---:|:---:|:---:|
+| ![Pistol](pictures/forged/hero_Pistol.jpg) | ![Shotgun](pictures/forged/hero_Shotgun.jpg) | ![Super shotgun](pictures/forged/hero_Super_Shotgun.jpg) |
+| ![Chaingun](pictures/forged/hero_Chaingun.jpg) | ![Rocket launcher](pictures/forged/hero_Rocket_Launcher.jpg) | ![Plasma rifle](pictures/forged/hero_Plasma_Rifle.jpg) |
+| ![BFG 9000](pictures/forged/hero_BFG_9000.jpg) | ![Chainsaw](pictures/forged/hero_Chainsaw.jpg) | ![Fist](pictures/forged/hero_Fists.jpg) |
+
+(These are renders of the models. The pictures higher up are the game, with the guns of 0.99.)
+
+- **Ammo on the gun.** Green, breathing slowly, down through yellow and orange to red. Seven looks, or a mix that suits each gun; any color; three fonts. All in the menu.
+
+  ![Every look on every gun](pictures/forged/ammo_looks.jpg)
+
+- **Nine attachments.** Three sights, two suppressors, a flash hider, a laser box, a foregrip, a folding stock. Free hand at the place, squeeze the trigger.
+
+  ![The nine](pictures/forged/attachments.jpg)
+
+- **The avatar's arms run into the guns**, in his own gauntlets.
+
+### Before that: 0.99.3 (2026-12-22)
+
+Two marines: you start as **Doomguy**, lillwasa's classic marine, in the set's black gloves, and **Marine** in RSQ Avatar's menu turns you into the **Doom Slayer** with his own fitted gauntlets,
 while you play. RSQ Avatar inside is the newest. The guns are 0.99's, cleared by presidentkoopa.
 
 ![Every gun in Doomguy's hands, then four in the Slayer's](pictures/both_marines.jpg)
@@ -180,7 +202,7 @@ $F2PY tests/run_doom.py ../out doom2.wad doom.wad --bullets       # and shoots D
 
 | Folder | What is in it |
 |---|---|
-| `guns/` | one file a gun: its shape, its hands, its numbers. `set.py` gathers them |
+| `guns/` | `<gun>_forged/`: the sculpt, its materials and stamps. `<gun>_new.py`: its hands, its numbers, what goes on it. `attach/`: the nine attachments. `set.py` gathers them |
 | `forge/` | [Forge²](https://github.com/presidentkoopa/Forge2) with what this set added to it: the metal finish, wood grain, menu, spinning barrels, break-open guns, melee |
 
 ## Credits

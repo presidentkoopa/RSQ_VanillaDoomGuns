@@ -30,7 +30,9 @@ from types import SimpleNamespace
 import numpy as np
 
 from . import grips, pack
+from . import mounts as mountmod
 from .contract import Grip                                   # noqa: F401  (designs import it from here)
+from .mounts import Attachment, Mount                        # noqa: F401
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT = os.path.join(HERE, 'kit')
@@ -102,7 +104,9 @@ class Gun:
     hinge: tuple = None             # works='break': where it breaks open; rack is then degrees, the charge part is what swings, and mag is the loaded shells
     chain: dict = None              # works='saw': dict(path=[(x, z)...] closed, pitch=cm): the part called spin runs round it
     spin: tuple = None              # (a point on the axle, degrees a tic): the part called spin turns about the bore
-    twin: bool = False              # alt fire takes a second one in the other hand (a pistol)
+    twin: bool = False              # the Dual button takes a second one in the other hand (options: Dual Wield)
+    pair: bool = False              # small enough to come in pairs from the start: alt fire does it too (a pistol)
+    tube: dict = None               # shells seen in its tube, a frame each: dict(shells=[[parts of the one next to the receiver], ...], follower=[parts], spring=[parts, drawn 1 cm long from x=0], step=, end=x)
     reloads: bool = True            # loaded by hand unless the player says no; False: shoots straight from what he carries unless he says yes
     slot: int = 4
     order: int = 650
@@ -116,6 +120,7 @@ class Gun:
     sounds: dict = field(default_factory=dict)      # {event: a file, [files], or 'doom:weapons/shotgr' for one of the game's own}
     extra_glow: list = field(default_factory=list)  # quads (4 points each) that light up with the flash: vents, slots
     flash_kind: str = 'fire'        # fire | plasma: arcs and a ball of light
+    alive: str = ''                 # what gives its own light on it moves: pulse | flow | crawl (materials.ALIVE; with materials='shine', and forged guns)
     trick: str = ''                 # twirl (round the trigger finger) | ram (one rocket shoves in the rest) | thump (the lamps flicker). The others know their own
     likeness: float = 1.0           # how hard its darks and lights are pulled to the drawing's
     art: str = ''                   # the drawing it was made from: its darks and lights are matched to it
@@ -127,6 +132,15 @@ class Gun:
     wears: dict = field(default_factory=dict)
     develop: tuple = (1.0, 1.2, 1.2)  # how its baked light is made a picture: how light, how much colour, how deep (forged/kit/surface.py)
     chambers: int = 0               # a revolver: `spin` is the cylinder, spin=(a point on its axle, 0), and it goes round by one of these a shot
+    stack: list = field(default_factory=list)  # the rounds in its magazine, the top one first: [[parts], ...] (named in wears['mag'] too). Those that are gone are not there, from the bottom up
+    levers: dict = None             # what moves by itself on a pistol: hammer=([parts], pivot, degrees from cocked to down), stop=([parts], pivot, degrees up when the slide stays back), button=([parts], how far it is pushed in, cm). Not in wears
+    safety: tuple = None            # ([parts], pivot, degrees from off to on): on the slide, a thumb takes it off as the gun comes up. Not in wears
+    suited: tuple = None            # a fist: (scale xyz, move xyz) from the glove's closed hand to the avatar's gauntlet, about the middle of its body: a second picture of all of it, shown with that hand
+    lit: list = field(default_factory=list)  # a forged gun's parts that give their own light: they stay bright in a dark room (and move, with `alive`)
+    marks: list = field(default_factory=list)  # what stays on it after a blow, a picture each: [[parts], ...], the wet ones first and then the same dry (a fist)
+    hot: list = field(default_factory=list)  # parts that give light as `heat` rises: with Berserk, on a fist
+    keep: tuple = None              # where the gun sat in the hand before it was made again (gun space -> controller): the hands made for it then stay right
+    mounts: dict = field(default_factory=dict)      # {place: Mount(...)}: where things can be put on it (forge2/mounts.py)
     strict: bool = False            # stop the build at a bad grip, instead of building it and failing the check
 
 
@@ -141,11 +155,15 @@ class Set:
     materials: str = ''             # '' none | worn: a finish with a life behind it, and a shader of its own (forge2/patina.py) | shine | specular | pbr: material maps
                                     # in the pk3 and the engine program that reads them (docs/MATERIALS.md)
     fingers: float = 1.0            # how long the gloves' finger bones are drawn (Hand.lengthen)
+    gauntlets: str = ''             # a pack of this set whose avatar hands are used again: where F2_SUIT is not at hand (every gun has to `keep` its place in the hand)
     avatar: bool = False            # the avatar's hands were made for it too (set while building)
     icon: str = ''                  # the gun that stands beside its menu
+    attachments: list = field(default_factory=list) # mounts.Attachment: what this set can put on its guns, and on any other Forge 2 gun. With no guns: a pack of attachments
     effects: str = ''               # a folder of pictures and sounds for kit/fx.zs (examples/vanilla/fx, made by fx_make.py): flashes, smoke, hits, and the Ballistics setting
     menu: str = ''                  # a file with the options page's own words and order (examples/vanilla/menu.json)
-    start: bool = True              # the guns are given when a game starts, unless the player says no
+    needs: list = None              # the mods it stands on, as files: [] for none. It must be said, and they must be there (forge2/ready.py). The rig check loads them under it
+    plain: str = ''                 # why its guns are not forged. Every gun is (2026-12-22: "we want the hard way being taken all the time"); only the owner says when one need not be
+    start: object = False           # 'every': a new game gives every gun and full ammo. For a build to try guns with; a real set starts as Doom does
 
 
 def letters(s):
@@ -162,7 +180,7 @@ def other_letters(prefix):
 
 # the sound events, and Doom's own sound where a design gives none
 SOUNDS = dict(fire='weapons/shotgf', dry='', up='misc/w_pkup', magout='weapons/sshoto', magin='weapons/sshotc', magup='weapons/sshotl',
-              magslap='', magdrop='', rack='weapons/sshoto', close='weapons/sshotc', idle='weapons/sawidle', full='weapons/sawfull', hit='weapons/sawhit', select='weapons/sshoto', case='',
+              magslap='kit:slap', magdrop='kit:drop', rack='weapons/sshoto', close='weapons/sshotc', idle='weapons/sawidle', full='weapons/sawfull', hit='weapons/sawhit', select='weapons/sshoto', case='',
               tick='kit:tick', clang='kit:clang', blow='kit:blow', cord='kit:cord')     # kit: made by forge2/kit/sounds/make.py
 DOOM2 = {'weapons/sshoto': 'open', 'weapons/sshotc': 'shut', 'weapons/sshotl': 'load', 'weapons/sshotf': 'weapons/shotgf'}      # Doom 1 has not got these: what is heard there
 BIG = 60000                         # triangles a gun may have
@@ -235,16 +253,111 @@ def _weld(v):
     return np.unique(np.round(v, 2), axis=0, return_inverse=True)[1].ravel()
 
 
+def tube_frames(g, surf):
+    """What is in the tube, full first and then a shell less each: [(verts, normals, uv, triangles)], all alike but for where things are. The shell that goes is the one next to the
+    receiver, and the rest come back by one; what is gone is a point inside the cap. The follower comes with them, and the spring is drawn out behind it."""
+    q = lambda k: surf.get('_tube_' + k) or surf['_' + k]
+    n, step, end, out = len(g.tube['shells']), g.tube['step'], g.tube['end'], []
+    S = [q('shell%d' % i) for i in range(n)]
+    for gone in range(n + 1):
+        V, N, U, T, o = [], [], [], [], 0
+        for i in range(n):
+            v, nr, uv, tr = S[i]
+            V.append(v if i < n - gone else np.repeat([[end, 0, S[0][0][:, 2].mean()]], len(v), 0)), N.append(nr), U.append(uv), T.append(tr + o)
+            o += len(v)
+        fx = 0
+        if 'follower' in g.tube:
+            v, nr, uv, tr = q('follower')
+            V.append(v - (gone * step, 0, 0)), N.append(nr), U.append(uv), T.append(tr + o)
+            o += len(v)
+            fx = V[-1][:, 0].max()
+        if 'spring' in g.tube:
+            v, nr, uv, tr = q('spring')
+            V.append(np.c_[fx + np.clip(v[:, 0], 0, 1) * max(.2, end - fx), v[:, 1:]]), N.append(nr), U.append(uv), T.append(tr + o)
+        out.append((np.vstack(V), np.vstack(N), np.vstack(U), np.vstack(T)))
+    return out
+
+
+def places(g, names, v):
+    """{a forge's part: (from, to)} among the corners of the kit's part made of them"""
+    from .forged.kit.surface import corners
+    D, at, o = np.load(os.path.join(g.forged, 'low.npz')), {}, 0
+    for k in names:
+        n = len(corners(D[k + '_v'], D[k + '_f'], D[k + '_uv'], D[k + '_n'])[0])
+        at[k] = (o, o + n)
+        o += n
+    assert o == len(v), 'it is not what it is made of'
+    return at
+
+
+def lever_frames(g, v, nr, shift):
+    """Eight pictures: 1 the hammer is down, 2 the slide stop is up, 4 the magazine button is in, and what they add up to."""
+    at = places(g, [k for q in g.levers.values() for k in q[0]], v)
+    V, N = [], []
+    for f in range(8):
+        a, b = v.copy(), nr.copy()
+        for bit, k in ((1, 'hammer'), (2, 'stop'), (4, 'button')):
+            if not f & bit or k not in g.levers:
+                continue
+            for p in g.levers[k][0]:
+                i, j = at[p]
+                if k == 'button':
+                    a[i:j] += np.array(g.levers[k][1], float)
+                else:
+                    a[i:j], b[i:j] = turned(v[i:j], np.array(g.levers[k][1], float) + shift, g.levers[k][2]), turned(nr[i:j], np.zeros(3), g.levers[k][2])
+        V.append(a), N.append(b)
+    return V, N
+
+
+def stack_frames(g, v):
+    """A magazine full, with one round less, ... empty: the same corners, what is gone a point inside the lowest place. No more than 15 of them."""
+    if not g.stack:
+        return [v]
+    at = places(g, g.wears['mag'], v)
+    N = len(g.stack)
+    F = min(N, 14)
+    a, b = at[g.stack[-1][0]]
+    low, out = v[a:b].mean(0), []
+    for f in range(F + 1):
+        q, stay = v.copy(), int(np.ceil(N * (F - f) / F))
+        for r in g.stack[stay:]:
+            for k in r:
+                q[at[k][0]:at[k][1]] = low
+        out.append(q)
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------- the gun, its hands
 def model(g, work, draft, maps=False):
     from . import materials, patina, smooth
     if g.forged:
         from .forged.kit import surface
         t = time.time()
-        surf = surface.parts(g.forged, g.wears)
+        extra = {'%s%d' % (k, i): list(p) for k, L in (('_shell', (g.tube or {}).get('shells', [])),) for i, p in enumerate(L)}
+        extra.update({'_' + k: list(g.tube[k]) for k in ('follower', 'spring') if g.tube and k in g.tube})
+        extra.update({'_mark%d' % i: list(p) for i, p in enumerate(g.marks)})
+        extra.update({'_hot': list(g.hot)} if g.hot else {})
+        W = dict(g.wears)
+        if g.safety:
+            W['charge'] = list(W['charge']) + list(g.safety[0])
+        if g.levers:
+            W['lever'] = [k for q in g.levers.values() for k in q[0]]
+        surf = surface.parts(g.forged, dict(W, **extra))
+        if g.tube:                                        # full, it is one thing like any other; the rest of its frames are made in Pk3.gun
+            surf['tube'] = tube_frames(g, surf)[0]
+            for k in [k for k in extra if k[:5] != '_mark' and k != '_hot']:
+                surf['_tube' + k] = surf.pop(k)
         surface.pictures(g.forged, os.path.join(work, 'gun.png'), 1024 if draft else g.picture, g.develop[0], colour=g.develop[1], depth=g.develop[2])
+        surface.lit(g.forged, os.path.join(work, 'gun.png'), list(g.lit) + list(g.hot))
         print('   forged, %d triangles, %.0f s' % (sum(len(v[3]) for v in surf.values()), time.time() - t), flush=True)
-        return [(p, v, tr) for p, (v, _, _, tr) in surf.items()], surf
+        # what the hands are closed on: each piece by itself and no finer than a finger can feel (a gun a metre long, whole and in full, took more memory than there is)
+        from .forged.kit.low import cut
+        D, feel = np.load(os.path.join(g.forged, 'low.npz')), []
+        for p, names in g.wears.items():
+            for k in names if p not in ('hull', 'mag') or g.loading == 'magazine' else ():
+                v, f = D[k + '_v'], D[k + '_f']
+                feel.append((p, *(np.asarray(q, t) for q, t in zip(cut(v, f, 6000) if len(f) > 6000 else (v, f), (float, np.int64)))))
+        return feel, surf
     shop = smooth.Shop()
     g.build(shop)
     solids = shop.solids()
@@ -398,15 +511,18 @@ def hands(g, solids, st, work, gh, draft):
 
 # ---------------------------------------------------------------------------------------------------- what is added: light, flash, brass
 def glass_picture(path, colour):
+    """A lit sight's glass with its mark on it, and the mark alone for the shader that floats the mark (kit/reflex.fp): _mark."""
     from PIL import Image
-    y, x = np.mgrid[0:256, 0:256] / 127.5 - 1
+    y, x = np.mgrid[0:512, 0:512] / 255.5 - 1
     col = np.array(colour, float) / 255
     a = (col * .17)[None, None] * (1 - .5 * np.maximum(np.abs(x), np.abs(y)) ** 2)[..., None]
     line = lambda d, w: np.clip(1.6 - np.abs(d) / w, 0, 1)
     r = np.hypot(x, y)
     arm = (r > .13) & (r < .52)
-    cr = np.maximum.reduce([line(x, .018) * arm, line(y, .018) * arm, np.clip(1.6 - r / .026, 0, 1), line(r - .66, .012) * (np.abs(np.abs(x) - np.abs(y)) < .42)])
-    Image.fromarray((np.clip(a + cr[..., None] * (.5 + .5 * col), 0, 1) * 255).astype(np.uint8)).save(path)
+    cr = np.maximum.reduce([line(x, .018) * arm, line(y, .018) * arm, np.clip(1.6 - r / .026, 0, 1), line(r - .66, .012) * (np.abs(np.abs(x) - np.abs(y)) < .42)])[..., None] * (.5 + .5 * col)
+    cr = cr + (np.clip(1 - r / .20, 0, 1) ** 2 * .35)[..., None] * col      # the glow round its middle
+    out = lambda f, q: Image.fromarray((np.clip(q, 0, 1) * 255).astype(np.uint8)).save(f)
+    out(path, a + cr), out(path[:-4] + '_mark.png', cr * 1.15)
 
 
 def tracer_picture(path):
@@ -426,6 +542,26 @@ def heat_picture(path, colour):
     hot = np.clip(1 - np.hypot(x, y) / .9, 0, 1) ** 1.5
     c = np.array(colour, float) / 255
     Image.fromarray((np.clip(t[..., None] * c * .9 + hot[..., None] * .55, 0, 1) * 255).astype(np.uint8)).save(path)
+
+
+def cross_picture(path, colour):
+    """What is drawn on a scope's glass: a fine cross with thick ends, marks down it, and the dark rim an eye sees round it."""
+    from PIL import Image
+    y, x = np.mgrid[0:1024, 0:1024] / 511.5 - 1
+    r = np.hypot(x, y)
+    line = lambda d, w: np.clip(1.5 - np.abs(d) / w, 0, 1)
+    a = np.maximum(line(x, .0045), line(y, .0045)) * (r > .02)
+    a = np.maximum(a, line(x, .022) * (np.abs(y) > .52))
+    a = np.maximum(a, line(y, .022) * (np.abs(x) > .52))
+    for k in range(1, 5):                                     # drop marks under the middle
+        a = np.maximum(a, line(y - k * .1, .005) * (np.abs(x) < .05 - .006 * k))
+    c = np.zeros((1024, 1024, 4), np.float32)
+    c[..., :3] = np.array(colour, float) / 255
+    c[..., 3] = a
+    rim = np.clip((r - .93) / .05, 0, 1)
+    c[..., :3] *= (1 - rim)[..., None]
+    c[..., 3] = np.maximum(c[..., 3], rim)
+    Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).save(path)
 
 
 def plasma_picture(path, colour):
@@ -564,6 +700,7 @@ def settings(s):
     loads = [g for g in s.guns if g.loading != 'belt']
     by = lambda *w: [g for g in loads if g.works in w]
     MAIN = [
+        ('Attachment Handling', 'depth', 'int', 0, 'Depth', 'Simple: squeeze at a mount to change what is on it. Full: pull it off and push it on.', any(g.mounts for g in s.guns)),
         ('Hands On Guns', 'hands', 'int', 0, 'Hands', 'With RSQ Avatar loaded and its body on, your guns are held by its own armoured hands. Gloves: always the black gloves.', s.avatar),
         ('Reloading',),
         ('VR Reloading', 'reload', 'int', 0, 'Rel', 'By Hand: take a fresh magazine or shells and load the gun yourself. Automatic: the reload button does it all. Off: no reloading, as in classic Doom.', loads),
@@ -577,17 +714,19 @@ def settings(s):
         ('One-Hand Action', 'flick', 'int', 2, 'One', 'Snap: jerk a pump gun down and up to pump it, or snap a gun that breaks open down to open it and up to shut it. Toss: jerk a pump gun up, catch it by the pump, and jerk again.', by('pump', 'break')),
         ('Guns That Reload',),
         *[(g.tag, 'rl_' + g.name.lower(), 'bool', int(g.reloads), 'OnOff', 'On: you load it. Off: it shoots straight from the ammo you carry, as in Doom.', True) for g in loads if len(loads) > 1],
+        ('Attachments',),
+        ('Attachments Come From', 'parts_from', 'int', 0, 'From', 'The Start: you have all of them. Big Monsters: the strong ones drop them.', bool(s.attachments)),
         ('Combat',),
         ('Fire Rate', 'rate', 'int', 1, 'Rate', 'Unlocked: a gun that fires once a pull fires as fast as you can pull, and the shotgun as soon as it is pumped. Doom: never faster than in 1993.', [g for g in s.guns if g.modes == 'single']),
         ('Ballistics', 'ballistics', 'int', 2, 'Fx', 'How big a shot is. Max: big gun sounds, fire, smoke, sparks and echoes, and walls that break up like what they are made of. Low: a little of each. None: as Doom had it.', s.effects),
         ('Bullet Spread', 'spread', 'int', 0, 'Spr', 'Steady: single bullets go where you point, and a second hand on the gun steadies them more. Doom: they scatter as they did in 1993. Shotguns always spread as in Doom.', [g for g in s.guns if g.scatter[0] and g.pellets == 1]),
         ('True Bullets', 'bullets', 'bool', 0, 'OnOff', 'Your shots fly as real bullets with glowing tails, and hit what they meet. Damage and spread stay the same. Off: they land the instant you fire, as in Doom.', [g for g in s.guns if g.flash and not g.missile]),
-        ('Recoil', 'recoil', 'float', 1.0, (0, 2, .1, 1), 'How hard a gun kicks up in your hand when it fires. 0 is not at all.', True),
-        ('Instant Switch', 'switch', 'bool', 0, 'OnOff', 'Guns change at once, with no raising or lowering.', True),
+        ('Recoil', 'recoil', 'float', 1.0, (0, 2, .1, 1), 'How hard a gun kicks up in your hand when it fires. 0 is not at all.', bool(s.guns)),
+        ('Instant Switch', 'switch', 'bool', 0, 'OnOff', 'Guns change at once, with no raising or lowering.', bool(s.guns)),
         ('Weapons',),
-        ('Second Pistol', 'twin', 'bool', 1, 'OnOff', 'Alt fire with the pistol up takes a second one in your other hand, or puts it away. With both hands full, point one down and pull its trigger to reload it.', [g for g in s.guns if g.twin]),
-        ('Weapon Tricks', 'tricks', 'bool', 1, 'OnOff', 'Something for your hands with every gun: twirl the pistol, yank the saw to start it, spin the barrels, blow the smoke away. None of it changes how hard a gun hits.', True),
-        ('Muzzle Light', 'light', 'bool', 1, 'OnOff', 'A shot lights up the room.', True),
+        ('Dual Wield', 'dual', 'int', 1, 'Dual', 'The Dual button takes a second gun in your other hand, or puts it away. Point one down and pull its trigger to reload it; flick a pump gun down and up.', [g for g in s.guns if g.twin]),
+        ('Weapon Tricks', 'tricks', 'bool', 1, 'OnOff', 'Something for your hands with every gun: twirl the pistol, yank the saw to start it, spin the barrels, blow the smoke away. None of it changes how hard a gun hits.', bool(s.guns)),
+        ('Muzzle Light', 'light', 'bool', 1, 'OnOff', 'A shot lights up the room.', bool(s.guns)),
         ('Casing Models', 'casings', 'bool', 1, 'OnOff', 'Empty cases fly out and lie on the floor.', [g for g in s.guns if g.port]),
     ]
     DEBUG = [
@@ -601,7 +740,7 @@ def settings(s):
         ('Show Capture Zones', 'zones', 'bool', 0, 'OnOff', 'Draws rings where your free hand has to go: green on the pump or slide, blue on the magazine, gold where ammo goes in.', loads),
         ('Print Reload Steps', 'steps', 'bool', 0, 'OnOff', 'Prints each reload step to the console.', loads),
     ]
-    VALUES = dict(Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Keep=((0, 'Ammo Comes Back'), (1, 'Ammo Stays In')), Rate=((0, 'Doom'), (1, 'Unlocked')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
+    VALUES = dict(Dual=((0, 'Off'), (1, 'Pistol'), (2, 'Every Gun')), Depth=((0, 'Simple'), (1, 'Full')), From=((0, 'The Start'), (1, 'Big Monsters')), Hands=((0, 'Match the Avatar'), (1, 'Gloves')), One=((0, 'Off'), (1, 'Snap'), (2, 'Snap and Toss')), Pump=((0, 'By Hand'), (1, 'Automatic')), Rel=((0, 'By Hand'), (1, 'Automatic'), (2, 'Off')), Ges=((0, 'Off'), (1, 'Point Down, Shoot')), Grab=((0, 'Trigger'), (1, 'Trigger or Grip'), (2, 'Trigger or Use Key')), Keep=((0, 'Ammo Comes Back'), (1, 'Ammo Stays In')), Rate=((0, 'Doom'), (1, 'Unlocked')), Fx=((0, 'None'), (1, 'Low'), (2, 'Max')),
                   Pouch=((0, 'Anywhere'), (1, 'Low')), Num=tuple((i, str(i)) for i in (1, 2, 3, 4)), Spr=((0, 'Steady'), (1, 'Doom')), OnOff=((0, 'Off'), (1, 'On')))
     cv, used, tips = [], set(), []
     tuning, GUNS, listed = 'Test and Debug', [], 'Guns That Reload'
@@ -664,7 +803,7 @@ def settings(s):
     for name, title, rows in ((P + '_Menu', s.title.upper(), main), (P + '_Debug', tuning.upper(), more), *([(P + '_Guns', listed.upper(), own)] if own else [])):
         menu += 'OptionMenu "%s"\n{\n\tClass "%s_TipMenu"\n\tTitle "%s"\n%s\n}\n' % (name, P, title, '\n'.join(rows))
         tips[:0] = ['RSTIP_%s__ACCENT = "FFC446";' % name, 'RSTIP_%s__ICON = "graphics/rstip/%s.png";' % (name, p)]
-    cv.append('nosave noarchive user int %s_begin_test = 0;      // the test robot\'s: 1 the shotgun too, 2 every gun, 3 two pistols' % p)
+    cv.append('nosave noarchive user int %s_begin_test = %d;      // the test robot\'s: 1 the shotgun too, 2 every gun, 3 two pistols. A set for trying (Set(start=\'every\')) starts with 2' % (p, 2 if s.start == 'every' else 0))
     return '\n'.join(cv) + '\n', menu, '[enu default]\n\n%s\n' % '\n'.join(tips)
 
 
@@ -672,7 +811,7 @@ def menu_icon(surf, tex, path):
     """The set's picture for its menu page: one of its own guns, seen from a little above, on nothing."""
     from PIL import Image
     from . import view
-    ms = [(v, t[:, ::-1], uv, tex, None) for k, (v, n, uv, t) in surf.items() if k not in ('shell', 'stand', 'held')]
+    ms = [(v, t[:, ::-1], uv, tex, None) for k, (v, n, uv, t) in surf.items() if k not in ('shell', 'stand', 'held', 'hull') and k[0] != '_']
     a = np.vstack([m[0] for m in ms])
     c, L = (a.min(0) + a.max(0)) / 2, float(np.ptp(a[:, 0]))
     way = np.array([.50, .80, .34])
@@ -699,6 +838,7 @@ class Pk3:
         for d in (self.M, os.path.join(folder, 'sprites'), os.path.join(folder, 'zscript'), os.path.join(folder, 'sounds')):
             os.makedirs(d)
         self.md, self.zs, self.snd, self.used, self.fell_back, self.fits, self.gl = ['// Written by forge2/gun.py: do not edit.'], [], [], set(), [], {}, []
+        self.about, self.ext = [], '.png'
         self.counts, self.lie = {}, {}
         self.right, self.left = {}, {}                         # the one hand's grips: name -> (poses, seat, how the wrist bends)
 
@@ -708,11 +848,11 @@ class Pk3:
         nn = np.array(n) if np.ndim(n) == 3 else np.array([n] * len(fr))
         mesh.write_md3_tris(os.path.join(self.M, name + '.md3'), [(name, fr, nn, uv, tr)], tex)
 
-    def skin(self, src, tex):
+    def skin(self, src, tex, life=''):
         """The material maps of a picture, put beside its skin in the pk3."""
         from . import materials
         if self.s.materials not in ('', 'worn'):
-            self.gl.append(materials.place(src, self.dir, self.path + '/' + tex, self.s.materials))
+            self.gl.append(materials.place(src, self.dir, self.path + '/' + tex, self.s.materials, life))
 
     def show(self, cls, spr, letters, models, place=pack.HELD):
         """models: [(md3 name, skins)], frame i for letter i (or its last)"""
@@ -776,6 +916,39 @@ class Pk3:
             nm, v, nr, uv, tr = self.sg.pose(closed)[0]
             self.suit_model(self.s.prefix + '_FreeHand', n + '_carry', [(nm, (v @ R.T + t) @ A.T + b, (nr @ R.T) @ A.T, uv, tr)], code + 'W')
 
+    def again(self, w):
+        """The avatar's hands out of a pack of this set that has them: the models, their blocks, the wrists. A second gun's are the first one's with their faces turned (the engine mirrors the off hand)."""
+        import re
+        import zipfile
+        z, P, own = zipfile.ZipFile(self.s.gauntlets), self.s.prefix, {g.name for g in self.s.guns}
+        d = os.path.join(self.dir, 'models', 'rsqav')
+        os.makedirs(d, exist_ok=True)
+        for f in z.namelist():
+            if f.startswith('models/rsqav/%s_' % self.p) and f.endswith('.md3'):
+                open(os.path.join(d, os.path.basename(f)), 'wb').write(z.read(f))
+        got = set()
+        for m in re.finditer(r'(?ms)^Model %s_(\S+)\n\{.*?^\}\n?' % P, z.read('MODELDEF.txt').decode()):
+            b, n = m[0], m[1]
+            if 'models/rsqav' not in b or (n not in own and n != 'FreeHand'):      # (his pistol's second one is made again below)
+                continue
+            self.md.append(b)
+            got.add(n)
+            g = next((g for g in self.s.guns if g.name == n), None)
+            if g and g.twin and '_main' in b:
+                b = b.replace('Model %s_%s\n' % (P, n), 'Model %s_%sTwin\n' % (P, n), 1)
+                self.md.append(b.replace('_main_l.md3', '_MAIN.md3').replace('_main.md3', '_main_l.md3').replace('_MAIN.md3', '_main.md3'))
+        lost = own - got
+        assert not lost, 'no avatar hands in %s for %s' % (self.s.gauntlets, lost)
+        out = []
+        for l in z.read('RSQAVHND.txt').decode().splitlines():
+            m = re.match(r'%s_(\w+) (main|mainglove) ' % P, l)
+            if 'Twin ' in l or l.startswith('// the second pistol'):
+                continue
+            out.append(l)
+            if m and next((g for g in self.s.guns if g.name == m[1] and g.twin), None):
+                out.append(l.replace('%s_%s ' % (P, m[1]), '%s_%sTwin ' % (P, m[1])).replace(' mainglove ', ' offglove ').replace(' main ', ' off '))
+        w('RSQAVHND.txt', '\n'.join(out) + '\n')
+
     def free_hands(self):
         """The hand that is not on a gun: open, and a loose fist."""
         from . import bake, hand as handmod
@@ -826,6 +999,33 @@ class Pk3:
         for x in ('XF', 'XH'):
             self.used.add(letters(self.s) + x)
 
+    def reflex(self, n):
+        """The mark on a lit sight, floated out to the target."""
+        m = self.path + '/' + n
+        os.makedirs(os.path.join(self.dir, 'shaders'), exist_ok=True)
+        shutil.copy(os.path.join(KIT, 'reflex.fp'), os.path.join(self.dir, 'shaders', self.p + '_reflex.fp'))
+        self.gl.append('material texture "%s.png"\n{\n\tshader "shaders/%s_reflex.fp"\n\ttexture MARK "%s_mark.png"\n}\n' % (m, self.p, m))
+
+    def coat(self, n, work, forged, life=''):
+        """A thing's picture into the pk3, with whatever this set's finish reads beside it. Its file's name."""
+        if forged:
+            from . import materials
+            tex = n + '.png'
+            shutil.copy(os.path.join(work, 'gun.png'), os.path.join(self.M, tex))
+            self.gl.append(materials.place(os.path.join(work, 'gun.png'), self.dir, self.path + '/' + tex, 'shine', life))
+        elif self.s.materials == 'worn':
+            from PIL import Image
+            tex = n + '.jpg'                                  # a quarter of the size of a PNG, and quicker to load
+            for k in ('', '_fx', '_n'):
+                Image.open(os.path.join(work, 'gun%s.png' % k)).convert('RGB').save(os.path.join(self.M, n + k + '.jpg'), quality=93, subsampling=0)
+            m = self.path + '/' + n
+            self.gl.append('material texture "%s.jpg"\n{\n\tshader "shaders/%s_finish.fp"\n\ttexture FXMAP "%s_fx.jpg"\n\ttexture RELIEF "%s_n.jpg"\n\ttexture MICRO "%s/micro.jpg"\n}\n' % (m, self.p, m, m, self.path))
+        else:
+            tex = n + '.png'
+            shutil.copy(os.path.join(work, 'gun.png'), os.path.join(self.M, tex))
+            self.skin(os.path.join(work, 'gun.png'), tex, life)
+        return tex
+
     def rounds(self, g, n, v, nr, uv, tr):
         """What is loaded, seen round by round: frame 0 is all of it, and each frame after has one less. A drum's design draws one round, and it is
         put in every chamber; a double barrel's draws both. One that is gone is shrunk to a point inside the gun."""
@@ -856,24 +1056,11 @@ class Pk3:
         (R, t), _, _, _ = st['main']
         shift = GRIP - (R @ HOLD + t)                         # gun space -> controller: the fist stays, the gun comes to it
         shift[1] = 0
+        if g.keep:
+            shift = np.array(g.keep, float)
         self.shift = shift
         sh = lambda p: np.array(p, float) + shift
-        if g.forged:
-            from . import materials
-            tex = n + '.png'
-            shutil.copy(os.path.join(work, 'gun.png'), os.path.join(self.M, tex))
-            self.gl.append(materials.place(os.path.join(work, 'gun.png'), self.dir, self.path + '/' + tex, 'shine'))
-        elif self.s.materials == 'worn':
-            from PIL import Image
-            tex = n + '.jpg'                                  # a quarter of the size of a PNG, and quicker to load
-            for k in ('', '_fx', '_n'):
-                Image.open(os.path.join(work, 'gun%s.png' % k)).convert('RGB').save(os.path.join(self.M, n + k + '.jpg'), quality=93, subsampling=0)
-            m = self.path + '/' + n
-            self.gl.append('material texture "%s.jpg"\n{\n\tshader "shaders/%s_finish.fp"\n\ttexture FXMAP "%s_fx.jpg"\n\ttexture RELIEF "%s_n.jpg"\n\ttexture MICRO "%s/micro.jpg"\n}\n' % (m, self.p, m, m, self.path))
-        else:
-            tex = n + '.png'
-            shutil.copy(os.path.join(work, 'gun.png'), os.path.join(self.M, tex))
-            self.skin(os.path.join(work, 'gun.png'), tex)
+        tex = self.coat(n, work, g.forged, g.alive)
         self.ext = os.path.splitext(tex)[1]
         if self.gh.cuff:
             shutil.copy(os.path.join(work, 'cuff.png'), self.M)
@@ -881,8 +1068,11 @@ class Pk3:
         fit = dict(muzzleAt=sh(g.muzzle), portAt=sh(g.port) if g.port else np.zeros(3), sightAt=sh(g.sight) if g.sight else np.zeros(3), knobAt=sh(g.knob) if g.knob else np.zeros(3), wellAt=sh(g.well) if g.well else np.zeros(3), hingeAt=sh(g.hinge) if g.hinge else np.zeros(3))
         if 'support' in g.grips:
             fit['supportAt'] = sh(g.grips['support'].at)
+        if g.suited:
+            mid = surf['body'][0].mean(0) + shift
+            worn_big = lambda q: (q - mid) * np.array(g.suited[0], float) + mid + np.array(g.suited[1], float)
         # ---- the parts
-        for part, spr in (('body', 'G'), ('mag', 'M'), ('bolt', 'B'), ('charge', 'C'), ('trigger', 'T'), ('selector', 'S'), ('spin', 'R')):
+        for part, spr in (('body', 'G'), ('mag', 'M'), ('bolt', 'B'), ('charge', 'C'), ('trigger', 'T'), ('selector', 'S'), ('spin', 'R'), ('tube', 'A'), ('hull', 'I'), ('lever', 'Z')):
             if part not in surf:
                 continue
             v, nr, uv, tr = surf[part]
@@ -893,6 +1083,22 @@ class Pk3:
                 fr = [q + shift for q in fr]
             if part == 'mag' and g.loading == 'shells':
                 fr, nn, uv, tr = self.rounds(g, n, fr[0], nr, uv, tr)
+            if part == 'mag' and g.stack:
+                fr = stack_frames(g, v)
+                nn = [nr] * len(fr)
+            if part == 'body' and g.suited:
+                fr, nn = [v, worn_big(v)], [nr, nr]
+            if part == 'lever':
+                fr, nn = lever_frames(g, v, nr, shift)
+            if part == 'charge' and g.safety:
+                a, b, at = v.copy(), nr.copy(), places(g, list(g.wears['charge']) + list(g.safety[0]), v)
+                for k in g.safety[0]:
+                    i, j = at[k]
+                    a[i:j], b[i:j] = turned(v[i:j], sh(g.safety[1]), g.safety[2]), turned(nr[i:j], np.zeros(3), g.safety[2])
+                fr, nn = [v, a], [nr, b]
+            if part == 'tube':
+                fr, nn = zip(*[(q[0] + shift, q[1]) for q in tube_frames(g, surf)])
+                fr, nn = list(fr), list(nn)
             hinge = dict(trigger=g.trigger, selector=g.selector).get(part)
             if hinge:
                 fr.append(turned(v, sh(hinge[0]), hinge[1])), nn.append(turned(nr, np.zeros(3), hinge[1]))
@@ -901,11 +1107,21 @@ class Pk3:
             if also:
                 v2, n2, uv2, tr2 = surf['held']
                 self.put(also[0][0], [v2 + shift], n2, uv2, tr2, tex)
-            self.show(cls, code + spr, 'ABCDEFGH'[:len(fr)], [('%s_%s' % (n, part), [tex])] + also)
+            self.show(cls, code + spr, 'ABCDEFGHIJKLMNO'[:len(fr)], [('%s_%s' % (n, part), [tex])] + also)
+        for k in range(len(g.marks)):
+            v2, n2, uv2, tr2 = surf['_mark%d' % k]
+            self.put('%s_mark%d' % (n, k), [v2 + shift] + ([worn_big(v2 + shift)] if g.suited else []), n2, uv2, tr2, tex)
+            for j in range(2 if g.suited else 1):
+                self.used.add(code + 'A')
+                self.md.append(pack.block(self.path, cls, [('%s_mark%d.md3' % (n, k), [tex])], [(code + 'A', 'ABCDEFGHIJKLMNOP'[k + 8 * j], [j])], pack.HELD))
+        if g.hot:
+            v2, n2, uv2, tr2 = surf['_hot']
+            self.put(n + '_heat', [v2 + shift] + ([worn_big(v2 + shift)] if g.suited else []), n2, uv2, tr2, tex)
+            self.show(cls, code + 'Q', 'AB' if g.suited else 'A', [(n + '_heat', [tex])])
         if 'stand' in surf:                               # what is only so on the floor (held: what is only so in the hand)
             v2, n2, uv2, tr2 = surf['stand']
             self.put(n + '_stand', [v2 + shift], n2, uv2, tr2, tex)
-        lying = [('%s_%s' % (n, k), [tex]) for k in ('body', 'mag', 'bolt', 'charge', 'trigger', 'selector', 'spin', 'stand') if k in surf and not (k == 'mag' and g.works == 'pump')]
+        lying = [('%s_%s' % (n, k), [tex]) for k in ('body', 'mag', 'bolt', 'charge', 'trigger', 'selector', 'spin', 'tube', 'lever', 'stand') if k in surf and not (k == 'mag' and g.works == 'pump')]
         self.show(cls, code + 'P', 'A', lying, pack.FLOOR)
         # ---- the hands on it: grips of the one hand. Main is the right hand's; support and mag are the left hand's, on the gun
         for h, (table, end) in dict(main=(self.right, ''), support=(self.left, '_off'), mag=(self.left, '_mag'), slide=(self.left, '_slide')).items():
@@ -930,9 +1146,10 @@ class Pk3:
             b = off - A @ tm
             q = MIR if left else np.ones(3)
             v, nr, uv, tr = surf[load]
-            if self.sg:                                       # the gauntlets are models a pose, and so is what they carry
-                self.put(n + '_held', [(v * q) @ A.T + b], (nr * q) @ A.T, uv, tr[:, ::-1] if left else tr, tex)
-                self.show(P + '_FreeHand', code + 'J', 'A', [(n + '_held', [tex])])
+            if self.s.avatar:                                 # the gauntlets are models a pose, and so is what they carry
+                hd = [(u * q) @ A.T + b for u in (stack_frames(g, v) if load == 'mag' else [v])]
+                self.put(n + '_held', hd, [(nr * q) @ A.T] * len(hd) if len(hd) > 1 else (nr * q) @ A.T, uv, tr[:, ::-1] if left else tr, tex)
+                self.show(P + '_FreeHand', code + 'J', 'ABCDEFGHIJKLMNO'[:len(hd)], [(n + '_held', [tex])])
             onehand.rider(os.path.join(self.M, n + '_held.iqm'), self.gh, n + '_held', (v * q) @ A.T + b, (nr * q) @ A.T, uv, tr[:, ::-1] if left else tr, (HAND, off))
             top, bottom = np.array(g.mag_top, float), np.array(g.mag_bottom, float)
             ax = (top - bottom) / np.linalg.norm(top - bottom)
@@ -941,8 +1158,9 @@ class Pk3:
                 flat = np.array([ax, np.cross((0, 1, 0), ax), (0, 1, 0)])      # as it lies: long way along, on its side
                 fly = (v - (top + bottom) / 2) @ flat.T
                 self.lie[n] = float(-fly[:, 2].min())
-                self.put(n + '_mag_fly', [fly], nr @ flat.T, uv, tr, tex)
-                self.show(cls + 'Mag', code + 'D', 'A', [(n + '_mag_fly', [tex])], pack.FLYING)
+                fl = [(q - (top + bottom) / 2) @ flat.T for q in stack_frames(g, v)]
+                self.put(n + '_mag_fly', fl, [nr @ flat.T] * len(fl) if len(fl) > 1 else nr @ flat.T, uv, tr, tex)
+                self.show(cls + 'Mag', code + 'D', 'ABCDEFGHIJKLMNO'[:len(fl)], [(n + '_mag_fly', [tex])], pack.FLYING)
         if self.sg:
             self.suit(g, n, code, cls, ss, (A, b) if 'mag' in st else None, shift, fit)
         # ---- light and brass
@@ -951,6 +1169,7 @@ class Pk3:
             v = np.array([(c[0], -h, lo), (c[0], h, lo), (c[0], h, hi), (c[0], -h, hi)], float) + shift
             self.put(n + '_glass', [v], np.tile([-1.0, 0, 0], (4, 1)), np.array([(1, 1), (0, 1), (0, 0), (1, 0)], float), np.array([(0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)]), n + '_glass.png')
             glass_picture(os.path.join(self.M, n + '_glass.png'), g.glass.get('colour', (60, 255, 90)))
+            self.reflex(n + '_glass')
             self.show(cls, code + 'L', 'A', [(n + '_glass', [n + '_glass.png'])])
         if g.flash:
             fr, nr, uv, tr = flash_model(sh(g.muzzle), g.flash, [[sh(q) for q in quad] for quad in g.extra_glow], 20 if g.flash_kind == 'plasma' else 34)
@@ -969,6 +1188,11 @@ class Pk3:
             self.show(cls, code + 'Q', 'A', [(n + '_heat', [n + '_heat.png'])])
         if g.port:
             keep = 'keep' if self.s.materials not in ('', 'worn') else False
+            if 'hull' in surf:                                # its own, the one that was seen on the bolt
+                v2, n2, uv2, tr2 = surf['hull']
+                self.put(n + '_case', [v2 - (v2.min(0) + v2.max(0)) / 2], n2, uv2, tr2, tex)
+                self.show(cls + 'Casing', code + 'E', 'A', [(n + '_case', [tex])], pack.FLYING)
+        if g.port and 'hull' not in surf:
             self.put(n + '_case', *(lambda r: ([r[0]], r[1], r[2], r[3]))(casing_model(g.casing, os.path.join(work, 'case.png'), keep)), n + '_case.png')
             shutil.copy(os.path.join(work, 'case.png'), os.path.join(self.M, n + '_case.png'))
             self.skin(os.path.join(work, 'case.png'), n + '_case.png')
@@ -987,6 +1211,58 @@ class Pk3:
         self.sounds(g, n, code)
         self.script(g, code, cls, n, fit, surf, st)
 
+    def heard(self, name, files, lump):
+        """One sound of its own, or several taken in turn."""
+        got = []
+        for k, f in enumerate(files):
+            to = '%s_%d%s' % (lump, k, os.path.splitext(f)[1].lower())
+            shutil.copy(f, os.path.join(self.dir, 'sounds', to))
+            got.append(name if len(files) == 1 else '%s_%d' % (name, k))
+            self.snd.append('%s "sounds/%s"' % (got[-1], to))
+        if len(files) > 1:
+            self.snd.append('$random %s { %s }' % (name, ' '.join(got)))
+
+    def looks(self, i):
+        return letters(self.s) + 'YZ'[i // 36] + '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i % 36]
+
+    def attachment(self, i, a, surf, work):
+        """One thing that goes on guns: its model, its item, and a block for every gun of this set it fits."""
+        P, n, spr = self.s.prefix, 'part_' + a.name.lower(), self.looks(i)
+        cls, tex = '%s_%s' % (P, a.name), self.coat(n, work, a.forged, a.alive)
+        v, nr, uv = (np.vstack([q[k] for q in surf.values()]) for k in range(3))
+        k, tr = 0, []
+        for q in surf.values():
+            tr.append(q[3] + k)
+            k += len(q[0])
+        tr = np.vstack(tr)
+        self.put(n, [v], nr, uv, tr, tex)
+        if a.glass:
+            c, h, t = np.array(a.glass['at'], float), a.glass.get('half', 1.0), a.glass.get('tall', a.glass.get('half', 1.0))
+            q = np.array([(c[0], c[1] - h, c[2] - t), (c[0], c[1] + h, c[2] - t), (c[0], c[1] + h, c[2] + t), (c[0], c[1] - h, c[2] + t)], float)
+            self.put(n + '_lens', [q], np.tile([-1.0, 0, 0], (4, 1)), np.array([(1, 1), (0, 1), (0, 0), (1, 0)], float), np.array([(0, 1, 2), (0, 2, 3), (2, 1, 0), (3, 2, 0)]), n + '_lens.png')
+            glass_picture(os.path.join(self.M, n + '_lens.png'), a.glass.get('colour', (255, 60, 40)))
+            self.reflex(n + '_lens')
+        cam = letters(self.s) + 'SCOPE'
+        if a.scope:                                           # a round glass that wears the camera's picture, and a cross in front of it
+            c, r, k = np.array(a.scope['at'], float), a.scope.get('half', 1.0), 40
+            th = np.arange(k) * 2 * math.pi / k
+            yz = np.vstack([[(0, 0)], np.c_[-np.cos(th), np.sin(th)]])      # as the eye behind it sees it: right is -y
+            f = np.array([(0, i + 1, (i + 1) % k + 1) for i in range(k)])
+            for nm, x, tx in (('_glass', 0, cam), ('_cross', -.04, n + '_cross.png')):
+                self.put(n + nm, [c + np.c_[np.full(k + 1, x), yz * r]], np.tile([-1.0, 0, 0], (k + 1, 1)), np.c_[.5 - yz[:, 0] * .5, .5 + yz[:, 1] * (.5 if x == 0 else -.5)], np.vstack([f, f[:, ::-1]]), tx)      # the camera's picture is kept bottom up
+            cross_picture(os.path.join(self.M, n + '_cross.png'), a.scope.get('colour', (20, 20, 20)))
+        for c in [cls] + ['%s_%s' % (P, g.name) for g in self.s.guns if mountmod.fits(g, a)]:
+            self.show(c, spr, 'A', [(n, [tex])])
+            if a.glass:
+                self.md.append(pack.block(self.path, c, [(n + '_lens.md3', [n + '_lens.png'])], [(spr, 'B', [0])], pack.HELD))
+            if a.scope:
+                self.md.append(pack.block('', c, [(self.path + '/' + n + '_glass.md3', [cam]), (self.path + '/' + n + '_cross.md3', [self.path + '/' + n + '_cross.png'])], [(spr, 'B', [0, 0])], pack.HELD))
+        self.md.append(pack.block(self.path, cls, [(n + '.md3', [tex])], [(spr, 'C', [0])], pack.FLOOR))
+        self.about.append((cls, mountmod.about(a, spr, self.p, cam)))
+        for ev, fs in a.sounds.items():
+            self.heard(mountmod.heard(self.p, a, ev), [fs] if isinstance(fs, str) else list(fs), n + '_' + ev)
+        self.zs.append((n + '.zs', 'class %s : %s_Part\n{\n\tDefault { Tag "%s"; Inventory.PickupMessage "You got the %s!"; }\n\tStates { Spawn: %s C -1; Stop; Show: %s A -1; Stop; Lens: %s B -1; Stop; }\n}\n' % (cls, P, a.tag, a.tag, spr, spr, spr)))
+
     def script(self, g, code, cls, n, fit, surf, st):
         vec = lambda a: '(%s)' % ', '.join('%.3f' % (x + 0.0) for x in a)
         L = ['code = "%s"; snd = "%s/%s/"; feeds = "%s"; grip = "%s";' % (code, self.p, n, ','.join(g.ammo), n),
@@ -1003,11 +1279,17 @@ class Pk3:
         L += ['boom = %d;' % (next((v for k, v in BOOM.items() if k in g.missile.lower()), 4) if g.missile else 2 if g.works == 'break' else 1 if g.pellets > 1 else 3 if g.spin else 0),
               'loud = ",%s,";' % ','.join(k.split('/')[1] for k in self.fx()['sounds'] if k.split('/')[0] == n and k not in ('plasma/hit', 'bfg/boom'))]
         L += ['doom2s = ",%s,";' % ','.join(ev for ev in needs(g) if any(('/%s_1 ' % ev) in x and ('/%s/' % n) in x for x in self.snd))]
+        for k, m in g.mounts.items():
+            j = mountmod.ORDER.index(k)
+            L += ['mountAt[%d] = %s; mountSize[%d] = %d; mountOn[%d] = %d;' % (j, vec(np.array(m.at, float) + self.shift), j, m.size, j, mountmod.ON[m.on])]
         if g.spin:
             L += ['spinRate = %.2f; spinAt = %s; chambers = %d;' % (g.spin[1], vec(np.array(g.spin[0], float) + self.shift), g.chambers)]
-        L += ["twinKind = '%s';" % (cls + 'Twin' if g.twin else 'None')]
+        L += ["twinKind = '%s'; pair = %s; tubes = %d; tubeBy = %d; marks = %d; hasHull = %s;" % (cls + 'Twin' if g.twin else 'None', 'true' if g.pair else 'false', len(g.tube['shells']) if g.tube else 0, int(bool(g.tube and g.tube.get('share'))), len(g.marks), 'true' if 'hull' in surf else 'false')]
+        L += ['hasSuited = %s;' % ('true' if g.suited else 'false')]
+        L += ['hasLever = %s; hasSafe = %s;' % ('true' if g.levers else 'false', 'true' if g.safety else 'false')]
+        L += ['stack = %d;' % min(len(g.stack), 14)]
         L += ['counts = %d;' % self.counts.get(n, 0)]
-        has = dict(hasSpin='spin' in surf, hasHeat=bool(g.charge_glow), hasMag='mag' in surf, hasBolt='bolt' in surf, hasRack='charge' in surf, hasTrig='trigger' in surf, hasSel='selector' in surf, hasGlass=bool(g.glass), hasOff='support' in st, hasOver='slide' in st, hasPull=bool(g.trigger))
+        has = dict(hasSpin='spin' in surf, hasHeat=bool(g.charge_glow or g.hot), hasMag='mag' in surf, hasBolt='bolt' in surf, hasRack='charge' in surf, hasTrig='trigger' in surf, hasSel='selector' in surf, hasGlass=bool(g.glass), hasOff='support' in st, hasOver='slide' in st, hasPull=bool(g.trigger))
         L += [' '.join('%s = %s;' % (k, 'true' if v else 'false') for k, v in has.items()),
               "casingKind = '%s'; magKind = '%s'; puffKind = '%s'; missileKind = '%s';" % (cls + 'Casing' if g.port else 'None', cls + 'Mag' if 'mag' in surf else 'None', g.puff, g.missile or 'None'),
               'flashColor = Color(%d, %d, %d);' % tuple(g.flash_colour)]
@@ -1019,7 +1301,7 @@ class Pk3:
         self.zs.append((n + '.zs', t))
         if g.twin:
             self.zs.append((n + 'twin.zs', open(os.path.join(KIT, 'twin.zs')).read().replace('@N@', g.name)))
-        self.used.update(code + c for c in 'GHMBCTSOLFPKJDEQRUVWYN')
+        self.used.update(code + c for c in 'GHMBCTSOLFPKJDEQRUVWYNAIZ')
 
     def sounds(self, g, n, code):
         for ev in needs(g):
@@ -1107,26 +1389,40 @@ class Pk3:
     def finish(self, out):
         P, p, SP = self.s.prefix, self.p, letters(self.s)
         w = lambda f, t: open(os.path.join(self.dir, f), 'w', newline='\n').write(t)
-        names = [x.name for x in self.s.guns]
-        stamp = lambda t: t.replace('@P@', P).replace('@p@', p).replace('@S@', SP).replace('@GUNS@', ', '.join('"%s_%s"' % (P, x) for x in names)).replace('@COUNT@', str(len(names))).replace('@PATH@', self.path).replace('@TEX@', self.ext).replace('@SUIT@', 'true' if self.sg else 'false').replace('@FX@', 'true' if self.s.effects else 'false').replace('@GLOW@', SP + 'GL' if self.s.effects else 'TNT1')
-        files = [(f, open(os.path.join(KIT, f)).read()) for f in ('menu.zs', 'hand.zs', 'gun.zs', 'tricks.zs', 'melee.zs', 'extras.zs', 'bullets.zs', 'fx.zs')] + self.zs
+        names = getattr(self.s, 'whole', None) or [x.name for x in self.s.guns]       # (one gun of a set still knows the others: forge2/into.py)
+        stamp = lambda t: t.replace('@P@', P).replace('@p@', p).replace('@S@', SP).replace('@GUNS@', ', '.join('"%s_%s"' % (P, x) for x in names)).replace('@COUNT@', str(len(names))).replace('@PATH@', self.path).replace('@TEX@', self.ext).replace('@SUIT@', 'true' if self.s.avatar else 'false').replace('@FX@', 'true' if self.s.effects else 'false').replace('@GLOW@', SP + 'GL' if self.s.effects else 'TNT1')
+        kit = ['menu.zs', 'items.zs'] + ['hand.zs', 'gun.zs', 'parts.zs', 'scope.zs', 'tricks.zs', 'melee.zs', 'extras.zs', 'bullets.zs', 'fx.zs'] * bool(names)
+        files = [(f, open(os.path.join(KIT, f)).read()) for f in kit] + self.zs
+        items = '\n'.join('\t\tif (nameArg == \'%s\') return "%s";' % x for x in self.about)
+        stamp0 = stamp
+        stamp = lambda t: stamp0(t).replace('@ABOUT@', items).replace('@PARTS@', ', '.join('"%s"' % x for x, _ in self.about) or '"None"').replace('@EACH@', str(max(1, min(10, len(names)))))
         for f, t in files:
             w('zscript/%s_%s' % (p, f), stamp(t))
         w('zscript.txt', 'version "4.14"\n' + ''.join('#include "zscript/%s_%s"\n' % (p, f) for f, _ in files))
+        if self.s.gauntlets:
+            self.again(w)
         w('MODELDEF.txt', '\n'.join(self.md))
         if self.s.materials == 'worn':
             from . import patina
             os.makedirs(os.path.join(self.dir, 'shaders'), exist_ok=True)
             shutil.copy(os.path.join(KIT, 'finish.fp'), os.path.join(self.dir, 'shaders', p + '_finish.fp'))
             patina.micro(os.path.join(self.M, 'micro.jpg'))
-        tracer_picture(os.path.join(self.dir, 'graphics', self.p, 'tracer.png'))
+        if names:
+            tracer_picture(os.path.join(self.dir, 'graphics', self.p, 'tracer.png'))
+        if any(g.mounts for g in self.s.guns) or self.about:
+            d = os.path.join(KIT, 'sounds', 'parts')
+            for ev, k in mountmod.SOUNDS.items():
+                self.heard('%s/parts/%s' % (p, ev), [f for f in (os.path.join(d, ev + e) for e in ('.ogg', '.wav')) if os.path.exists(f)] if k == 1 else [os.path.join(d, '%s_%d.ogg' % (ev, i + 1)) for i in range(k)], 'parts_' + ev)
+        pack.dot(os.path.join(self.dir, 'sprites', SP + 'XDA0.png'))
+        if any(a.scope for a in self.s.attachments):
+            w('ANIMDEFS.txt', 'cameratexture %sSCOPE 512 512 fit 240 200\n' % SP)
         if any(self.gl):
             w('GLDEFS.txt', '// Written by forge2/gun.py: do not edit.\n' + '\n'.join(x for x in self.gl if x))
         self.effects(w)
         w('SNDINFO.txt', '\n'.join(self.snd) + '\n')
         # the guns' pictures are loaded with the map, not the first time one is drawn (that would be a hitch in the headset)
-        load = ['%s_%s' % (P, x.name) for x in self.s.guns] + ['%s_%sMag' % (P, x.name) for x in self.s.guns if x.loading == 'magazine'] + ['%s_%sCasing' % (P, x.name) for x in self.s.guns if x.port] + [P + '_FreeHand']
-        w('MAPINFO.txt', 'GameInfo\n{\n\tAddEventHandlers = "%s_Game"\n\tPrecacheClasses = %s\n%s}\n' % (P, ', '.join('"%s"' % x for x in load),
+        load = ['%s_%s' % (P, x.name) for x in self.s.guns] + ['%s_%sMag' % (P, x.name) for x in self.s.guns if x.loading == 'magazine'] + ['%s_%sCasing' % (P, x.name) for x in self.s.guns if x.port] + [P + '_FreeHand'] * bool(names) + [x for x, _ in self.about]
+        w('MAPINFO.txt', 'GameInfo\n{\n\tAddEventHandlers = %s\n\tPrecacheClasses = %s\n%s}\n' % (', '.join('"%s_%s"' % (P, x) for x in ['Game'] * bool(names) + ['PartsGame']), ', '.join('"%s"' % x for x in load),
                                                 ''.join('\t%s = %s\n' % (k, ', '.join('"%s"' % x for x in v)) for k, v in self.early.items() if v)))      # and what a shot looks and sounds like: loaded with the map, not at the first shot
         cv, mn, tips = settings(self.s)
         w('CVARINFO.txt', cv)
@@ -1136,10 +1432,10 @@ class Pk3:
             w('RSQAVHND.txt', '// where the wrist of the hand on each gun is, for RSQ Avatar: cm, x along the aim, y left, z up, a right hand\n' +
               ''.join('%s %s %.2f %.2f %.2f\n' % (c, h, *v) for c, h, v in self.wrists))
         suit = ('The armoured hands (models/rsqav/%s_*.md3) are the body\'s in RSQ Avatar: id Software\'s Doom Slayer in Praetor armour, a Source player model whose\n'
-                'folder names its porter as pechenko_121. They are posed here, and drawn only with RSQ Avatar loaded, in that pack\'s own skin.\n' % self.p) if self.sg else ''
+                'folder names its porter as pechenko_121. They are posed here, and drawn only with RSQ Avatar loaded, in that pack\'s own skin.\n' % self.p) if self.s.avatar else ''
         w('CREDITS.txt', '%s\n\n%s\n\nMade with Forge 2. The gloved hands are RS Avatar\'s FBX hand, posed and painted by it. The reload is the RSQ sets\'.\n%s' % (self.s.title, self.s.credits.strip(), suit))
         for spr in sorted(self.used):
-            for l in 'ABCDEFGH' if spr[-1] in 'UVWMN' or spr[2:] == 'XG' else 'ABCD':
+            for l in 'ABCDEFGHIJKLMNOP' if spr[-1] in 'UVWMDJA' or spr[2:] == 'XG' else 'ABCDEFGH' if spr[-1] in 'NZ' else 'ABCD':
                 open(os.path.join(self.dir, 'sprites', spr + l + '0.png'), 'wb').write(pack.blank())
         pack.zip_up(self.dir, out)
 
@@ -1150,7 +1446,7 @@ def look(g, surf, work, path):
     from . import mesh, view
     T = lambda f: np.asarray(Image.open(os.path.join(work, f)).convert('RGB'))
     tex = T('gun.png')
-    ms = [(v, t[:, ::-1], uv, tex, None) for k, (v, n, uv, t) in surf.items() if k not in ('shell', 'stand')]
+    ms = [(v, t[:, ::-1], uv, tex, None) for k, (v, n, uv, t) in surf.items() if k not in ('shell', 'stand', 'hull') and k[0] != '_']
     for h in ('main', 'support', 'slide'):
         if h in g.grips:
             ms += [(V, F, U, T('hand_%s.png' % h if n == 'hand' else 'cuff.png'), None) for n, V, F, U in mesh.read_md3(os.path.join(work, 'hand_%s.md3' % h))]
@@ -1168,14 +1464,60 @@ def look(g, surf, work, path):
     keep(path)
 
 
-def load_design(path):
+def skin_of(V, F):
+    """A shut mesh as points that know which way they face (mounts.inside)."""
+    c = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    if np.einsum('ij,ij->', V[F[:, 0]], c) < 0:
+        F, c = F[:, ::-1], -c
+    n = np.zeros_like(V, float)
+    for k in range(3):
+        np.add.at(n, F[:, k], c)
+    return mountmod.skin(np.asarray(V, float), n, F, 8000)
+
+
+def mount_sheet(g, surf, work, parts, path):
+    """The gun bare, and with something on every place it has; then each other thing that fits."""
+    from PIL import Image, ImageDraw
+    from . import mesh, view
+    T = lambda f: np.asarray(Image.open(f).convert('RGB'))
+    gun = [(v, t[:, ::-1], uv, T(os.path.join(work, 'gun.png')), None) for k, (v, n, uv, t) in surf.items() if k not in ('shell', 'stand', 'hull') and k[0] != '_']
+    for h in ('main', 'support'):
+        if h in g.grips:
+            gun += [(V, F, U, T(os.path.join(work, 'hand_%s.png' % h if n == 'hand' else 'cuff.png')), None) for n, V, F, U in mesh.read_md3(os.path.join(work, 'hand_%s.md3' % h))]
+    on = lambda a, sf, pic: [(v + np.array(g.mounts[a.place].at, float), t[:, ::-1], uv, T(pic), None) for v, n, uv, t in sf.values()]
+    rounds = {}
+    for q in parts:
+        rounds.setdefault(q[0].place, []).append(q)
+    looks = [('as it comes', [])]
+    for i in range(max(len(v) for v in rounds.values()) if rounds else 0):
+        those = [v[i] for v in rounds.values() if i < len(v)]
+        looks.append((', '.join(q[0].tag for q in those), those))
+    a = np.vstack([m[0] for m in gun] + [v + np.array(g.mounts[q[0].place].at, float) for q in parts for v, *_ in q[1].values()])
+    lo, hi = a.min(0), a.max(0)
+    c, L = (lo + hi) / 2, max(hi[0] - lo[0], 1.6 * (hi[2] - lo[2]))
+    W = Image.new('RGB', (1800, 620 * len(looks)))
+    for i, (name, those) in enumerate(looks):
+        ms = gun + [m for q in those for m in on(*q)]
+        for j, way in enumerate(((.30, 1.0, .22), (.55, -.85, .30))):
+            w = np.array(way) / np.linalg.norm(way)
+            W.paste(view.draw(ms, c + w * L * 1.62, c, (900, 620), 34), (j * 900, i * 620))
+        ImageDraw.Draw(W).text((14, i * 620 + 10), name, fill=(255, 210, 90))
+    W.save(path)
+    from .keep import keep
+    keep(path)
+
+
+def load_design(path, path_set=None):
+    if ':' in os.path.basename(path):                         # design.py:PACK, another Set in the same file
+        path, path_set = path.rsplit(':', 1)
     path = os.path.abspath(path)
     sys.path.insert(0, os.path.dirname(path))
     spec = importlib.util.spec_from_file_location(os.path.splitext(os.path.basename(path))[0], path)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
-    if hasattr(m, 'SET'):
-        return m.SET
+    want = path_set or "SET"
+    if hasattr(m, want):
+        return getattr(m, want)
     return Set(title=m.GUN.tag + ' Test', prefix='VDT' + m.GUN.name[0].upper(), guns=[m.GUN])      # one gun of a set, by itself
 
 
@@ -1212,15 +1554,19 @@ def problems(s):
             bad('modes selector needs selector, its pivot and degrees')
         if g.glass and not g.sight:
             bad('glass needs sight, its middle')
-    return out
+    return out + mountmod.problems(s)
 
 
 def make(design, out, draft=False, only=None, test=True, materials=None):
     from . import gamehand, hand as handmod
     s = load_design(design)
+    from . import ready
+    ready.stop(s.needs)
     if materials is not None:
         s.materials = materials
     if only:
+        names, s.menu = [g.name for g in s.guns], ''
+        s.whole = names
         s.guns = [g for g in s.guns if g.name.lower() == only.lower()] or sys.exit('no gun called ' + only)
     bad = problems(s)
     if bad:
@@ -1232,10 +1578,12 @@ def make(design, out, draft=False, only=None, test=True, materials=None):
     from . import suit
     sg = suit.SuitGame(suit.SuitHand(suit.FILE)) if suit.FILE and os.path.exists(suit.FILE) else None
     pk = Pk3(s, os.path.join(out, 'pk3'), work, gh, draft, sg)
-    s.avatar = sg is not None
+    s.gauntlets = '' if sg else s.gauntlets if s.gauntlets and os.path.exists(s.gauntlets) else ''
+    s.avatar = sg is not None or bool(s.gauntlets)
     pk.suit_hold = None if sg is None else sg.hand.hold()
-    report = {}
+    report, built, holding, parts = {}, {}, {}, {}
     for i, g in enumerate(s.guns):
+        i = names.index(g.name) if only else i               # its sprites keep the letters they have in the whole set
         print(g.tag, flush=True)
         d = os.path.join(work, g.name.lower())
         os.makedirs(d, exist_ok=True)
@@ -1251,22 +1599,55 @@ def make(design, out, draft=False, only=None, test=True, materials=None):
             print('   and the avatar\'s own hands:', flush=True)
             ss = seats(g, solids, os.path.join(d, 'suit'), sg)
         pk.gun(i, g, surf, st, d, ss)
-        if g.name == s.icon or (i == 0 and not s.icon):
+        if g.name == s.icon or (g is s.guns[0] and not s.icon):
             from PIL import Image
             menu_icon(surf, np.asarray(Image.open(os.path.join(d, 'gun.png')).convert('RGB')), os.path.join(out, 'pk3', 'graphics', 'rstip', s.prefix.lower() + '.png'))
         look(g, surf, d, os.path.join(out, 'look_%s.png' % g.name.lower()))
+        if g.mounts:
+            from . import mesh
+            built[g.name], holding[g.name] = surf, []
+            for h in ('main', 'support', 'mag'):
+                if h in st:
+                    nm, V, F, _ = next(q for q in mesh.read_md3(os.path.join(d, 'hand_%s.md3' % h)) if q[0] == 'hand')
+                    holding[g.name].append((h, skin_of(V, F)))
         report[g.name] = dict(triangles=sum(len(v[3]) for v in surf.values()), hands={k: v[3] for k, v in st.items()})
-    pk.free_hands()
-    pk.one_hand()
+    fitted, bad = [], []
+    for i, a in enumerate(s.attachments):
+        print(a.tag, flush=True)
+        d = os.path.join(work, 'part_' + a.name.lower())
+        os.makedirs(d, exist_ok=True)
+        _, surf = model(a, d, draft, 'worn' if s.materials == 'worn' else 'keep' if s.materials else False)
+        pk.attachment(i, a, surf, d)
+        for g in s.guns:
+            if mountmod.fits(g, a):
+                rows = mountmod.judge(g, a, built[g.name], surf, holding[g.name])
+                fitted.append((g.name, a.name, rows))
+                for ok, w in rows:
+                    print('   %s on the %s: %s' % ('ok ' if ok else 'BAD', g.name, w), flush=True)
+        parts[a.name] = (surf, os.path.join(d, 'gun.png'))
+    for g in s.guns:
+        if g.mounts and parts:
+            mount_sheet(g, built[g.name], os.path.join(work, g.name.lower()), [(a, *parts[a.name]) for a in s.attachments if mountmod.fits(g, a)], os.path.join(out, 'parts_%s.png' % g.name.lower()))
+    if s.guns:
+        pk.free_hands()
+        pk.one_hand()
     pk3 = os.path.join(out, s.title.replace(' ', '_') + '.pk3')
     pk.finish(pk3)
-    pickle.dump(dict(set=[(g.name, {k: v for k, v in vars(g).items() if k not in ('build', 'grips')}) for g in s.guns], prefix=s.prefix, title=s.title, pk3=pk3, fits=pk.fits,
-                     report=report, fell_back=pk.fell_back, loud={g.name: [k.split('/')[1] for k in pk.fx()['sounds'] if k.split('/')[0] == g.name.lower() and k not in ('plasma/hit', 'bfg/boom')] for g in s.guns} if s.effects else {}), open(os.path.join(work, 'made.pkl'), 'wb'))
+    pickle.dump(dict(set=[(g.name, {k: v for k, v in vars(g).items() if k not in ('build', 'grips')}) for g in s.guns], prefix=s.prefix, title=s.title, plain=s.plain, needs=list(s.needs), pk3=pk3, fits=pk.fits,
+                     report=report, fell_back=pk.fell_back, fitted=fitted,
+                     parts=[dict(name=a.name, tag=a.tag, place=a.place, size=a.size, does=a.does) for a in s.attachments],
+                     loud={g.name: [k.split('/')[1] for k in pk.fx()['sounds'] if k.split('/')[0] == g.name.lower() and k not in ('plasma/hit', 'bfg/boom')] for g in s.guns} if s.effects else {}), open(os.path.join(work, 'made.pkl'), 'wb'))
     print('%s  %d KB' % (pk3, os.path.getsize(pk3) // 1024))
     for n, ev, to in pk.fell_back:
         print('   %s has no %s sound of its own: %s' % (n, ev, 'Doom\'s ' + to if to else 'silent'))
-    if draft or not test:
-        print('NOT CHECKED. python -m forge2.check %s' % out)
+    if not s.guns:
+        print('a pack of attachments: tests/run_parts.py shows how one is tried on a gun')
+        return 0
+    for g in s.guns:
+        if not g.forged and not s.plain:
+            print('   %s IS NOT FORGED, so it is a sketch and will not pass: forge2/forged/README.md' % g.name)
+    if not test:                                               # the owner, 2026-12-22: one check a mod, at the end. Nothing starts the game by itself
+        print('Built. When the whole set is done, one launch for all of it: python -m forge2.once %s' % out)
         return 0
     return subprocess.call([sys.executable, '-m', 'forge2.check', out], cwd=os.path.dirname(HERE))
 
@@ -1276,8 +1657,9 @@ if __name__ == '__main__':
     a.add_argument('design')
     a.add_argument('-o', '--out', required=True)
     a.add_argument('--draft', action='store_true')
-    a.add_argument('--no-check', action='store_true')
+    a.add_argument('--no-check', action='store_true', help='nothing: it is so now')
+    a.add_argument('--full', action='store_true', help='the long check, a dozen launches a gun: a finished set, once, never while he waits')
     a.add_argument('--only')
     a.add_argument('--materials', choices=('worn', 'shine', 'specular', 'pbr'), help='the finish, whatever the design says: docs/MATERIALS.md')
     a = a.parse_args()
-    sys.exit(make(a.design, os.path.abspath(a.out), a.draft, a.only, not a.no_check, a.materials))
+    sys.exit(make(a.design, os.path.abspath(a.out), a.draft, a.only, a.full, a.materials))

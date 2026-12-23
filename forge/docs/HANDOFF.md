@@ -1,5 +1,7 @@
 # Where Forge² stands
 
+**Taking the work over? [HANDOFF_FORGE.md](HANDOFF_FORGE.md) is the page.** This one is how the tool is laid out.
+
 Written 2026-12-21, brought up to date 2026-12-22. Read this, then [HOW_IT_WORKS.md](HOW_IT_WORKS.md).
 
 **The work order now is [TURNED_TO_11.md](TURNED_TO_11.md)**: the owner's list of 2026-12-21, in order, each item with its pass mark.

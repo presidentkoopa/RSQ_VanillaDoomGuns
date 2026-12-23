@@ -75,8 +75,11 @@ class @P@_@N@ : @P@_@BASE@@REPLACES@
 	PartFlash:    @G@F A -1 Bright; Stop;
 	PartHeat:     @G@Q A -1 Bright; Stop;
 	PartSpin:     @G@R A -1; Stop;
+	PartTube:     @G@A A -1; Stop;                        // what is in its tube, a frame a shell gone
+	PartLever:    @G@Z A -1; Stop;                        // hammer, slide stop, magazine button
+	PartHull:     @G@I A -1; Stop;                        // the empty in its chamber
 	Names:
-		@G@K A 0; @G@J A 0; @G@H B 0; @G@T B 0; @G@S B 0; @G@O B 0; @G@F BC 0; @G@R BCD 0; @G@U ABCDEFGH 0; @G@V ABCDEFGH 0; @G@W ABCDEFGH 0;
+		@G@K A 0; @G@J A 0; @G@A BCDEFGH 0; @G@Z BCDEFGH 0; @G@C B 0; @G@G B 0; @G@Q B 0; @G@H B 0; @G@T B 0; @G@S B 0; @G@O B 0; @G@F BC 0; @G@R BCD 0; @G@U ABCDEFGHIJKLMNOP 0; @G@V ABCDEFGHIJKLMNOP 0; @G@W ABCDEFGHIJKLMNOP 0;
 		Stop;
 	}
 }

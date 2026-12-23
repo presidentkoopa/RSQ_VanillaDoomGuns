@@ -115,13 +115,14 @@ extend class @P@_Game
 	// ---- A SHOT. `kind`: 0 pistol 1 shotgun 2 super shotgun 3 chaingun 4 rocket 5 plasma 6 bfg
 	void Shot(PlayerPawn p, @P@_Gun g)
 	{
+		if (g.fQuiet > 0.4) return;                          // a silencer eats it
 		if (!fx || p.player != players[consoleplayer] && (p.pos - players[consoleplayer].mo.pos).Length() > 1600) return;
 		static const double POWER[] = { 0.7, 2.0, 3.2, 1.15, 2.6, 1.2, 4.0 };
 		int k = g.boom;
 		double w = POWER[k] * (random[FX](0, 9) == 0 ? 1.45 : Rnd(0.85, 1.15)), s = sqrt(w);       // no two the same, and now and then a big one
 		Vector3 fw = @P@_At.Way(p, g.side, (1, 0, 0)), lf = @P@_At.Way(p, g.side, (0, 1, 0)), up = @P@_At.Way(p, g.side, (0, 0, 1));
 		fw.z /= @P@_At.PS(); lf.z /= @P@_At.PS(); up.z /= @P@_At.PS();
-		Vector3 m = @P@_At.At(p, g.side, g.muzzleAt), v = p.vel;
+		Vector3 m = @P@_At.At(p, g.side, g.Nose()), v = p.vel;
 		bool lots = fx > 1;
 		if (k == 5)
 		{
@@ -499,13 +500,37 @@ class @P@_Glow : Actor
 		g.SetShade(c);
 		if (way) g.bWallSprite = true; else { g.bFlatSprite = true; a.A_AttachLight('@p@glow', DynamicLight.PointLight, c, kind == 6 ? 200 : kind == 5 ? 72 : 110, 0, DYNAMICLIGHT.LF_ATTENUATE, (0, 0, a.height * 0.5)); }
 	}
+	// a shot: for three tics the floor under the muzzle is lit, and the walls it is near to, ahead and to both sides
+	static void OfShot(PlayerPawn p, Vector3 m, Vector3 fw, Color c, int boom)
+	{
+		static const double BIGNESS[] = { 0.8, 1.25, 1.5, 0.9, 1.4, 0.8, 1.7 };
+		double b = BIGNESS[clamp(boom, 0, 6)], h = m.z - p.floorz;
+		if (h > 0 && h < 150) Patch((m.xy + fw.xy * 24, p.CurSector.floorplane.ZAtPoint(m.xy) + 0.7), 0, true, c, (200 + h) * b, 0.62 * (1 - h / 190));
+		for (int i = -1; i < 2; i++)
+		{
+			FLineTraceData t;
+			double a = VectorAngle(fw.x, fw.y) + i * 75;
+			if (!p.LineTrace(a, 230, 0, TRF_THRUACTORS | TRF_ABSPOSITION, m.z, m.x, m.y, t) || t.HitType != TRACE_HitWall || !t.HitLine) continue;
+			double n = VectorAngle(t.HitLine.delta.x, t.HitLine.delta.y) + 90;
+			if (AngleToVector(n) dot AngleToVector(a) > 0) n += 180;
+			Patch(t.HitLocation + (AngleToVector(n), 0), n, false, c, (110 + t.Distance * 0.8) * b, 0.6 * (1 - t.Distance / 250));
+		}
+	}
+	static void Patch(Vector3 at, double way, bool flat, Color c, double wide, double hard)
+	{
+		let g = @P@_Glow(Spawn("@P@_Glow", at, NO_REPLACE));
+		if (!g) return;
+		g.kind = 7; g.left = 3; g.SetShade(c); g.angle = way;
+		if (flat) g.bFlatSprite = true; else g.bWallSprite = true;
+		g.Show(wide, hard);
+	}
 	void Show(double wide, double hard) { double s = wide / 128; scale = (s, s); alpha = hard; }
 	override void Tick()
 	{
 		if (level.isFrozen()) return;
 		let me = players[consoleplayer].mo;
 		double on = me ? min(1, @P@_At.Opt(me, "ballistics", 2)) : 1;
-		double wide = kind == 6 ? 230 : kind == 5 ? 70 : 100, hard = kind == 6 ? 0.75 : 0.5;
+		double wide = kind == 6 ? 230 : kind == 5 ? 70 : 150, hard = kind == 6 ? 0.75 : kind == 4 ? 0.7 : 0.5;
 		if (of && of.bMissile)
 		{
 			if (way)
@@ -528,8 +553,8 @@ class @P@_Glow : Actor
 			return;
 		}
 		if (left-- <= 0) { Destroy(); return; }
-		if (of && !way) { Show(wide * (kind == 6 ? 2.0 : 1.9), 0.9 * on * left / (kind == 6 ? 11.0 : kind == 5 ? 3.0 : 6.0) * max(0, 1 - max(0, pos.z < of.pos.z ? of.pos.z - pos.z : 0) / 170)); return; }
-		alpha *= 0.7;
+		if (of && !way) { Show(wide * (kind == 6 ? 2.0 : kind == 4 ? 2.6 : 1.9), 0.9 * on * left / (kind == 6 ? 11.0 : kind == 5 ? 3.0 : 6.0) * max(0, 1 - max(0, pos.z < of.pos.z ? of.pos.z - pos.z : 0) / 170)); return; }
+		alpha *= 0.6;
 	}
 	States { Spawn: @GLOW@ A -1; Stop; }
 }
