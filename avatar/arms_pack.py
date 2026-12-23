@@ -7,7 +7,7 @@ What changes, and nothing else:
       pack's own line stays, so the pack's must be main's kit line for line or this stops. hand.zs goes in whole: the pack's had one line the kit
       never got, that Doomguy wears the gloves
   RSQ Avatar's own.zs, handler.zs, armlayer.zs
-  the bridge (avatar/bridge), and MODELDEF.vdvrav: the free hand's pictures on the body's hand pieces (dg_hands.kept)
+  the bridge (avatar/bridge), the other hand's wrists on each gun (off_wrists.py), and MODELDEF.vdvrav: the free hand's pictures on the body's hand pieces (dg_hands.kept)
   Doomguy's hands (dg_hands.py): two pictures, the gauntlets' MODELDEF blocks again with them, a sprite frame for each
   the second pistol's wrist lines in RSQAVHND, and the menu's title
 The forge's own gun.py does not make Doomguy's hands yet: a set built again from there has to be patched again with this."""
@@ -57,6 +57,8 @@ with tempfile.TemporaryDirectory() as d:
 for a, b in dg_hands.sprites(md): new['sprites/%s.png' % b] = z.read('sprites/%s.png' % a)
 kp = dg_hands.kept(md2, 'VDXG'); assert len(kp) == 32, len(kp)
 new['MODELDEF.vdvrav'] = ('// the free hand\'s own pictures on the body\'s hand pieces: the other hand on a steadied gun (avatar/dg_hands.py kept)\n' + '\n'.join(kp)).encode()
+sys.path.insert(0, os.path.join(av, 'tools')); import md3io, off_wrists
+new['zscript/vdvr_avatar_wrists.zs'] = off_wrists.zscript(off_wrists.wrists(z, md3io)).encode()
 B = os.path.join(HERE, 'bridge')
 for r, _, fs in sorted(os.walk(B)):
     for f in sorted(fs): new[os.path.relpath(os.path.join(r, f), B).replace(os.sep, '/')] = open(os.path.join(r, f), 'rb').read()

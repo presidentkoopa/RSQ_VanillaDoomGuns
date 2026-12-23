@@ -15,14 +15,23 @@ class VDVR_AvatarArms : VDVR_LayerGuest
 }
 
 // THE OTHER HAND, WHEN THE GUN HAS IT. With the grip held near a gun, or working its pump, slide or magazine, this set draws the other hand ON the
-// gun (VDVR_Gun, offLook 3 and up). The Avatar must not put the body's own hand at the controller beside it when the gun is steadied. Where that
-// hand's wrist is on each gun is not in the pack yet, so the arm stays on your real hand (the Avatar's handler.zs, a wrist source's 4).
+// gun (VDVR_Gun, offLook 3 and up). The arm goes there: where that hand's wrist is on each gun is VDVR_AvatarWrists' table, read out of the pack's
+// own models (avatar/off_wrists.py), and it moves as VDVR_Gun.ModifyBobLayer3D moves that hand: back with the pump or the slide, out with the
+// magazine, down with barrels that break open. Not followed: the kick, a spin, a toss (a few tics each).
+// The gloves' wrists on the guns are not in the table: with those the arm stays on your real hand, and no second hand is put beside the set's (4).
 class VDVR_AvatarHands : RSQAV_WristSource
 {
 	override int, Vector3 Wrist(PlayerInfo p, int role)
 	{
 		let g = role == 1 ? VDVR_Gun(p.ReadyWeapon) : null;
-		return g && g.offLook >= 3 ? 4 : 0, (0, 0, 0);
+		if (!g || g.offLook < 3) return 0, (0, 0, 0);
+		bool ok; Vector3 w;
+		if (VDVR_At.Suit(p.mo)) [ok, w] = VDVR_AvatarWrists.Of(g, g.offLook);
+		if (!ok) return 4, (0, 0, 0);
+		if (g.offLook == 3) { if (g.phase == VDVR_Gun.OUTHAND || g.phase == VDVR_Gun.INSERT) w += g.magWay * g.magOut; }
+		else if (g.works == VDVR_Gun.BREAKS) w = g.Swung(w);
+		else if (g.works == VDVR_Gun.PUMP || g.offLook == 5) w.x -= g.rack;
+		return 2, w;
 	}
 	// This set has the body's own gauntlets on every gun, the first body's and Doomguy's (VDVR_At.Suit): the arm goes to their wrists.
 	override bool OwnHands(PlayerInfo p) { return VDVR_At.Suit(p.mo) != 0; }
