@@ -6,18 +6,24 @@ class @P@_At
 	// one player's own setting (a user cvar, so every machine in a netgame agrees on it)
 	static clearscope int Opt(PlayerPawn p, String n, int d) { let c = p && p.player ? CVar.GetCVar("@p@_" .. n, p.player) : null; return c ? c.GetInt() : d; }
 	static clearscope double OptF(PlayerPawn p, String n, double d) { let c = p && p.player ? CVar.GetCVar("@p@_" .. n, p.player) : null; return c ? c.GetFloat() : d; }
-	// whose hands: 0 the set's gloves, 1 the body's own (RSQ Avatar, worn, with its hands on), 2 those in its blue armour
+	// whose hands: 0 the set's gloves; the body's own (RSQ Avatar, worn, with its hands on) 1, and 2 those in its blue armour; its second body's own
+	// (Doomguy: the same gauntlets in his colours, avatar/dg_hands.py) 3 and 4. A body the set has no hands for wears the gloves.
 	static clearscope int Suit(PlayerPawn p)
 	{
 		if (!@SUIT@ || !p || !p.player || Opt(p, "hands", 0) != 0) return 0;
 		String pack = "RSQAV_Handler";                       // looked up while it runs: the set has to start without that pack too
 		class<Object> there = pack;
 		if (!there || !On(p, "rsqav_enable") || !On(p, "rsqav_hands") || (multiplayer && !On(p, "rsqav_netplay"))) return 0;
+		let bc = CVar.GetCVar("rsqav_body", p.player);
+		int body = bc ? bc.GetInt() : 0;
+		if (body < 0 || body > 1) return 0;
 		let a = BasicArmor(p.FindInventory("BasicArmor"));
-		if (!On(p, "rsqav_armor") || !a || a.Amount <= 0) return 1;
+		if (!On(p, "rsqav_armor") || !a || a.Amount <= 0) return 1 + body * 2;
 		String t = a.ArmorType; t = t.MakeLower();
-		return a.Amount >= 150 || t.IndexOf("blue") >= 0 || a.SavePercent >= 0.5 ? 2 : 1;      // the avatar's own rule
+		return (a.Amount >= 150 || t.IndexOf("blue") >= 0 || a.SavePercent >= 0.5 ? 2 : 1) + body * 2;      // the avatar's own rule
 	}
+	// which of a pose's pictures that is: two for the trigger, then blue (+2), a left-handed player's (+4), the second body's (+8)
+	static clearscope int SuitFrame(int suit) { return !suit ? 0 : ((suit & 1) ? 0 : 2) + (suit >= 3 ? 8 : 0) + (LeftHanded() ? 4 : 0); }
 	static clearscope bool On(PlayerPawn p, String n) { let c = CVar.GetCVar(n, p.player); return c && c.GetBool(); }
 	static clearscope double PS() { return level.pixelstretch > 0 ? level.pixelstretch : 1.2; }
 	static clearscope bool LeftHanded() { return F('vr_control_scheme', 0) >= 10; }

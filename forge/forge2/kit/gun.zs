@@ -781,7 +781,7 @@ class @P@_Gun : Weapon abstract
 	{
 		bool sq = p.player.cmd.buttons & Fires();
 		offLook = look;
-		int suit = @P@_At.Suit(p), blue = !suit ? 0 : (suit == 2 ? 2 : 0) + (@P@_At.LeftHanded() ? 4 : 0);
+		int suit = @P@_At.Suit(p), blue = @P@_At.SuitFrame(suit);
 		// the gloves are the one hand and move from grip to grip (@P@_Hand); the avatar's own gauntlets are models of this gun's
 		let right = suit || side || bareFist ? null : @P@_Hand.Of(p, "@P@_HandRight"), left = suit || side ? null : @P@_Hand.Of(p, "@P@_HandLeft");
 		if (right) { right.Hold(grip, sq && hasPull ? 1 : 0); Layer(p, L_HAND, "Show", true, -1, right); }

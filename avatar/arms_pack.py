@@ -1,26 +1,43 @@
-"""A pack with the arms drawn with the guns, patched into a pack that is there (the owner: small script changes are patched in, no rebuild).
+"""A test pack patched into a pack that is there (the owner: small changes are patched in, no rebuild).
 
     python3 avatar/arms_pack.py <the pack as it is> <the new pack> <RSQ_UBQSeries/Avatar> "<the menu's title>"
 
-What changes, and nothing else: the two kit files that take a guest's layers (forge/forge2/kit gun.zs, extras.zs: the same change, stamped), RSQ Avatar's own.zs
-(ArmPieces says yes to this set) and handler.zs (no second hand on a steadied gun), the bridge (avatar/bridge), the second pistol's wrist lines in RSQAVHND, and the menu's title.
-The kit files are patched, not written again: the pack's own must be what the kit was before the change, or this stops."""
+What changes, and nothing else:
+  the kit files (forge/forge2/kit gun.zs, extras.zs, hand.zs: the same change, stamped). Line for line: where the kit is as it was on main the
+      pack's own line stays, so the pack's must be main's kit line for line or this stops. hand.zs goes in whole: the pack's had one line the kit
+      never got, that Doomguy wears the gloves
+  RSQ Avatar's own.zs, handler.zs, armlayer.zs
+  the bridge (avatar/bridge), and MODELDEF.vdvrav: the free hand's pictures on the body's hand pieces (dg_hands.kept)
+  Doomguy's hands (dg_hands.py): two pictures, the gauntlets' MODELDEF blocks again with them, a sprite frame for each
+  the second pistol's wrist lines in RSQAVHND, and the menu's title
+The forge's own gun.py does not make Doomguy's hands yet: a set built again from there has to be patched again with this."""
 import os, subprocess, sys, zipfile, tempfile, re
-HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(HERE)
+HERE = os.path.dirname(os.path.abspath(__file__)); REPO = os.path.dirname(HERE); sys.path.insert(0, HERE)
+import dg_hands
 src, out, av, title = sys.argv[1:5]
 assert os.path.abspath(src) != os.path.abspath(out), 'never replace a released pack'
-stamp = lambda t: t.replace('@P@', 'VDVR').replace('@p@', 'vdvr')
+kit = lambda n: open(os.path.join(REPO, 'forge/forge2/kit', n)).read()
+was = lambda n: subprocess.run(['git', '-C', REPO, 'show', 'main:forge/forge2/kit/' + n], capture_output=True, text=True, check=True).stdout
 z = zipfile.ZipFile(src); new = {}
-for kit, lump in (('gun.zs', 'zscript/vdvr_gun.zs'), ('extras.zs', 'zscript/vdvr_extras.zs')):
-    was = subprocess.run(['git', '-C', REPO, 'show', 'main:forge/forge2/kit/' + kit], capture_output=True, text=True, check=True).stdout
-    now = open(os.path.join(REPO, 'forge/forge2/kit', kit)).read(); old = z.read(lump).decode()
-    with tempfile.TemporaryDirectory() as d:
-        a, b, c = (os.path.join(d, n) for n in 'abc'); open(a, 'w').write(was); open(b, 'w').write(now); open(c, 'w').write(old)
-        diff = subprocess.run(['diff', '-u', a, b], capture_output=True, text=True).stdout
-        p = subprocess.run(['patch', '--no-backup-if-mismatch', '-F0', c], input=stamp(diff), capture_output=True, text=True)
-        assert p.returncode == 0, p.stdout + p.stderr
-        new[lump] = open(c).read().encode()
-for f in ("own.zs", "handler.zs"): new["zscript/rsqav/" + f] = open(os.path.join(av, "zscript/rsqav", f), "rb").read()
+import difflib
+STAMP = {'@P@': 'VDVR', '@p@': 'vdvr', '@SUIT@': 'true', '@S@': 'VD'}
+def stamp(l):
+    for a, b in STAMP.items(): l = l.replace(a, b)
+    assert not re.search(r'@\w+@', l), 'a stamp this does not know: ' + l
+    return l
+for k in ('gun.zs', 'extras.zs', 'hand.zs'):
+    # line for line: where the kit has not changed since main the pack's own line stays, where it has the kit's new lines go in, stamped
+    lump = 'zscript/vdvr_' + k; a = was(k).split('\n'); b = kit(k).split('\n'); c = z.read(lump).decode().split('\n')
+    assert len(a) == len(c), 'the pack\'s %s is not the kit\'s on main, line for line' % lump
+    o = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        o += c[i1:i2] if op == 'equal' else [stamp(l) for l in b[j1:j2]]
+    if k == 'hand.zs':
+        # the pack's had one line the kit never got (Doomguy wears the gloves: `|| On(p, "rsqav_body")`). He has hands of his own now: the kit's file whole
+        assert [i for i in range(len(a)) if stamp(a[i]) != c[i]] == [14], 'the pack\'s hand.zs is not the kit\'s but for its one line'
+        o = [stamp(l) for l in b]
+    new[lump] = '\n'.join(o).encode()
+for f in ('own.zs', 'handler.zs', 'armlayer.zs'): new['zscript/rsqav/' + f] = open(os.path.join(av, 'zscript/rsqav', f), 'rb').read()
 h = z.read('RSQAVHND.txt').decode()
 if 'VDVR_PistolTwin' not in h:           # the second pistol is in the other hand: the same wrist as the first one's, which the avatar mirrors
     add = [l.replace('VDVR_Pistol ', 'VDVR_PistolTwin ').replace(' mainglove ', ' offglove ').replace(' main ', ' off ') for l in h.splitlines() if l.startswith('VDVR_Pistol ')]
@@ -29,6 +46,17 @@ if 'VDVR_PistolTwin' not in h:           # the second pistol is in the other han
 new['RSQAVHND.txt'] = h.encode()
 m = z.read('MENUDEF.txt').decode(); m2 = re.sub(r'Title "VANILLA DOOM VR[^"]*"', 'Title "%s"' % title, m, count=1); assert m2 != m
 new['MENUDEF.txt'] = m2.encode()
+# Doomguy's hands
+md = z.read('MODELDEF.txt').decode(); dg = dg_hands.blocks(md); assert dg
+md2 = md.rstrip('\n') + '\n\n// Doomguy\'s own hands: the gauntlets again in his colours, eight frames on (avatar/dg_hands.py)\n' + '\n'.join(dg)
+new['MODELDEF.txt'] = md2.encode()
+with tempfile.TemporaryDirectory() as d:
+    for n in ('models/rsqav/rsqav.png', 'models/rsqavdg/doomguy.png', 'models/rsqavdg/doomguy_blue.png'): open(os.path.join(d, os.path.basename(n)), 'wb').write(z.read(n))
+    for o, body in (('rsqav_dg.png', 'doomguy.png'), ('rsqav_dg_blue.png', 'doomguy_blue.png')):
+        dg_hands.recolour(os.path.join(d, 'rsqav.png'), os.path.join(d, body), os.path.join(d, o)); new['models/rsqav/' + o] = open(os.path.join(d, o), 'rb').read()
+for a, b in dg_hands.sprites(md): new['sprites/%s.png' % b] = z.read('sprites/%s.png' % a)
+kp = dg_hands.kept(md2, 'VDXG'); assert len(kp) == 32, len(kp)
+new['MODELDEF.vdvrav'] = ('// the free hand\'s own pictures on the body\'s hand pieces: the other hand on a steadied gun (avatar/dg_hands.py kept)\n' + '\n'.join(kp)).encode()
 B = os.path.join(HERE, 'bridge')
 for r, _, fs in sorted(os.walk(B)):
     for f in sorted(fs): new[os.path.relpath(os.path.join(r, f), B).replace(os.sep, '/')] = open(os.path.join(r, f), 'rb').read()
@@ -37,5 +65,5 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as o:
     for i in z.infolist():
         if i.is_dir(): continue
         o.writestr(i, new.pop(i.filename) if i.filename in new else z.read(i))
-    for n, d in new.items(): assert n not in names; o.writestr(n, d)
+    for n, d in new.items(): assert n not in names, n; o.writestr(n, d)
 print(out, os.path.getsize(out))

@@ -24,4 +24,15 @@ class VDVR_AvatarHands : RSQAV_WristSource
 		let g = role == 1 ? VDVR_Gun(p.ReadyWeapon) : null;
 		return g && g.offLook >= 3 ? 4 : 0, (0, 0, 0);
 	}
+	// This set has the body's own gauntlets on every gun, the first body's and Doomguy's (VDVR_At.Suit): the arm goes to their wrists.
+	override bool OwnHands(PlayerInfo p) { return VDVR_At.Suit(p.mo) != 0; }
+	// A gun steadied with both hands that has no place for the other one (the pistol): the free hand's gauntlet stays where it was, open or closed.
+	// Its pictures are the free hand's own (MODELDEF.vdvrav, written by avatar/dg_hands.py). The gloves have bones and are an actor's: not them.
+	override Name, int KeptHand(PlayerInfo p)
+	{
+		let f = VDVR_FreeHand(p.OffhandWeapon);
+		int suit = VDVR_At.Suit(p.mo);
+		if (!f || !suit || f.looks < 0 || f.looks > 1) return 'None', 0;
+		return 'VDXG', f.looks + VDVR_At.SuitFrame(suit);
+	}
 }

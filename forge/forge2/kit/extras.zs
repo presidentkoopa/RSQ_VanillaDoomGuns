@@ -83,7 +83,7 @@ class @P@_FreeHand : Weapon
 		{
 			Name n = look >= 3 ? "TNT1" : with ? g.code .. "W" : "@S@XG";
 			ps.Sprite = GetSpriteIndex(n);
-			ps.Frame = (look == 1 ? 1 : 0) + (look < 3 ? (suit == 2 ? 2 : 0) + (@P@_At.LeftHanded() ? 4 : 0) : 0);
+			ps.Frame = (look == 1 ? 1 : 0) + (look < 3 ? @P@_At.SuitFrame(suit) : 0);
 		}
 		if (!with) { if (h) p.player.SetPsprite(L_HELD, null); return; }
 		if (!h)
@@ -129,7 +129,7 @@ class @P@_FreeHand : Weapon
 	Ready: @S@XF A 1 { A_WeaponReady(WRF_NOFIRE); A_Dress(); } Loop;
 	Fire: AltFire: Goto Ready;
 	Held: TNT1 A -1; Stop;
-	Names: @S@XF B 0; @S@XG ABCDEFGH 0; Stop;
+	Names: @S@XF B 0; @S@XG ABCDEFGHIJKLMNOP 0; Stop;
 	}
 }
 
