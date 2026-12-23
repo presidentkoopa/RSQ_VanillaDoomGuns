@@ -89,7 +89,7 @@ def skin_detail(gh, size):
     m = _over(gh.uv, gh.t, np.c_[vein, knuckle], size)
     c *= 1 - m[..., :1] * np.array([.24, .10, .02])
     c *= 1 + m[..., 1:] * np.array([.06, -.12, -.12])
-    if gh.style == 'glove':
+    if gh.style in ('glove', 'dawn'):
         c = _glove(gh, c, size)
     np.save(path, c.astype(np.float32))
     return c
@@ -107,6 +107,16 @@ def _fabric(size, seed=3):
     return c * (1 + .13 * np.clip(grain, -2, 2))[..., None]
 
 
+def _knit(gh, size, m):
+    """Dawn's glove: a charcoal herringbone. The stripes run on the hand itself (cm), so they do not break at the picture's seams."""
+    f = _fabric(size) * 1.55
+    x, z = m[..., 3], m[..., 4]
+    col = np.floor(z / .26)
+    d = np.where(col % 2 > 0, 1, -1) * (z / .26 - col) * .20 + x
+    st = .5 + .5 * np.sin(d * 2 * np.pi / .125)
+    return f * (.62 + .85 * st)[..., None]
+
+
 def _glove(gh, c, size):
     """The glove over the painted skin: leather, a rolled hem, a line of stitches, a pad across the knuckles."""
     from scipy import ndimage as nd
@@ -122,7 +132,7 @@ def _glove(gh, c, size):
     m = _over(gh.uv, gh.t, np.c_[gh.glove, kn, back, v[:, 0] + v[:, 2] * .0, v[:, 2], np.ones(len(v))], size)
     m = m[tuple(nd.distance_transform_edt(m[..., 5] < .5, return_distances=False, return_indices=True))]     # past each seam, what is beside it: skin there shines through the leather's edges
     g = m[..., 0]
-    f = _fabric(size)
+    f = _fabric(size) if gh.style != 'dawn' else _knit(gh, size, m)
     f *= (1 + .55 * np.exp(-((g - .10) / .075) ** 2))[..., None]                      # the hem catches light
     f *= (1 - .60 * np.exp(-((g - .27) / .035) ** 2))[..., None]                      # the seam behind it
     dash = np.sin((m[..., 3] * 1.7 + m[..., 4] * 2.3) * 9) > .1
@@ -197,6 +207,9 @@ def light(gh, job, size, samples):
         obj('gun', v, t, .25)
     obs = {}
     for name, v, n, uv, t in job.surfaces:
+        if name == 'plate':                                   # it casts its shadow; its picture is its own
+            obj(name, v, t, .7)
+            continue
         weld = gh.weld if name == 'hand' else gh.cweld
         f1 = np.unique(weld, return_index=True)[1]
         o, m = obj(name, np.asarray(v)[f1], weld[t], .5)
@@ -252,9 +265,9 @@ def run(jobs, gh, size=1024, light_size=384, samples=48, bright=1.12):
             if name == 'hand':                                # light that goes through skin comes out red: shadows stay warm
                 c = skin * np.stack([l ** .82, l ** 1.02, l ** 1.10], -1)
             else:
-                c = (_fabric(k, 5) * 1.1 if gh.style == 'glove' else leather(gh, k)) * l[..., None] * 1.25
+                c = (_fabric(k, 5) * 1.1 if gh.style in ('glove', 'dawn') else leather(gh, k)) * l[..., None] * 1.25
             a = srgb(c)
-            if name == 'cuff' and gh.style != 'glove':
+            if name == 'cuff' and gh.style == 'bracer':
                 a = _brass(a)
             Image.fromarray((a * 255 + .5).astype(np.uint8)).save(path)
             print('painted', os.path.basename(path), flush=True)

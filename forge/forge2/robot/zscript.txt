@@ -96,6 +96,16 @@ class F2Robot : EventHandler
 				Console.Printf("MARK t%d ahead %.1f left %.1f up %.1f", level.maptime, d.x * cos(y) + d.y * sin(y), d.y * cos(y) - d.x * sin(y), d.z);
 			}
 		}
+		else if (c == "wipe")                               // as if nothing had been played: for many little tests in one launch (forge2/onelaunch.py)
+		{
+			for (int i = 0; i < made.Size(); i++) if (made[i]) made[i].Destroy();
+			made.Clear(); want.Clear();
+			let it = ThinkerIterator.Create("BulletPuff");
+			for (Actor a = Actor(it.Next()); a; a = Actor(it.Next())) a.Destroy();
+			for (Inventory i = p.Inv, n; i; i = n) { n = i.Inv; if (i is "Weapon" && !(i is "Fist") && i != p.player.OffhandWeapon || i is "Ammo") i.Destroy(); }
+			p.player.PendingWeapon = Weapon(p.FindInventory("Fist", true));
+			p.vel = (0, 0, 0); p.SetOrigin((0, 0, p.floorz), false); p.angle = 0;
+		}
 		else if (c == "ask") { let it = ServiceIterator.Find("F2State"); for (Service v = it.Next(); v; v = it.Next()) Console.Printf("ANSWER %s", v.GetString(n, "", 0, 0, p.player.ReadyWeapon)); }
 		else if (c == "listen") { for (int i = 1; i < w.Size(); i++) want.Push(w[i]); }
 		else if (c == "unheard") { for (int i = 0; i < want.Size(); i++) Console.Printf("NOT HEARD %s", want[i]); }
@@ -106,6 +116,7 @@ class F2Robot : EventHandler
 			Console.Printf("ROBOT t%d %s | main %s off %s layers %d hp %d at %.0f %.0f %.0f", level.maptime, s.Mid(3), p.player.ReadyWeapon ? p.player.ReadyWeapon.GetClassName() : 'none', p.player.OffhandWeapon ? p.player.OffhandWeapon.GetClassName() : 'none', n, p.Health, p.pos.x, p.pos.y, p.pos.z);
 			let it = ServiceIterator.Find("F2State");               // a gun made with the kit tells its rounds, phase and moving parts
 			for (Service v = it.Next(); v; v = it.Next()) { String g = v.GetString("state", "", 0, 0, p.player.ReadyWeapon); if (g != "") Console.Printf("GUN t%d %s", level.maptime, g); }
+			it = ServiceIterator.Find("F2State"); for (Service v = it.Next(); v; v = it.Next()) { String g = v.GetString("state", "", 0, 0, p.player.OffhandWeapon); if (g != "") Console.Printf("OFF t%d %s", level.maptime, g); }
 			for (int i = 0; i < made.Size(); i++) Console.Printf("ROBOT   %s", made[i] ? String.Format("%s hp %d at %.0f %.0f %.0f", made[i].GetClassName(), made[i].Health, made[i].pos.x, made[i].pos.y, made[i].pos.z) : "gone");
 		}
 	}

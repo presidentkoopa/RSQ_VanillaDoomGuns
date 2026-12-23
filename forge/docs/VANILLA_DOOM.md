@@ -1,5 +1,10 @@
 # Handoff: the Vanilla Doom weapon set
 
+**Done: version 0.99.2**, cleared by the owner 2026-12-22 13:26 ("this set is 0.99 ready to go"). `pk3/Vanilla_Doom_VR_0.99.2.pk3` in RSQ_VanillaDoomGuns, with RSQ Avatar
+(2026-12-22 13:42) inside, wearing lillwasa's classic Doomguy as its body and the set's gloves (`avatar/` in that repo). 0.99.1 has the Slayer. The two marines are `c_doom_marine`'s look (the Slayer) and
+`lillwasa_doomguy`, both in RS_Avatar `models/avatars`. 0.99 went out with the day before's, and he was rightly angry. Every set that carries the avatar is packed with `examples/vanilla/with_avatar.py`.
+What is below is how it was made.
+
 For the agent taking this on. Written 2026-12-21. The owner is presidentkoopa: he makes Doom VR mods and directs; he is not an engineer.
 
 ## The job

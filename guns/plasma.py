@@ -1,6 +1,6 @@
 """Doom 2's plasma rifle, from its own drawings.
 
-    python -m forge2.gun ../guns/plasma.py -o out          (F2_IWAD: a doom2.wad, for the colour match only)
+    python -m forge2.gun examples/vanilla/plasma.py -o out          (F2_IWAD: a doom2.wad, for the colour match only)
 
 The side is traced from the pickup, PLASA0, 54 x 16 pixels at 1.5 cm each: X() and Z() turn its pixels into cm. What those pixels stand
 for (the bent frame, the bezel, the round-ended slots, the rust) was read off MarcelusSK's hi-res redraw of it. What a side view cannot show comes from the held frames: PLSGB0 (the coil is a box with cut corners, a silver strip along its top corners) and PLSGA0 (slats over

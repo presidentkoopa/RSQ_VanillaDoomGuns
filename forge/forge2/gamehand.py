@@ -42,7 +42,8 @@ GLOVE = dict(thumb=1.28, index=.80, middle=.84, ring=.82, pinky=.80)
 
 
 class GameHand:
-    """style: 'bare', nothing on it; 'glove', a black fingerless glove; 'bracer', bare with Castlevania's studded bracer and for that set
+    """style: 'bare', nothing on it; 'glove', a black fingerless glove; 'dawn', that glove in a herringbone knit with white armour plates on the
+    back of the hand and the forearm (Selaco's Dawn, sprites ROR7 E..V); 'bracer', bare with Castlevania's studded bracer and for that set
     ONLY (the owner, 2026-12-22). It is what you get by not asking because that set's own scripts, in another repo, do not ask."""
     def __init__(self, hand, path=FILE, style='bracer'):
         d = np.load(path)
@@ -54,7 +55,8 @@ class GameHand:
             v = self.v.astype(float)
             self.v = sum(self.bw[:, c:c + 1] * np.array([hand.stretch(p, KEYS[i]) for p, i in zip(v, self.bi[:, c])]) for c in range(self.bi.shape[1]))
         self.glove = np.full(len(self.v), -9.0)                 # cm inside the glove's edge (minus: bare skin)
-        if style == 'glove':
+        self.plates = None
+        if style in ('glove', 'dawn'):
             v = self.v.astype(float)
             best = np.full(len(v), 9.0)
             self.glove[:] = 9.0
@@ -78,9 +80,24 @@ class GameHand:
                 self.glove[own] = (cut - along)[own]
             n = self.normals(v, self.t, self.weld)
             self.v = v + n * (np.clip(self.glove / .12, 0, 1) * .10)[:, None]
-        if style not in ('bare', 'glove', 'bracer'):
-            raise ValueError('no hand style called %r: bare, glove or bracer' % style)
-        self.cuff = ['cuff.png'] if style == 'bracer' else []       # what a model of this hand wears besides its own picture
+        if style == 'dawn':
+            # the bracer's shell without its studs, drawn in close: a cuff with a strap
+            keep = self.cuv[self.ct][:, :, 1].min(1) > STUD_UV - 1e-6
+            self.ct = self.ct[keep]
+            c = self.cv.astype(float)
+            ax = c[:, 1:].mean(0)
+            r = c[:, 1:] - ax
+            c[:, 1:] = ax + r * .93
+            self.cv = c
+            # the wrist goes in under the sleeve: nothing of it shows through the cloth
+            k = np.clip((c[:, 0].max() - .4 - self.v[:, 0]) / 1.0, 0, 1)[:, None]
+            rim = np.clip(np.linalg.norm(self.v[:, 1:] - ax, axis=1)[:, None], .1, None)
+            room = np.percentile(np.linalg.norm(r, axis=1), 20) * .93 - .25
+            self.v[:, 1:] = ax + (self.v[:, 1:] - ax) * (1 + k * (np.minimum(1, room / rim) * .94 - 1))
+            self.plates = armour(self)
+        if style not in ('bare', 'glove', 'bracer', 'dawn'):
+            raise ValueError('no hand style called %r: bare, glove, bracer or dawn' % style)
+        self.cuff = ['cuff.png'] if style in ('bracer', 'dawn') else []       # what a model of this hand wears besides its own picture
 
     def weights(self):
         """vertex x 16: how much each bone moves it (KEYS: the palm, then each finger's three)."""
@@ -115,7 +132,80 @@ class GameHand:
         if self.cuff:
             c = bend_wrist(self.cv, bend)
             out.append(('cuff', c, self.normals(c, self.ct, self.cweld), self.cuv, self.ct))
+        if self.plates:                                         # stiff: they ride the palm and the forearm, they do not bend
+            pv, pt, puv = self.plates
+            w = bend_wrist(pv, bend)
+            out.append(('plate', w, self.normals(w, pt, np.arange(len(w))), puv, pt))
         return out
+
+
+# Dawn's armour: middle (x, z), half sizes, how square, how thick, how far it stands off, cm in hand space; x runs wrist to knuckle
+PLATES = [((-3.15, -.70), (2.05, 2.25), 4.5, .34, 'hand'), ((-6.15, -.70), (.62, 2.05), 4.0, .26, 'hand'), ((-11.7, 0.10), (2.35, 1.75), 5.0, .34, 'cuff')]
+
+
+def armour(gh, n=40):
+    """Curved white plates laid on the back of the hand and the forearm: (verts, triangles, uv). One picture, a third each."""
+    V, T, U = [], [], []
+    for k, ((cx, cz), (a, b), sq, thick, on) in enumerate(PLATES):
+        src, tri, weld = (gh.v, gh.t, gh.weld) if on == 'hand' else (gh.cv, gh.ct, gh.cweld)
+        src = np.asarray(src, float)
+        nr = gh.normals(src, tri, weld)
+        m = (nr[:, 1] < -.25) & (np.abs(src[:, 0] - cx) < a * 1.35) & (np.abs(src[:, 2] - cz) < b * 1.25)
+        if on == 'cuff':                                        # the sleeve has an inside too, and its far wall also faces this way
+            m &= ((src[:, 1:] - src[:, 1:].mean(0)) * nr[:, 1:]).sum(1) > 0
+        x, z, y = src[m, 0] - cx, src[m, 2] - cz, src[m, 1]
+        M = lambda x, z: np.c_[np.ones_like(x), x, z, x * x, z * z, x * z]
+        f = np.linalg.lstsq(M(x, z), y, rcond=None)[0]
+        low = np.percentile(y - M(x, z) @ f, 6)                 # a stiff plate sits on the highest places
+        # rings from the middle out: a flat top, a groove line, a rounded edge, and the skirt down to the cloth
+        rings = [(0, 1), (.35, 1), (.62, 1), (.70, 1), (.725, .80), (.75, .80), (.775, 1), (.90, .98), (.965, .86), (1.0, .58), (1.012, .1), (.99, -.35)]
+        base = len(V)
+        for r, h in rings:
+            for j in range(n):
+                t = 2 * math.pi * j / n
+                c, s = math.cos(t), math.sin(t)
+                q = (abs(c) ** sq + abs(s) ** sq) ** (-1 / sq)
+                px, pz = a * r * c * q, b * r * s * q
+                py = float((M(np.array([px]), np.array([pz])) @ f)[0]) + min(low, 0) * (1.0 if on == 'cuff' else .6) - thick * h
+                # by the cloth as it is here: the shell stays above it, the skirt just goes in (the sleeve is a thin wall: no deeper)
+                dd = (src[m, 0] - cx - px) ** 2 + (src[m, 2] - cz - pz) ** 2
+                near = np.argsort(dd)[:5]
+                w = 1 / (dd[near] + .01)
+                cloth = float((y[near] * w).sum() / w.sum())
+                py = min(py, cloth - .05) if h >= .2 else cloth + (.06 if h < 0 else 0)
+                V.append((cx + px, py, cz + pz))
+                U.append(((k + .5 + .47 * r * c * q) / 3, .5 + .47 * r * s * q))
+        for i in range(len(rings) - 1):
+            for j in range(n):
+                p, q_, r_, s_ = base + i * n + j, base + i * n + (j + 1) % n, base + (i + 1) * n + (j + 1) % n, base + (i + 1) * n + j
+                T += [(p, q_, r_), (p, r_, s_)] if i else [(p, r_, s_)]
+    V, T, U = np.array(V), np.array(T), np.array(U)
+    f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    top = np.abs(f[:, 1]) > .8 * np.linalg.norm(f, axis=1)
+    if f[top, 1].sum() > 0:                                     # the back of the hand is -y
+        T = T[:, ::-1]
+    return V, T, U
+
+
+def armour_picture(path, size=1024):
+    """The plates' picture: white shell, a dark groove, a scuffed edge."""
+    from PIL import Image
+    from scipy import ndimage as nd
+    rng = np.random.default_rng(11)
+    y, x = np.mgrid[0:size, 0:size] / size
+    k = np.minimum((x * 3).astype(int), 2)
+    u, w = (x * 3 - k - .5) / .47, (y - .5) / .47
+    sq = np.array([p[2] for p in PLATES])[k]
+    r = (np.abs(u) ** sq + np.abs(w) ** sq) ** (1 / sq)
+    noise = nd.gaussian_filter(rng.random((size, size)), size / 90)
+    noise = (noise - noise.min()) / np.ptp(noise)
+    fine = nd.gaussian_filter(rng.random((size, size)), .8)
+    c = np.full((size, size, 3), (222, 224, 228), float) * (.90 + .10 * noise)[..., None]
+    c *= (1 - .80 * np.exp(-((r - .735) / .022) ** 2))[..., None]
+    c *= (1 - .55 * np.clip((r - .93) / .07, 0, 1))[..., None]
+    scuff = (np.abs(r - .93) < .03) & (noise > .55) & (fine > .5)
+    c[scuff] *= .62
+    Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).save(path)
 
 
 def make(path=FILE):

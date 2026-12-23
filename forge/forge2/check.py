@@ -454,12 +454,12 @@ def button(made, n, g, fit):
     return out, log
 
 
-def aiming(made, n, g, fit):
+def aiming(made, n, g, fit, pitches=(-3, 12)):
     """Shots with no spread, against the line of the sight."""
     out, logs = [], ''
     if g['works'] in ('saw', 'fist'):
         return out, logs
-    for pitch in (-3, 12):
+    for pitch in pitches:
         p = Play(made, n, g, fit)
         p.aim(16, 30 + pitch)
         p.r.do(40, 'ask exact')
@@ -652,6 +652,13 @@ def static(made, n, g):
         from . import bar
         rich = bar.judge(mine, skin[0])
         out += rich if g.get('forged') else [(True, 'a plain finish: %d of 5 marks of the Castlevania set (forge2/bar.py)' % sum(ok for ok, _ in rich))]
+    if not g.get('forged'):                                   # the owner, 2026-12-22: the hard way, every time
+        why = made.get('plain')
+        out.append((bool(why), 'not forged, and that is allowed: ' + why if why else 'NOT FORGED. Every gun is: forge2/forged/README.md. Only the owner says when one need not be (Set(plain=))'))
+    if skin:                                                  # (2026-12-22: the rules said 4096 and the test gun had 2048, and nothing said so)
+        from PIL import Image
+        w = Image.open(skin[0]).width
+        out.append((w >= 4096 or bool(made.get('plain')), 'its picture is %d across%s' % (w, '' if w >= 4096 else ': a finished gun has 4096, Gun(picture=4096)')))
     for h, q in r['hands'].items():
         on = q['pad'] is not None and q['pad'] < .85             # the finger on the trigger is holding it too
         out.append((q['touch'] + on >= (3 if h == 'mag' else 4), '%s hand: %d of 5 fingers touch it%s' % (h, q['touch'], ', and one the trigger' if on else '')))
@@ -670,8 +677,9 @@ def whole(made):
     z = zipfile.ZipFile(made['pk3'])
     zs = {f: z.read(f).decode(errors='replace') for f in z.namelist() if f.endswith('.zs')}
     asked = set(re.findall(r'\bLayer\(p, \w+, "(\w+)"', '\n'.join(zs.values())))
+    every = '\n'.join(t for t in zs.values() if re.search(r'^class %s_Gun\b' % made['prefix'], t, re.M))          # states every gun has
     for n, _ in made['set']:
-        own = '\n'.join(t for t in zs.values() if re.search(r'^class %s_%s\b' % (made['prefix'], n), t, re.M))
+        own = every + '\n'.join(t for t in zs.values() if re.search(r'^class %s_%s\b' % (made['prefix'], n), t, re.M))
         lost = sorted(x for x in asked if x != 'Show' and not re.search(r'^\s*%s:' % x, own, re.M))
         if lost:
             first.append((False, '%s has no state for %s: that part of it would not be drawn' % (n, ', '.join(lost))))
@@ -725,6 +733,8 @@ def job(a):
 
 def main(out, workers=2):
     made = pickle.load(open(os.path.join(out, 'work', 'made.pkl'), 'rb'))
+    from . import ready
+    ready.stop(made.get('needs'))
     d = os.path.join(out, 'check')
     os.makedirs(d, exist_ok=True)
     if not os.path.exists(IWAD):

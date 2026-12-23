@@ -116,12 +116,23 @@ class @P@_FistKind : @P@_Gun abstract
 		FTranslatedLineTarget t;
 		double a = p.angle, s = p.AimLineAttack(a, 64.0, null, 0, ALF_CHECK3D);
 		p.LineAttack(a, 64.0, s, Hurt(p, 1), 'Melee', "BulletPuff", LAF_ISMELEEATTACK, t);
-		if (t.linetarget) { Say(p, "hit"); @P@_At.Buzz(p, 0, 1.0, 5); }
+		if (t.linetarget) { Bloody(t.linetarget); Say(p, "hit"); @P@_At.Buzz(p, 0, 1.0, 5); }
 		kick = -1; kickWas = -0.5;                              // the arm goes forward
 		return true;
 	}
+	// WHAT STAYS ON THE SPIKES (his choice, 2026-12-22): each blow that draws blood leaves more of it, it dries dark, and only water takes it off
+	void Bloody(Actor v) { if (marks < 2 || !v || v.bNOBLOOD || v.bINVULNERABLE) return; gore = min(marks / 2, gore + 1); goreAge = 0; ember = 1; }
+	double ember;
 	override void Extra(PlayerPawn p)
 	{
+		if (gore > 0) { goreAge++; if (p.WaterLevel > 1) { gore = 0; goreAge = 0; } }
+		// Berserk: the thorns glow, and breathe, and flare when they land
+		ember *= 0.94;
+		if (hasHeat)
+		{
+			double on = p.FindInventory("PowerStrength") ? min(1.0, 0.55 + 0.2 * sin(level.maptime * 6) + 0.45 * ember) : 0;
+			heat = heatWas + (on - heatWas) * 0.12;
+		}
 		for (int h = 0; h < 2; h++)
 		{
 			if (wait[h] > 0) wait[h]--;
@@ -138,6 +149,7 @@ class @P@_FistKind : @P@_Gun abstract
 			if (!hit) continue;
 			Vector3 at = (c.x, c.y, clamp(c.z, hit.pos.z + 2, hit.pos.z + max(4, hit.height - 2)));
 			@P@_Blow.Land(p, hit, at, Hurt(p, clamp(v / 9.0, 0.7, 1.6)), 'Melee', go.xy, 3.0 * clamp(v / 9.0, 0.5, 2));
+			if (h == 0) Bloody(hit);
 			Say(p, "hit");
 			@P@_At.Buzz(p, h, 1.0, 5);
 			wait[h] = 11;

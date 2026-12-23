@@ -37,6 +37,9 @@ def order(job, name, out, size=4096, pictures=()):
     for f in [os.path.join(job, 'low.npz')] + looks(job):
         if os.path.exists(f):
             put.append((f, there + r'\f2_%s' % name + '\\' + os.path.basename(f)))
+    for f in ('stamp.json', 'boards.json', 'paint.json'):      # what a look opens by itself
+        if os.path.exists(os.path.join(job, f)) and f in open(os.path.join(job, 'look.py')).read():
+            put.append((os.path.join(job, f), there + r'\f2_%s' % name + '\\' + f))
     put += [(os.path.join(KIT, k), there + r'\f2_kit' + '\\' + k) for k in ('studio.py', 'shelf.py', 'packs.py', 'studio_sha.py')]
     put.append((os.path.join(os.path.dirname(os.path.abspath(__file__)), 'f2_studio.py'), BRIDGE + r'\scripts\f2_studio.py'))
     lines = ['blender', 'f2_studio.py', 'f2_' + name]

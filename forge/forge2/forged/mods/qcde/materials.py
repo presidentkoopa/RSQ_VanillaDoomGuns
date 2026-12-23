@@ -1,0 +1,36 @@
+# QCDE's own surfaces, read off its guns: every weapon has ONE colour, sprayed thick over black gunmetal so you know it across the arena, and it has been dropped on every floor there is.
+# This runs inside kit/studio.py after shelf.py, so M, LIB, worn, grime and the rest are there.
+def arena(name,deep,lit,under=(.30,.30,.32)):                           # the shells: enamel, a lighter band where it turns up, black dirt in each seam, primer and steel through at the corners
+    h=M(name);a,b=h.noise(.9,5,.58),h.noise(7,6,.72);n=h.n('ShaderNodeNewGeometry');z=h.n('ShaderNodeSeparateXYZ');h.L(n.outputs['Normal'],z.inputs[0]);up=h.rng(z.outputs[2],-.5,.9);c=h.mix(up,deep,lit);c=h.mix(h.mul(h.rng(a,.45,.75),.35),c,tuple(x*.55 for x in deep));sc=h.rng(h.noise(3.0,5,.75,stretch=(.10,2.2,2.6)),.665,.690);c=h.mix(h.mul(sc,.8),c,tuple(x*.25 for x in deep))
+    w=h.rng(h.add(h.mul(worn(h),.8),h.mul(b,.5)),.56,.63);c=h.mix(w,c,under);g=grime(h);c=h.mix(h.mul(g,.95),c,(.006,.006,.008));h.set(Base_Color=c,Metallic=h.mul(w,.95),Roughness=h.mix_(w,h.rng(b,.3,.7,.26,.40),.24),Coat_Weight=h.mul(h.inv(w),.45),Coat_Roughness=.10,Normal=h.bump(h.math('SUBTRACT',h.mul(b,.15),h.mul(w,.7)),.40,.014));return h.m
+LIB.update(gaunt_violet=lambda:arena('gaunt_violet',(.085,.030,.34),(.27,.12,.78)),shell_orange=lambda:arena('shell_orange',(.46,.105,.008),(.92,.30,.030)),launcher_red=lambda:arena('launcher_red',(.27,.006,.006),(.70,.030,.020)),shaft_teal=lambda:arena('shaft_teal',(.008,.17,.17),(.050,.50,.46)),
+           rail_green=lambda:arena('rail_green',(.008,.14,.030),(.035,.42,.085)),core_magenta=lambda:arena('core_magenta',(.20,.020,.25),(.52,.085,.58)),gun_yellow=lambda:arena('gun_yellow',(.52,.27,.006),(.95,.62,.035)),nail_blue=lambda:arena('nail_blue',(.010,.035,.32),(.050,.14,.80)),bolt_lime=lambda:arena('bolt_lime',(.17,.20,.010),(.48,.55,.055)))
+@material
+def black_gunmetal(h):                                                  # what is under every colour: black steel, oiled, a hard white line on every edge
+    a,b=h.noise(1.0,6,.62),h.noise(10,4,.65,stretch=(.2,1.5,1.5));c=h.mix(h.rng(a,.3,.7),(.020,.021,.024),(.070,.072,.080));c=h.mix(h.mul(h.rng(b,.56,.72),.45),c,(.010,.010,.012));w=worn(h);c=h.mix(w,c,(.62,.63,.67));g=grime(h);c=h.mix(h.mul(g,.9),c,(.004,.004,.005));h.set(Base_Color=c,Metallic=1.0,Roughness=h.mix_(w,h.rng(a,.3,.7,.26,.42),.15),Normal=h.bump(b,.14,.006))
+@material
+def blade_steel(h):                                                     # WPN1, U6C5: thrown and driven steel: ground in arcs, bright, a brown tide of old blood by the hub
+    a,b=h.noise(1.2,6,.6),h.noise(16,3,.6,stretch=(.12,1.5,1.5));c=h.mix(h.rng(a,.3,.7),(.30,.30,.32),(.58,.58,.61));c=h.mix(h.mul(h.rng(b,.55,.7),.4),c,(.18,.18,.20));s=h.mul(h.rng(h.noise(1.4,6,.7),.60,.70),.75);c=h.mix(s,c,(.105,.026,.014));w=worn(h);c=h.mix(w,c,(.92,.92,.95));g=grime(h);c=h.mix(h.mul(g,.9),c,(.020,.010,.008))
+    h.set(Base_Color=c,Metallic=h.math('SUBTRACT',1.0,h.mul(s,.6)),Roughness=h.mix_(s,h.rng(b,.3,.7,.20,.36),.60),Normal=h.bump(b,.12,.006))
+@material
+def strogg_rust(h):                                                     # Q2A1, Q3A1: iron that has been in somebody: red-brown, pitted, black at the bolts
+    a,b=h.noise(1.2,7,.68),h.noise(5,7,.75);c=h.mix(h.rng(a,.3,.7),(.090,.020,.010),(.260,.070,.026));c=h.mix(h.mul(h.rng(b,.52,.70),.75),c,(.028,.014,.011));w=h.mul(worn(h),.85);c=h.mix(w,c,(.46,.33,.26));g=grime(h);c=h.mix(h.mul(g,.95),c,(.008,.004,.003));h.set(Base_Color=c,Metallic=h.mix_(w,.45,.95),Roughness=h.mix_(w,h.rng(b,.3,.7,.52,.78),.30),Normal=h.bump(b,.50,.024))
+@material
+def rune_bronze(h):                                                     # SSA5, U1A6, Q1A5: old bronze castings: brown-gold, dark in every channel, polished by gloves
+    a,b=h.noise(1.0,6,.62),h.noise(7,6,.7);c=h.mix(h.rng(a,.3,.7),(.200,.098,.030),(.440,.245,.080));c=h.mix(h.mul(h.rng(b,.54,.72),.55),c,(.075,.035,.014));w=worn(h);c=h.mix(w,c,(.95,.68,.32));g=grime(h);c=h.mix(h.mul(g,.95),c,(.014,.007,.003));h.set(Base_Color=c,Metallic=1.0,Roughness=h.mix_(w,h.rng(b,.3,.7,.30,.52),.17),Normal=h.bump(b,.24,.012))
+@material
+def coil_copper(h):                                                     # HIA7: wire wound by the kilometre: red lacquer over copper
+    q=h.xyz();r=h.math('SQRT',h.add(h.mul(q[0],q[0]),h.mul(q[2],q[2])));l=h.math('SINE',h.mul(h.add(q[1],h.mul(q[2],.35)),68.0));a=h.noise(1.2,5,.6);c=h.mix(h.rng(a,.3,.7),(.260,.040,.016),(.560,.130,.050));c=h.mix(h.rng(l,.2,-.9),c,(.040,.007,.004));w=h.mul(worn(h),.6);c=h.mix(w,c,(.95,.46,.24));g=grime(h);c=h.mix(h.mul(g,.8),c,(.016,.004,.002))
+    h.set(Base_Color=c,Metallic=.9,Roughness=.28,Normal=h.bump(l,.45,.020))
+@material
+def tar_horn(h):                                                        # U1C5: horn grown on something that burrows: black-brown, ridged, wet at the root, red at the tip
+    ln=h.noise(3.2,6,.7,stretch=(.2,1.3,1.3),dist=.5);a=h.noise(.8,5,.6);c=h.mix(h.rng(ln,.3,.7),(.030,.018,.013),(.150,.090,.055));c=h.mix(h.mul(h.rng(a,.52,.72),.5),c,(.130,.018,.012));w=h.mul(worn(h),.7);c=h.mix(w,c,(.46,.34,.24));g=grime(h);c=h.mix(h.mul(g,.95),c,(.006,.004,.003));h.set(Base_Color=c,Metallic=0.0,Roughness=.36,Coat_Weight=.35,Coat_Roughness=.18,Normal=h.bump(ln,.45,.018))
+def lit(name,deep,hot,power,vein=.0,rough=.10):                         # its cells, orbs and lenses: a dark colour with something hotter rolling in it. Kept low: a light that burns white has lost its colour. No threads in it: they read as marble
+    h=M(name);a=h.noise(.85,3,.5,dist=.9);b=h.noise(2.4,3,.5,dist=.6);k=h.add(h.mul(h.rng(a,.36,.64),.72),h.mul(h.rng(b,.38,.62),.28));c=h.mix(k,tuple(x*.40 for x in deep),hot);h.set(Base_Color=tuple(x*.35 for x in deep),Roughness=rough,Coat_Weight=1.0,Coat_Roughness=.03,Emission_Color=c,Emission_Strength=h.mul(h.rng(k,0,1,.35,1.0),power));return h.m
+LIB.update(core_green=lambda:lit('core_green',(.004,.25,.060),(.030,1.0,.180),.34,.5),arc_violet=lambda:lit('arc_violet',(.13,.010,.42),(.42,.050,1.0),.55,1.0),quad_fire=lambda:lit('quad_fire',(.55,.035,.003),(1.0,.26,.012),.50,.6),slime_lit=lambda:lit('slime_lit',(.10,.24,.004),(.34,.80,.018),.36,.2,.05),shaft_blue=lambda:lit('shaft_blue',(.006,.080,.45),(.030,.38,1.0),.50,.7),warn_red=lambda:lit('warn_red',(.32,.003,.003),(1.0,.022,.010),.45,.2),lamp_amber=lambda:lit('lamp_amber',(.55,.17,.006),(1.0,.44,.030),.45,.2))
+@material
+def flag_cloth(h):                                                      # BFLA, TRAINRL: banner cloth, team colour, carried through fire
+    a,b=h.noise(.7,5,.6),h.noise(34,3,.7,stretch=(1,1,2.5));t=h.rng(h.noise(1.6,6,.7),.62,.74);c=h.mix(h.rng(a,.3,.7),(.170,.005,.006),(.430,.016,.014));c=h.mix(h.mul(t,.8),c,(.020,.006,.005));g=grime(h);c=h.mix(h.mul(g,.8),c,(.030,.002,.002));h.set(Base_Color=c,Metallic=0.0,Roughness=.90,Normal=h.bump(b,.30,.010))
+@material
+def paper_card(h):                                                      # SIGNA1: a bit of white board on a stick, held up in a crowd
+    a=h.noise(1.0,5,.6);c=h.mix(h.rng(a,.3,.7),(.62,.60,.55),(.80,.78,.72));g=grime(h);c=h.mix(h.mul(g,.7),c,(.18,.14,.09));h.set(Base_Color=c,Metallic=0.0,Roughness=.88,Normal=h.bump(h.noise(20,3,.6),.15,.006))

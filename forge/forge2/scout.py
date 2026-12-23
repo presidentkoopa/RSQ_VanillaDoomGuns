@@ -168,6 +168,17 @@ def patch(d, pal):
     return Image.fromarray(im), (ox, oy)
 
 
+def critical(d):
+    """A png with nothing in it but what makes the picture."""
+    out, p = d[:8], 8
+    while p + 8 <= len(d):
+        n, k = struct.unpack('>I4s', d[p:p + 8])
+        if k in (b'IHDR', b'PLTE', b'tRNS', b'IDAT', b'IEND'):
+            out += d[p:p + n + 12]
+        p += n + 12
+    return out
+
+
 def picture(l, pal, flat=False):
     try:
         d = l.read()
@@ -182,10 +193,12 @@ def picture(l, pal, flat=False):
             if k == b'IDAT':
                 break
             p += n + 12
-        try:
-            return Image.open(io.BytesIO(d)).convert('RGBA'), off
-        except Exception:
-            return None
+        for q in (d, critical(d)):                            # SLADE leaves a wrong checksum on grAb: the picture itself is whole
+            try:
+                return Image.open(io.BytesIO(q)).convert('RGBA'), off
+            except Exception:
+                pass
+        return None
     if flat and len(d) in (4096, 4160, 8192, 16384, 65536):
         s = {4096: 64, 4160: 64, 8192: 64, 16384: 128, 65536: 256}[len(d)]
         return Image.fromarray(pal[np.frombuffer(d, np.uint8, s * s).reshape(s, s)]).convert('RGBA'), (0, 0)

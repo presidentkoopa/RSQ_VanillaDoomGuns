@@ -94,6 +94,6 @@ GUN = Gun(
     life=dict(blood=[((12, .8, .6), (6, 4, 4), .16, .3)], no_rust=[((12.6, 0, -.8), (2, 2.2, 1), .5)], cuts=110, fine=1100),
     muzzle=(13.9, 0, 0), port=(3.4, -.6, .9),
     loading='magazine', clip=14, well=(-6.15, 0, -12.2), mag_top=(-5.0, 0, -1.5), mag_bottom=(-6.15, 0, -12.2),
-    twin=True, trick='twirl', works='slide', rack=4.4, knob=(-5.2, 0, .6), trigger=((-.35, 0, -2.3), 14), modes='single', tics=14, spread=(1.0, .5), kick=(1.0, 4.0),
+    twin=True, pair=True, trick='twirl', works='slide', rack=4.4, knob=(-5.2, 0, .6), trigger=((-.35, 0, -2.3), 14), modes='single', tics=14, spread=(1.0, .5), kick=(1.0, 4.0),
     sight=(-6.4, 0, 1.95), flash=.6, flash_colour=(255, 165, 60), casing=dict(radius=.46, length=1.9, neck=1),
     sounds=dict(fire='doom:weapons/pistol', up='doom:misc/w_pkup'))

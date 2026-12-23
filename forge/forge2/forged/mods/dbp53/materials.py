@@ -1,0 +1,41 @@
+# DBP 53, Plutonian Sunrise: its own surfaces. An army camp in October. The army has gone home, or into the ground, and the sun has been coming up for a week.
+# This runs inside kit/studio.py after shelf.py, so M, LIB, worn, grime and the rest are there.
+@material
+def leaf_fall(h):                                                       # 0002, DBX_0061: knee deep. Something is under them, and it is warm
+    v=h.n('ShaderNodeTexVoronoi',i_Scale=4.6);n=h.noise(2.4,5,.62,dist=.8);vm=h.n('ShaderNodeVectorMath',operation='ADD');cb=h.n('ShaderNodeCombineXYZ');[h.L(h.mul(n,.6),cb.inputs[i]) for i in(0,2)];h.L(h.co,vm.inputs[0]);h.L(cb.outputs[0],vm.inputs[1]);h.L(vm.outputs[0],v.inputs[0]);s=h.n('ShaderNodeSeparateColor');h.L(v.outputs['Color'],s.inputs[0]);k=h.rng(v.outputs[0],.12,.80);c=h.mix(h.rng(s.outputs[0],.1,.9),(.330,.050,.008),(.720,.260,.022));c=h.mix(h.rng(s.outputs[1],.66,.70),c,(.150,.052,.014));c=h.mix(k,c,(.020,.007,.003));g=grime(h);c=h.mix(h.mul(g,.9),c,(.012,.005,.002));h.set(Base_Color=c,Metallic=0.0,Roughness=.78,Normal=h.bump(h.inv(k),.85,.046))
+@material
+def burnt_bark(h):                                                      # DBX_0134: the last tree to be told
+    ln=h.noise(2.6,7,.80,stretch=(2.0,2.0,.22),dist=.7);b=h.noise(7,6,.78);c=h.mix(h.rng(ln,.3,.7),(.010,.008,.007),(.092,.066,.046));c=h.mix(h.mul(h.rng(b,.58,.72),.5),c,(.170,.120,.080));g=grime(h);c=h.mix(h.mul(g,.95),c,(.002,.002,.001));h.set(Base_Color=c,Metallic=0.0,Roughness=.90,Normal=h.bump(ln,.95,.050))
+@material
+def tar_plank(h):                                                       # DBX_0050: every hut, tarred to the window sills
+    ln=h.noise(3.0,7,.74,stretch=(1.9,1.9,.13),dist=.5);a=h.noise(1.2,5,.62);c=h.mix(h.rng(ln,.3,.7),(.011,.011,.012),(.056,.055,.056));c=h.mix(h.mul(h.rng(a,.55,.70),.5),c,(.090,.066,.046));w=h.mul(worn(h),.8);c=h.mix(w,c,(.200,.150,.105));g=grime(h);c=h.mix(h.mul(g,.95),c,(.003,.003,.003));h.set(Base_Color=c,Metallic=0.0,Roughness=.64,Normal=h.bump(ln,.62,.026))
+@material
+def crate_pine(h):                                                      # 0040, DBX_0121: new wood. Nothing else here is
+    ln=h.noise(2.7,7,.70,stretch=(1.9,1.9,.13),dist=.8);a=h.noise(1.1,5,.6);c=h.mix(h.rng(ln,.3,.7),(.240,.120,.050),(.520,.310,.150));c=h.mix(h.mul(h.rng(a,.55,.72),.4),c,(.150,.075,.034));w=h.mul(worn(h),.7);c=h.mix(w,c,(.660,.450,.260));g=grime(h);c=h.mix(h.mul(g,.96),c,(.036,.014,.005));h.set(Base_Color=c,Metallic=0.0,Roughness=.66,Normal=h.bump(ln,.48,.020))
+def army_paint(name,lo,hi,rust,metal):                                  # DBX_0083, DBX_0127: painted over the last colour, which was painted over the one before
+    h=M(name);a,b=h.noise(1.1,6,.64),h.noise(5,7,.80);r=h.noise(2.6,6,.72,stretch=(2.6,2.6,.16));c=h.mix(h.rng(a,.3,.7),lo,hi);c=h.mix(h.mul(h.rng(r,.55,.70),.55),c,rust);w=h.rng(h.add(h.mul(worn(h),.9),h.mul(b,.34)),.56,.68);c=h.mix(w,c,metal);g=grime(h);c=h.mix(h.mul(g,.95),c,tuple(q*.2 for q in lo));h.set(Base_Color=c,Metallic=h.mix_(w,.10,.85),Roughness=h.mix_(w,.58,.34),Normal=h.bump(h.math('SUBTRACT',h.mul(b,.35),h.mul(w,.6)),.36,.013));return h.m
+LIB.update(camp_grey=lambda:army_paint('camp_grey',(.034,.036,.040),(.105,.108,.114),(.110,.052,.020),(.330,.330,.335)),truck_grey=lambda:army_paint('truck_grey',(.180,.184,.188),(.330,.334,.336),(.170,.080,.032),(.520,.515,.505)),camp_orange=lambda:army_paint('camp_orange',(.420,.120,.008),(.700,.240,.020),(.140,.044,.012),(.300,.290,.280)),field_drab=lambda:army_paint('field_drab',(.060,.052,.026),(.150,.130,.066),(.100,.044,.016),(.300,.280,.240)))
+@material
+def warm_stripe(h):                                                     # 0034: it does not say what of
+    X=h.n('ShaderNodeSeparateXYZ');h.L(h.co,X.inputs[0]);b=h.noise(5,7,.80);a=h.noise(1.1,5,.6);k=h.rng(h.math('SINE',h.mul(h.add(h.add(X.outputs[0],X.outputs[2]),h.mul(X.outputs[1],1.0)),6.4)),-.05,.05);c=h.mix(k,(.026,.024,.024),h.mix(a,(.460,.180,.014),(.700,.310,.030)));w=h.rng(h.add(h.mul(worn(h),.9),h.mul(b,.36)),.55,.68);c=h.mix(w,c,(.130,.115,.105));g=grime(h);c=h.mix(h.mul(g,.95),c,(.008,.005,.003));h.set(Base_Color=c,Metallic=h.mix_(w,.05,.7),Roughness=.60,Normal=h.bump(h.math('SUBTRACT',h.mul(b,.3),h.mul(w,.6)),.34,.012))
+@material
+def ember_brick(h):                                                     # DBX_0024: warm to the hand on the shady side
+    b=h.n('ShaderNodeTexBrick',i_Scale=2.2);cb=h.n('ShaderNodeCombineXYZ');sp=h.n('ShaderNodeSeparateXYZ');h.L(h.co,sp.inputs[0]);h.L(h.add(sp.outputs[0],sp.outputs[1]),cb.inputs[0]);h.L(sp.outputs[2],cb.inputs[1]);h.L(cb.outputs[0],b.inputs[0]);b.inputs['Mortar Size'].default_value=.022;b.inputs['Mortar Smooth'].default_value=.3;b.inputs['Color1'].default_value=(0,0,0,1);b.inputs['Color2'].default_value=(1,1,1,1);k=b.outputs['Fac'] if 'Fac' in b.outputs else b.outputs[1];a,d=h.noise(1.3,6,.7),h.noise(6,7,.82);c=h.mix(b.outputs[0],(.170,.034,.012),(.420,.120,.036));c=h.mix(h.mul(h.rng(d,.5,.7),.55),c,(.060,.030,.022));c=h.mix(k,c,(.090,.080,.072));w=h.mul(worn(h),.6);c=h.mix(w,c,(.520,.250,.120));g=grime(h);c=h.mix(h.mul(g,.96),c,(.010,.006,.004));h.set(Base_Color=c,Metallic=0.0,Roughness=.86,Normal=h.bump(h.math('SUBTRACT',h.mul(d,.5),h.mul(k,.9)),.70,.028))
+@material
+def camp_rubber(h):                                                     # DBX_0128: bald on the inside
+    a,b=h.noise(1.4,5,.62),h.noise(14,5,.74);c=h.mix(a,(.012,.012,.012),(.040,.038,.036));c=h.mix(h.mul(h.rng(b,.54,.70),.4),c,(.090,.072,.054));w=h.mul(worn(h),.5);c=h.mix(w,c,(.110,.104,.098));g=grime(h);c=h.mix(h.mul(g,.8),c,(.050,.036,.024));h.set(Base_Color=c,Metallic=0.0,Roughness=.86,Normal=h.bump(b,.4,.010))
+@material
+def camp_canvas(h):                                                     # the tents are gone. This was a tent
+    a,b=h.noise(1.2,6,.66),h.noise(48,3,.7);c=h.mix(h.rng(a,.3,.7),(.085,.066,.034),(.220,.180,.105));c=h.mix(h.mul(b,.35),c,(.050,.038,.020));w=h.mul(worn(h),.5);c=h.mix(w,c,(.340,.290,.195));g=grime(h);c=h.mix(h.mul(g,.95),c,(.012,.008,.004));h.set(Base_Color=c,Metallic=0.0,Roughness=.95,Normal=h.bump(h.add(b,h.mul(a,.6)),.55,.014))
+@material
+def skull_brass(h):                                                     # KEENA0, DBX_0040: whose is not a question the camp encourages
+    a,b=h.noise(1.3,6,.66),h.noise(6,7,.78);c=h.mix(h.rng(a,.3,.7),(.190,.098,.038),(.440,.260,.115));c=h.mix(h.mul(h.rng(b,.52,.68),.6),c,(.070,.030,.012));w=h.mul(worn(h),.85);c=h.mix(w,c,(.780,.540,.290));g=grime(h);c=h.mix(h.mul(g,.97),c,(.014,.005,.002));h.set(Base_Color=c,Metallic=.72,Roughness=h.mix_(w,.50,.24),Normal=h.bump(b,.36,.012))
+@material
+def dawn_pool(h):                                                       # SWATER1: do not swim. Do not look for the ducks
+    n=h.noise(1.1,5,.66,dist=1.6);k=h.rng(h.math('ABSOLUTE',h.math('SUBTRACT',n,.5)),.16,.0);c=h.mix(k,(.40,.060,.004),(1.0,.36,.030));h.set(Base_Color=(.20,.036,.004),Roughness=.10,Coat_Weight=.9,Coat_Roughness=.03,Emission_Color=c,Emission_Strength=.52,Normal=h.bump(n,.28,.026))
+@material
+def warm_glass(h):                                                      # DBX_0127's windscreen: there is a face in it, and you are not standing there
+    a=h.noise(1.0,4,.6);n=h.n('ShaderNodeLayerWeight');n.inputs[0].default_value=.5;c=h.mix(a,(.010,.008,.008),(.040,.026,.018));h.set(Base_Color=c,Metallic=.1,Roughness=.08,Coat_Weight=1.0,Coat_Roughness=.03,Emission_Color=(1.0,.30,.040),Emission_Strength=h.mul(h.math('POWER',n.outputs[1],2.0),.18),Normal=h.bump(h.noise(9,5,.7),.06,.004))
+def dawn_lamp(name,edge,mid,power,bar=0.0):                             # 0013, DBX_0147: lit all night in case somebody was coming
+    h=M(name);n=h.n('ShaderNodeLayerWeight');n.inputs[0].default_value=.40;X=h.n('ShaderNodeSeparateXYZ');h.L(h.co,X.inputs[0]);k=h.rng(h.math('ABSOLUTE',h.math('SINE',h.mul(X.outputs[2],12.0))),.04,.40,1-bar,1);h.set(Base_Color=tuple(q*.35 for q in edge),Roughness=.18,Coat_Weight=.6,Coat_Roughness=.05,Emission_Color=h.mix(n.outputs[1],mid,edge),Emission_Strength=h.mul(k,power),Normal=h.bump(h.noise(8,4,.6),.06,.005));return h.m
+LIB.update(lamp_ember=lambda:dawn_lamp('lamp_ember',(.34,.050,.002),(1.0,.30,.020),.62,.5),lamp_red=lambda:dawn_lamp('lamp_red',(.20,.001,.001),(1.0,.040,.018),.62),lamp_head=lambda:dawn_lamp('lamp_head',(.60,.30,.080),(1.0,.78,.40),.60))

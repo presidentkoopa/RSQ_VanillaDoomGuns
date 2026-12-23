@@ -9,7 +9,11 @@ A weapon drawn on a board can lay its picture out itself, so an engraved face st
     "low": {"across": cm of surface across the picture,
             "flat":  {part: [x0, x1, z0, z1, [x, y of its front], [x, y of its back]]},      seen straight on, the back mirrored
             "round": {part: [x, y, width, height, z0, z1]}}                                   unrolled round z
-which is how the seven Castlevania weapons do it."""
+which is how the seven Castlevania weapons do it.
+
+Two things a weapon may say for itself, so that the picture goes where it is looked at:
+    "same": {part: [another part, [9 numbers, a turn, row by row], [x, y, z]]}  in weapon.json: this part is that one turned and moved, and wears its piece of the picture (seven shells, one picture)
+    dim(part, places) in weapon.py                                               how much of its due each place gets, 1 or less: the inside of a barrel wants little"""
 import json
 import os
 import sys
@@ -152,8 +156,16 @@ def main(job):
         np.savez(os.path.join(job, 'low.npz'), **Z)
         print('LOW done: %d triangles, laid out by weapon.json, %.0f dots a cm at 4096, %.0f s' % (sum(len(Z[n + '_f']) for n in made), 4096 / spec['low']['across'], time.time() - t0))
         return
-    out, rect, back = {}, [], []
+    out, rect, back, same, dim = {}, [], [], spec.get('same', {}), None
+    if os.path.exists(os.path.join(job, 'weapon.py')):
+        import importlib.util
+        u = importlib.util.spec_from_file_location('weapon_of_low', os.path.join(job, 'weapon.py'))
+        w = importlib.util.module_from_spec(u)
+        u.loader.exec_module(w)
+        dim = getattr(w, 'dim', None)
     for name, (_, budget) in made.items():
+        if name in same:
+            continue
         v, f = cut(P[name + '_v'], P[name + '_f'], budget)
         f = f[np.linalg.norm(np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), axis=1) > 1e-9]
         way, piece, n = pieces(v, f, .02)
@@ -168,6 +180,8 @@ def main(job):
             q = order[a:b]
             lo = uv[q].min((0, 1))
             uv[q] -= lo
+            if dim is not None:
+                uv[q] *= float(np.median(dim(name, v[f[q]].mean(1))))
             rect.append(uv[q].max((0, 1)))
             back.append((name, q))
         me = bpy.data.meshes.new(name)
@@ -189,6 +203,9 @@ def main(job):
         uv[..., 1] = 1 - uv[..., 1]                          # the picture's rows run down
         Z.update({name + '_v': v, name + '_f': f, name + '_uv': uv.astype(np.float32), name + '_n': cn, name + '_c': bend})
         print('%-9s %7d triangles' % (name, len(f)))
+    for name, (of, turn_, to) in same.items():
+        R = np.array(turn_, float).reshape(3, 3)
+        Z.update({name + '_v': (out[of][0] @ R.T + to).astype(np.float32), name + '_f': out[of][1], name + '_uv': Z[of + '_uv'], name + '_n': (out[of][3] @ R.T).astype(np.float32), name + '_c': out[of][4]})
     np.savez(os.path.join(job, 'low.npz'), **Z)
     used = sum(a * b for a, b in rect) / side ** 2
     print('LOW done: %d triangles, %d pieces, %.1f cm of surface across the picture (%.0f dots a cm at 4096), %.0f%% of it used, %.0f s' % (

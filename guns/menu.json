@@ -140,8 +140,8 @@
    "rows": [
     {
      "id": "rate",
-     "label": "Unlock Fire Rates",
-     "tip": "Guns fire as fast as you pull the trigger.",
+     "label": "Unlocked Fire Rates",
+     "tip": "Guns fire as fast as you pull the trigger, the rocket launcher and BFG too. Off is Doom's own speed.",
      "default": 1,
      "choices": [
       {
@@ -187,10 +187,24 @@
      "default": 0
     },
     {
-     "id": "twin",
+     "id": "dual",
      "label": "Dual Wield",
-     "tip": "Alt fire takes out a second pistol, or puts it away.",
-     "default": 1
+     "tip": "The Dual button takes out a second gun, or puts it away. Flick a pump gun to pump it.",
+     "default": 1,
+     "choices": [
+      {
+       "v": 0,
+       "label": "Off"
+      },
+      {
+       "v": 1,
+       "label": "Pistol"
+      },
+      {
+       "v": 2,
+       "label": "All Guns"
+      }
+     ]
     }
    ]
   },

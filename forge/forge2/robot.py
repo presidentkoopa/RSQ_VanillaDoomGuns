@@ -18,9 +18,9 @@ import tempfile
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-HOME = os.environ.get('F2_HOME', os.path.expanduser('~/forge2'))        # docs/RECIPE.md says what goes in it: rig/, freedoom2.wad
+HOME = os.environ.get('F2_HOME', os.path.expanduser('~/forge2'))        # docs/RECIPE.md says what goes in it: rig/, doom2.wad
 RIG = os.environ.get('F2_RIG', os.path.join(HOME, 'rig'))
-IWAD = os.environ.get('F2_IWAD', os.path.join(HOME, 'freedoom2.wad'))
+IWAD = os.environ.get('F2_IWAD', os.path.join(HOME, 'doom2.wad'))
 GUN = (0.12, 1.42, -0.34)
 PALM = (-1.5, 0.0, -4.2)                # the middle of the fist from the controller, cm: ahead, left, up
 
@@ -135,6 +135,10 @@ class Robot:
         out = subprocess.run(cmd, cwd=self.rig, env=env, capture_output=True, text=True, errors='replace')
         text = open(log, errors='replace').read() if os.path.exists(log) else out.stdout
         bad = [l for l in (out.stdout + out.stderr).split('\n') if 'FATAL' in l or 'Script error' in l or 'VM execution aborted' in l]
+        said = (out.stdout + out.stderr + '\n' + text).split('\n')      # what stopped it, each with the line after it, which says what was wrong (forge2/once.py)
+        self.stopped = list(dict.fromkeys((l + ' ' + said[i + 1]).strip() for i, l in enumerate(said[:-1]) if 'FATAL' in l or 'Script error' in l or 'VM execution aborted' in l))
+        if out.returncode not in (0, 124) and not self.stopped:
+            self.stopped = ['the engine stopped, rc %d' % out.returncode]
         if out.returncode not in (0, 124) or bad:
             print('ROBOT: the engine stopped (rc %d)\n%s' % (out.returncode, '\n'.join(text.split('\n')[-14:])))
         text = text[text.rfind('\nMAP'):]

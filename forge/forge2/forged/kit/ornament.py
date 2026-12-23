@@ -32,7 +32,7 @@ def font(kind, size):
     for n in names:
         if os.path.exists(n):
             return ImageFont.truetype(n, size)
-        for top in ('/usr/share/fonts', os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')):
+        for top in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts'), '/usr/share/fonts', os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')):      # our own first, so the letters are the same on every machine
             for r, _, fs in os.walk(top):
                 if n in fs:
                     return ImageFont.truetype(os.path.join(r, n), size)

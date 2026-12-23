@@ -1,0 +1,44 @@
+# DBP 51, Deadly Ritual: its own surfaces. A jade temple in the wet, with snakes in the walls instead of mortar, and everything that matters painted orange.
+# This runs inside kit/studio.py after shelf.py, so M, LIB, worn, grime and the rest are there.
+def jade(name,deep,mid,pale,moss):                                      # DBX_0048 to _0063: cut jade: cloudy, cold, waxy
+    h=M(name);a=h.noise(1.1,7,.68,dist=1.0);b=h.noise(4.5,7,.76);n=h.noise(1.6,6,.70,dist=1.4);k=h.rng(h.math('ABSOLUTE',h.math('SUBTRACT',n,.5)),.06,.0);f=h.n('ShaderNodeLayerWeight');f.inputs[0].default_value=.4;c=h.mix(h.rng(h.add(h.mul(a,.65),h.mul(b,.35)),.32,.66),deep,mid);c=h.mix(h.mul(k,.55),c,pale);c=h.mix(h.mul(f.outputs[1],.35),c,pale);c=h.mix(h.mul(h.rng(b,.58,.72),.5),c,moss);w=h.mul(worn(h),.7);c=h.mix(w,c,pale);g=grime(h);c=h.mix(h.mul(g,.98),c,tuple(q*.12 for q in deep));h.set(Base_Color=c,Metallic=0.0,Roughness=h.mix_(b,.46,.24),Subsurface_Weight=.10,Subsurface_Scale=.06,Coat_Weight=.35,Coat_Roughness=.14,Normal=h.bump(h.add(h.mul(a,.6),h.mul(b,.5)),.45,.024));return h.m
+LIB.update(jade_wall=lambda:jade('jade_wall',(.008,.090,.062),(.040,.270,.180),(.180,.480,.340),(.016,.040,.016)),jade_deep=lambda:jade('jade_deep',(.004,.034,.030),(.014,.105,.085),(.080,.260,.200),(.010,.020,.008)))
+def river_block(name,lo,hi,seam):                                       # DBX_0040, 0005: carried up from the river by people who did not come down
+    h=M(name);a,b,d=h.noise(1.0,7,.72),h.noise(5,7,.82),h.noise(22,4,.72);c=h.mix(h.rng(a,.3,.7),lo,hi);c=h.mix(h.mul(h.rng(b,.54,.70),.5),c,tuple(q*.45 for q in lo));c=h.mix(h.mul(h.rng(d,.60,.72),.4),c,(.150,.175,.090));w=h.mul(worn(h),.7);c=h.mix(w,c,tuple(min(1,q*1.45+.04) for q in hi));g=grime(h);c=h.mix(h.mul(g,.98),c,seam);h.set(Base_Color=c,Metallic=0.0,Roughness=.84,Normal=h.bump(h.add(h.add(a,h.mul(b,.9)),h.mul(d,.35)),.85,.040));return h.m
+LIB.update(river_brown=lambda:river_block('river_brown',(.095,.066,.046),(.245,.185,.135),(.014,.009,.005)),river_grey=lambda:river_block('river_grey',(.080,.076,.070),(.220,.212,.196),(.012,.011,.009)))
+@material
+def leaf_wall(h):                                                       # DBX_0045: it is only leaves. Do not lean on it
+    v=h.n('ShaderNodeTexVoronoi',i_Scale=4.2);n=h.noise(2.2,5,.6,dist=.8);vm=h.n('ShaderNodeVectorMath',operation='ADD');cb=h.n('ShaderNodeCombineXYZ');[h.L(h.mul(n,.5),cb.inputs[i]) for i in(0,2)];h.L(h.co,vm.inputs[0]);h.L(cb.outputs[0],vm.inputs[1]);h.L(vm.outputs[0],v.inputs[0]);s=h.n('ShaderNodeSeparateColor');h.L(v.outputs['Color'],s.inputs[0]);k=h.rng(v.outputs[0],.10,.75);c=h.mix(s.outputs[0],(.012,.040,.010),(.060,.140,.030));c=h.mix(k,c,(.002,.005,.002));g=grime(h);c=h.mix(h.mul(g,.9),c,(.002,.004,.002));h.set(Base_Color=c,Metallic=0.0,Roughness=.62,Coat_Weight=.15,Normal=h.bump(h.inv(k),.90,.050))
+@material
+def lashed_log(h):                                                      # DBX_0001: pale, split, green underneath
+    ln=h.noise(3.2,7,.74,stretch=(2.4,2.4,.11),dist=.4);a=h.noise(1.1,5,.62);c=h.mix(h.rng(ln,.3,.7),(.130,.105,.074),(.420,.370,.280));c=h.mix(h.mul(h.rng(a,.52,.68),.55),c,(.090,.110,.045));w=h.mul(worn(h),.6);c=h.mix(w,c,(.560,.500,.390));g=grime(h);c=h.mix(h.mul(g,.96),c,(.018,.015,.008));h.set(Base_Color=c,Metallic=0.0,Roughness=.78,Normal=h.bump(ln,.72,.030))
+@material
+def temple_teak(h):                                                     # DBX_0070: oiled by hand, for a very long time
+    ln=h.noise(2.8,7,.70,stretch=(1.9,1.9,.13),dist=.6);a=h.noise(1.2,5,.6);c=h.mix(h.rng(ln,.3,.7),(.050,.020,.008),(.165,.075,.030));c=h.mix(h.mul(a,.35),c,(.030,.012,.006));w=h.mul(worn(h),.85);c=h.mix(w,c,(.300,.155,.070));g=grime(h);c=h.mix(h.mul(g,.95),c,(.006,.002,.001));h.set(Base_Color=c,Metallic=0.0,Roughness=.36,Coat_Weight=.35,Coat_Roughness=.16,Normal=h.bump(ln,.34,.016))
+def scales(name,back,rim,shine):                                        # S2 to S8: in the wall. Between the stones. Moving
+    h=M(name);v=h.n('ShaderNodeTexVoronoi',i_Scale=8.5);h.L(h.co,v.inputs[0]);s=h.n('ShaderNodeSeparateColor');h.L(v.outputs['Color'],s.inputs[0]);a=h.noise(1.6,4,.6);k=h.rng(v.outputs[0],.16,.70);c=h.mix(h.add(h.mul(s.outputs[0],.6),h.mul(a,.4)),tuple(q*.4 for q in back),back);c=h.mix(k,c,rim);w=h.mul(worn(h),.4);c=h.mix(w,c,shine);h.set(Base_Color=c,Metallic=.05,Roughness=.28,Coat_Weight=.55,Coat_Roughness=.09,Normal=h.bump(h.inv(k),.62,.022));return h.m
+LIB.update(snake_red=lambda:scales('snake_red',(.420,.034,.012),(.040,.003,.002),(.820,.330,.140)),snake_mud=lambda:scales('snake_mud',(.190,.150,.090),(.016,.011,.006),(.480,.420,.270)),snake_black=lambda:scales('snake_black',(.030,.036,.034),(.003,.003,.003),(.180,.230,.215)))
+@material
+def wave_steel(h):                                                      # CRED03: folded, etched, fed
+    n=h.noise(1.8,6,.66,dist=1.6);X=h.n('ShaderNodeSeparateXYZ');h.L(h.co,X.inputs[0]);k=h.math('ABSOLUTE',h.math('SINE',h.add(h.mul(n,13.0),h.mul(X.outputs[2],2.5))));a=h.noise(1.2,5,.6);c=h.mix(h.rng(k,.25,.80),(.150,.153,.160),(.400,.405,.410));w=h.mul(worn(h),.95);c=h.mix(w,c,(.780,.785,.790));g=grime(h);c=h.mix(h.mul(g,.95),c,(.045,.006,.004));h.set(Base_Color=c,Metallic=.94,Roughness=h.mix_(k,.46,.24),Normal=h.bump(k,.16,.006))
+@material
+def hammer_gold(h):                                                     # DBX_0089, 0029: beaten thin over something rounder
+    v=h.n('ShaderNodeTexVoronoi',i_Scale=6.0,feature='SMOOTH_F1');h.L(h.co,v.inputs[0]);a,b=h.noise(1.2,6,.66),h.noise(6,6,.76);c=h.mix(h.rng(a,.3,.7),(.340,.160,.024),(.700,.400,.080));c=h.mix(h.mul(h.rng(b,.54,.70),.55),c,(.130,.055,.012));w=h.mul(worn(h),.8);c=h.mix(w,c,(.940,.680,.260));g=grime(h);c=h.mix(h.mul(g,.96),c,(.030,.008,.002));h.set(Base_Color=c,Metallic=.96,Roughness=.30,Normal=h.bump(h.add(v.outputs[0],h.mul(b,.2)),.42,.024))
+@material
+def rite_paint(h):                                                      # DBX_0099: orange, over jade, with a brush made of somebody
+    a,b=h.noise(1.4,6,.68),h.noise(5,7,.82);ln=h.noise(5,5,.7,stretch=(1,1,.2));p=h.rng(h.add(h.mul(b,.7),h.mul(ln,.4)),.42,.50);c=h.mix(a,(.420,.110,.008),(.760,.270,.026));c=h.mix(p,(.016,.120,.090),c);w=h.rng(h.add(h.mul(worn(h),.8),h.mul(b,.3)),.56,.70);c=h.mix(w,c,(.120,.340,.250));g=grime(h);c=h.mix(h.mul(g,.96),c,(.022,.008,.003));h.set(Base_Color=c,Metallic=0.0,Roughness=.62,Normal=h.bump(h.add(h.mul(p,.5),h.mul(ln,.4)),.34,.014))
+@material
+def altar_blood(h):                                                     # MIDBLOD2, DBX_0105: the oldest of it is a kind of varnish
+    a,b=h.noise(1.5,6,.68,dist=.8),h.noise(5,5,.7);c=h.mix(h.rng(a,.3,.7),(.040,.001,.002),(.300,.008,.008));h.set(Base_Color=c,Metallic=0.0,Roughness=h.mix_(a,.30,.07),Coat_Weight=.9,Coat_Roughness=.04,Normal=h.bump(b,.22,.018))
+@material
+def sago_rope(h):                                                       # DBX_0075
+    X=h.n('ShaderNodeSeparateXYZ');h.L(h.co,X.inputs[0]);k=h.math('ABSOLUTE',h.math('SINE',h.add(h.mul(X.outputs[0],26.0),h.mul(h.add(X.outputs[2],X.outputs[1]),16.0))));b=h.noise(20,4,.75);c=h.mix(h.rng(k,.0,.6),(.080,.056,.026),(.360,.270,.140));c=h.mix(h.mul(b,.35),c,(.180,.130,.060));g=grime(h);c=h.mix(h.mul(g,.95),c,(.018,.010,.004));h.set(Base_Color=c,Metallic=0.0,Roughness=.92,Normal=h.bump(h.add(k,h.mul(b,.4)),.70,.018))
+@material
+def torch_fire(h):                                                      # FIREMAG1: it is fed too
+    n=h.noise(1.5,6,.66,stretch=(1.6,1.6,.55),dist=1.2);v=h.n('ShaderNodeLayerWeight');v.inputs[0].default_value=.45;k=h.rng(h.add(h.mul(h.inv(v.outputs[1]),.55),h.mul(n,.60)),.42,.88);c=h.mix(k,(.60,.050,.002),(1.0,.46,.030));c=h.mix(h.rng(k,.80,1.0),c,(1.0,.82,.30));h.set(Base_Color=(.12,.020,.002),Roughness=.5,Emission_Color=c,Emission_Strength=h.rng(k,0,1,.30,.78),Normal=h.bump(n,.20,.018))
+@material
+def pit_water(h):                                                       # SLIME09: green light from no direction. Something turns over in it
+    n=h.noise(1.1,5,.66,dist=1.8);k=h.rng(h.math('ABSOLUTE',h.math('SUBTRACT',n,.5)),.10,.0);c=h.mix(k,(.002,.020,.018),(.020,.240,.180));h.set(Base_Color=(.002,.014,.012),Roughness=.05,Coat_Weight=1.0,Coat_Roughness=.02,Emission_Color=c,Emission_Strength=.40,Normal=h.bump(n,.24,.030))
+def fly_light(name,edge,mid,power):                                     # 0036, DBX_0084: fireflies, in rows
+    h=M(name);n=h.n('ShaderNodeLayerWeight');n.inputs[0].default_value=.42;h.set(Base_Color=tuple(q*.3 for q in edge),Roughness=.20,Coat_Weight=.5,Coat_Roughness=.05,Emission_Color=h.mix(n.outputs[1],mid,edge),Emission_Strength=power,Normal=h.bump(h.noise(5,4,.6),.10,.008));return h.m
+LIB.update(fly_green=lambda:fly_light('fly_green',(.030,.18,.012),(.46,1.0,.20),.50),fly_teal=lambda:fly_light('fly_teal',(.004,.15,.080),(.10,.95,.52),.50),fly_orange=lambda:fly_light('fly_orange',(.30,.050,.002),(1.0,.42,.040),.60))

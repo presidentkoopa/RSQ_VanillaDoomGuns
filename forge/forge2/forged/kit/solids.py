@@ -24,6 +24,18 @@ def spline(P, n=14, closed=False):
     return np.vstack(out + ([] if closed else [P[-1:]]))
 
 
+def outline(P, sharp=(), n=8):
+    """A closed line through the points: smooth, but with a real corner at each point numbered in `sharp`. (gui/page/lines.js draws the same one)"""
+    P, k = [tuple(p) for p in P], sorted(set(sharp))
+    if not k:
+        return spline(P, n, closed=True)
+    out = []
+    for a, b in zip(k, k[1:] + [k[0] + len(P)]):
+        run = [P[i % len(P)] for i in range(a, b + 1)]
+        out.append(np.asarray(run[:1], float) if len(run) == 2 else spline(run, n)[:-1])
+    return np.vstack(out)
+
+
 class Vol:
     def __init__(self, xr, yr, zr, vox=.02):
         self.vox = vox

@@ -44,3 +44,9 @@ T = t(.26)
 save('shut', slide(T, .0, .08, .3) + clack(T, .07, 360, 1.5) + clack(T, .10, 910, .6))
 T = t(.20)
 save('load', slide(T, .0, .10, .4) + clack(T, .09, 1150, .7))
+
+# a magazine: the palm that sends it home, and one let fall on a floor
+T = t(.22)
+save('slap', 1.3 * band(noise(T), 120, 1400) * np.exp(-T * 60) + clack(T, .012, 520, 1.0) + clack(T, .035, 1240, .45))
+T = t(.55)
+save('drop', clack(T, .0, 480, 1.3) + clack(T, .11, 640, .7) + clack(T, .19, 820, .4) + clack(T, .25, 900, .22) + .5 * band(noise(T), 150, 900) * np.exp(-T * 45))

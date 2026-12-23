@@ -1,4 +1,7 @@
-"""The gun-grip solver's hot loops in C (seat.c), built the first time they are wanted. None when there is no C compiler."""
+"""The gun-grip solver's hot loops in C (seat.c), built the first time they are wanted. None when there is no C compiler.
+
+Windows has none, so its library comes ready made: seat_<the first of seat.c's sha1>.dll, used only while that is still what seat.c says.
+After changing seat.c:   python -m forge2.fast          (needs x86_64-w64-mingw32-gcc)"""
 import ctypes
 import hashlib
 import os
@@ -12,6 +15,11 @@ D = ctypes.POINTER(ctypes.c_double)
 _lib = False
 
 
+def ready():
+    """Windows' library for seat.c as it is now, whichever way git ended its lines."""
+    return os.path.join(os.path.dirname(SOURCE), 'seat_%s.dll' % hashlib.sha1(open(SOURCE, 'rb').read().replace(b'\r\n', b'\n')).hexdigest()[:12])
+
+
 class F2Grid(ctypes.Structure):
     _fields_ = [('solid', ctypes.c_void_p), ('n', ctypes.c_int64 * 3), ('lo', ctypes.c_int64 * 3), ('cell', ctypes.c_double), ('mirror', ctypes.c_int)]
 
@@ -23,6 +31,8 @@ def lib():
             if os.environ.get('F2_SLOW'):
                 raise OSError('asked for the plain solver')
             so = os.path.join(tempfile.gettempdir(), 'f2seat_%s_%d.so' % (hashlib.sha1(open(SOURCE, 'rb').read()).hexdigest()[:12], os.getuid() if hasattr(os, 'getuid') else 0))
+            if os.name == 'nt' and os.path.exists(ready()):
+                so = ready()
             if not os.path.exists(so):
                 subprocess.run([os.environ.get('CC', 'cc'), '-O3', '-march=native', '-ffp-contract=off', '-std=c99', '-fPIC', '-shared', '-o', so + '.%d' % os.getpid(), SOURCE, '-lm'], check=True, capture_output=True)
                 os.replace(so + '.%d' % os.getpid(), so)

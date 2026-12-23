@@ -2,6 +2,26 @@
 
 What this was, and everything done to it since. Newest first.
 
+## 2026-12-22, 14:45: no bridge, no doom2.wad or no parent mod: no work
+
+**For every lane: this will stop you when you pull.** `forge2/ready.py` stands before `forge2.gun`, `once`, `check` and the kits' sheets. The bridge to his PC must have answered in the last 12 hours, the real `doom2.wad`
+must be there (Freedoom does not count, and `setup.sh` no longer fetches it), and a set must say what mod it stands on: `Set(needs=[<pk3>])`, or `needs=[]`. `python -m forge2.ready` says what is missing. The rig check loads the parent mod under the set.
+
+## 2026-12-22, midday: attachments, scopes, and a kit for every mod
+
+**For every lane: pull and rebuild.** Nothing in a design has to change.
+
+- **Attachments**: seven places on a gun, attachments as things of their own, packs that fit any set. [How](docs/ATTACHMENTS.md).
+- **Scopes** with a live picture, and **sights whose mark floats** at the target. A lit sight's glass used to hide what stood behind it: gone in a rebuild.
+- **Glow that moves**: `Gun(alive='pulse' | 'flow' | 'crawl')`.
+- **The clean finish shades what leaves the gun by itself**: magazines came out of the well black at the top. Guns with `materials='worn'` never had it.
+- **A kit for each mod** (`forged/mods/<mod>/`): its own parts, surfaces, carving and attachments, from its own pictures. [The brief](docs/MOD_KIT_BRIEF.md).
+- **Every gun is forged now.** The check fails one that is not, or whose picture is under 4096 (`Set(plain='why')` where the owner allowed it: Vanilla Doom).
+- **Builds do not start the game any more.** `python -m forge2.once <out>` is one launch for a whole set; the long check is `--full`.
+- **Lighter versions**: `python -m forge2.lighter set.pk3` writes a Medium and a Low beside a finished set. The metal, roughness and shine maps of a 4096 gun are 2048.
+- `Set(start='every')` for a build to try guns with. `start=True` does nothing now.
+- Every render is kept (`renders/<day>/`), and `python -m forge2.keep zip out.zip` makes one zip with a page to look through.
+
 ## 2026-12-22, 12:30: blasts, light, and what effects cost
 
 - **The rocket's blast is a quarter of what it was**, to look at and to draw, and the BFG's under half. (`Blast()` in `kit/fx.zs`)
@@ -50,6 +70,15 @@ What this was, and everything done to it since. Newest first.
 - The free hand is held as the gun hand is; a support hand comes up from the elbow, and a wrist at its limit costs the solver.
 - `Set(effects=)`: flashes, smoke, sparks, hits by surface, explosions, bigger sounds, and a Ballistics setting (None, Low, Max). `kit/fx.zs`.
 - The check: `fresh` (a new game, nothing given), `moving` (from the side: nothing leaves the gun, barrels turn on their axle), `loud`.
+
+## 2026-12-22: a window, and Windows (branch `gui`, not seen on the owner's PC yet)
+
+- **The Bench, first piece**: drop a mod in, its weapons go on a shelf; draw round the parts of a sprite and they turn solid as you draw, with a view from above for the widths.
+  It writes a `weapon.py` a lane can carry on from. `tests/run_gui.py`.
+- `solids.outline()`: a closed line, smooth, with real corners where you say.
+- **`gui/`**: an installer, and a window with one button that makes the Webley start to finish with no internet. [How](gui/README.md).
+- The forge runs in Windows Python. The grip solver's library comes ready made for it (`forge2/fast`), and the letters the engraver uses travel with the forge
+  (`forged/kit/fonts`), so they are the same on every machine. On Linux nothing it makes has changed.
 
 ## 2026-12-22, morning: parts, carving and a scout
 

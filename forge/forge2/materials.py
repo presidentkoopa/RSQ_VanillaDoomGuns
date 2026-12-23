@@ -62,6 +62,36 @@ void SetupMaterial(inout Material material)
 	material.Base.rgb *= mix(1.0, F2Room(seen, rough) / 0.66, metal * F2_ROOM);
 }
 '''
+# GLOW THAT IS ALIVE: what gives its own light moves by itself. It goes into SHINE, at the place marked, for a skin with a glow map.
+#     pulse   all of it swells and sinks, like something breathing        flow   light runs through it: plasma, runes, lightning
+#     crawl   slow cells that brighten and cool: lava, embers, slime
+NOISE = '''float F2Hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float F2Noise(vec2 p)
+{
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(F2Hash(i), F2Hash(i + vec2(1.0, 0.0)), f.x), mix(F2Hash(i + vec2(0.0, 1.0)), F2Hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+'''
+ALIVE = dict(
+    pulse='float life = 0.62 + 0.30 * sin(timer * 2.1) + 0.10 * sin(timer * 5.3 + 1.0);',
+    flow='''vec2 q = vTexCoord.st * 46.0;
+		vec2 bend = vec2(F2Noise(q * 0.6 + timer * 0.7), F2Noise(q * 0.6 - timer * 0.6 + 9.0)) * 3.0;
+		float vein = 1.0 - abs(2.0 * F2Noise(q + bend + vec2(timer * 2.4, 0.0)) - 1.0);
+		float life = 0.38 + 1.55 * vein * vein * vein;''',
+    crawl='''vec2 q = vTexCoord.st * 34.0;
+		float cell = F2Noise(q + 2.2 * vec2(F2Noise(q * 0.5 + timer * 0.16), F2Noise(q * 0.5 - timer * 0.13 + 5.0)));
+		float life = 0.22 + 1.7 * smoothstep(0.38, 0.86, cell);''')
+
+
+def alive(kind):
+    """SHINE, for a skin whose light moves."""
+    a = '\tfloat metal = texture(f2metal'
+    assert a in SHINE and kind in ALIVE
+    body = '\tfloat lit = clamp(material.Bright.r, 0.0, 1.0);\n\tif (lit > 0.01)\n\t{\n\t\t%s\n\t\tmaterial.Base.rgb *= mix(1.0, life, lit);\n\t\tmaterial.Base.rgb += vec3(max(life - 1.0, 0.0) * 0.55 * lit);      // the hottest of it goes toward white\n\t}\n' % ALIVE[kind]
+    return SHINE.replace('void SetupMaterial(', NOISE + 'void SetupMaterial(', 1).replace(a, body + a, 1)
+
+
 KINDS = (('n', 'normal'), ('m', 'metallic'), ('r', 'roughness'), ('ao', 'ao'), ('s', 'specular'), ('g', 'brightmap'))
 
 
@@ -135,7 +165,7 @@ def maps(keys, mats, metal, on_metal, grain, mid, covered, rub, dirt, open_, pat
     tint = bare / np.maximum(bare.max(-1, keepdims=True), 1e-3)
     amount = np.clip(ref + (.65 - ref) * rub * (ref < .65), 0, 1) * (1 - .6 * dirt)
     spec = amount[..., None] * (tint * m[..., None] + (1 - m[..., None]))
-    glow = (mid == keys.index('glow')) & covered if 'glow' in keys else np.zeros_like(covered)
+    glow = np.isin(mid, [i for i, k in enumerate(keys) if k.startswith('glow')]) & covered
     m[~covered], rough[~covered], ao[~covered], spec[~covered] = 0, 1, 1, 0
     return dict(n=n, m=m, r=rough, ao=ao, s=spec, g=glow.astype(np.float32) if glow.any() else None)
 
@@ -172,11 +202,12 @@ def read(picture):
     return out
 
 
-def place(src, folder, name, mode='shine'):
+def place(src, folder, name, mode='shine', life=''):
     """Copies the maps beside the picture `src` to stand beside the skin `name` (a path inside the pk3, 'models/x/gun.png') under
     `folder`, and returns the GLDEFS block that ties them to it, or '' when there are none.
     mode   shine      the engine's specular program with Forge 2's own material function: roughness read texel by texel
            specular   the engine's specular program as it comes: one sharpness for the whole skin
+           life       pulse, flow or crawl: its glow moves (ALIVE)
            pbr        the engine's PBR program. It dims metal when no lamp is near and a lamp adds little: docs/MATERIALS.md."""
     have = [k for k, _ in KINDS if os.path.exists(path(src, k))]
     if 'n' not in have:
@@ -190,13 +221,19 @@ def place(src, folder, name, mode='shine'):
         out.append('\ttexture f2metal "%s"' % path(name, 'm'))
     for k in use:
         to = os.path.join(folder, *path(name, k).split('/'))
-        if os.path.abspath(to) != os.path.abspath(path(src, k)):
+        from PIL import Image
+        im = Image.open(path(src, k))
+        if im.width >= 4096 and k in 'mrs':                      # colour and carving are looked at close; these three are not, and at 4096 a set of nine guns took 4 GB of the card
+            im.reduce(2).save(to)
+        elif os.path.abspath(to) != os.path.abspath(path(src, k)):
             shutil.copy(path(src, k), to)
         out.append((dict(r='\ttexture f2rough "%s"', m='\ttexture f2metal "%s"')[k] if mode == 'shine' and k in 'rm' else '\t%s "%%s"' % word[k]) % path(name, k))
     if mode == 'shine':
         os.makedirs(os.path.join(folder, 'shaders', 'f2'), exist_ok=True)
-        open(os.path.join(folder, 'shaders', 'f2', 'shine.fp'), 'w', newline='\n').write(SHINE)
-        out += ['\tshader "shaders/f2/shine.fp"', '\tglossiness 28', '\tspecularlevel 1.0']
+        live = life if life and 'g' in have else ''
+        f = 'shine%s.fp' % ('_' + live if live else '')
+        open(os.path.join(folder, 'shaders', 'f2', f), 'w', newline='\n').write(alive(live) if live else SHINE)
+        out += ['\tshader "shaders/f2/%s"' % f, '\tglossiness 28', '\tspecularlevel 1.0']
     elif mode == 'specular':
         out += ['\tglossiness 28', '\tspecularlevel 1.6']
     return '\n'.join(out + ['}', ''])
