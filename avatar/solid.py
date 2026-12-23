@@ -54,6 +54,10 @@ def wrist(data, skin, joint, radius):
             pos.append(np.vstack([Q, np.array([0, 0, -joint * k]) + N * radius * (1, 1, k)])); n = N / (1, 1, k); nrm.append(np.vstack([s['nrm'][f], n / np.linalg.norm(n, axis=1, keepdims=True)]))
         q = os.path.join(d, 'b.md3'); md3io.write_md3(q, pos, nrm, np.vstack([s['uv'], np.tile(uv, (len(N), 1))]), np.vstack([s['tris'], T + len(P0)]), 'rsqav', s['frames'])
         return open(q, 'rb').read()
+# The gauntlets on the guns and the arm pieces: what is drawn HELD, which the engine draws one-sided. NOT the torso, the legs or the feet, though
+# every one of them has open ends too (the torso eight to eleven): a piece in the world is drawn from both sides, so through an open end you see its
+# own inside, not the floor, and a lid there is a flat patch in one colour that you look down on through the faded torso. Tried on the rig
+# 2026-12-23 (both marines' thighs): worse with the lids, the Slayer's two black ovals.
 WHICH = lambda n: n.endswith('.md3') and (n.startswith('models/rsqav/vdvr_') or (n.split('/')[1] in ('rsqav', 'rsqavdg') and n.split('/')[-1].split('.')[0] in
         ('farm_l', 'farm_r', 'uarm_l', 'uarm_r', 'arm_fore', 'arm_upper')))
 SKIN = {'rsqav': 'models/rsqav/rsqav.png', 'rsqavdg': 'models/rsqavdg/doomguy.png'}
