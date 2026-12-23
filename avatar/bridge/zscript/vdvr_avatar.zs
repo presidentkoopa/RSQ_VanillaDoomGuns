@@ -21,11 +21,36 @@ class VDVR_AvatarArms : VDVR_LayerGuest
 // The gloves' wrists on the guns are not in the table: with those the arm stays on your real hand, and no second hand is put beside the set's (4).
 class VDVR_AvatarHands : RSQAV_WristSource
 {
+	Vector3 was; int wasLook, since;                            // from one place on the gun to the next the hand takes a few tics (VDVR_Hand.REGRIP): so does the arm
 	override int, Vector3 Wrist(PlayerInfo p, int role)
 	{
+		// a hand that is loading the OTHER gun with its own still on its finger: where the hand that carries is
+		let mine = VDVR_Gun(role ? p.OffhandWeapon : p.ReadyWeapon);
+		if (mine && mine.lend > 0 && VDVR_At.Suit(p.mo)) { let to = mine.Other(PlayerPawn(p.mo)); if (to) return 1, to.fistAt; }
+		int how; Vector3 w;
+		[how, w] = OnGun(p, role);
+		if (role == 1)
+		{
+			let g = VDVR_Gun(p.ReadyWeapon);
+			int look = how == 2 && g ? g.offLook : 0;
+			if (look != wasLook) { since = look && wasLook ? VDVR_Hand.REGRIP : 0; wasLook = look; }
+			if (since > 0) { since--; w = was + (w - was) * (1.0 / (since + 1)); }
+			was = w;
+		}
+		return how, w;
+	}
+	int, Vector3 OnGun(PlayerInfo p, int role)
+	{
 		let g = role == 1 ? VDVR_Gun(p.ReadyWeapon) : null;
-		if (!g || g.offLook < 3) return 0, (0, 0, 0);
+		if (!g || g.offLook < 3 || g.offLook > 6) return 0, (0, 0, 0);
 		bool ok; Vector3 w;
+		if (g.offLook == 6)                                     // the reload that runs by itself: the hand is somewhere else every tic
+		{
+			if (!VDVR_At.Suit(p.mo)) return 4, (0, 0, 0);
+			w = g.AutoWrist(g.ghost - 1) + g.ghostOff * g.GhostNear();
+			if (g.works == VDVR_Gun.BREAKS) w = g.Swung(w); else if (g.works == VDVR_Gun.PUMP) w.x -= g.rack;
+			return 2, w;
+		}
 		if (VDVR_At.Suit(p.mo)) [ok, w] = VDVR_AvatarWrists.Of(g, g.offLook);
 		if (!ok) return 4, (0, 0, 0);
 		if (g.offLook == 3) { if (g.phase == VDVR_Gun.OUTHAND || g.phase == VDVR_Gun.INSERT) w += g.magWay * g.magOut; }
