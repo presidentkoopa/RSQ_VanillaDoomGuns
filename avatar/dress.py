@@ -6,6 +6,7 @@
   the other hand's wrists    off_wrists.py: where the wrist is when the set has that hand on the gun; the bridge's table (zscript/vdvr_avatar_wrists.zs)
   the kept hand              dg_hands.kept: the free hand's pictures on the body's hand pieces (MODELDEF.vdvrav)
   the hand that holds        dg_hands.held: the first body's hand pieces in Doomguy's colours, for a paddle or a cue (MODELDEF.vdvrav; held() below)
+  the guns in the holsters   hung() below: avatar/hung (hang.py)
   the second pistol          its wrist lines in RSQAVHND: the first one's, which the avatar mirrors
   no looking into a wrist    solid.py: every open end of the arms and the gauntlets closed, and a wrist in Doomguy's sleeve
 The bridge itself (avatar/bridge) is put in by whoever packs. Dressing a pack twice is refused."""
@@ -23,6 +24,12 @@ def held(z, modeldef):
         for o, body in zip(dg_hands.HELD_SKINS, ('doomguy.png', 'doomguy_blue.png')):
             dg_hands.recolour(os.path.join(d, 'rsqav.png'), os.path.join(d, body), os.path.join(d, o), dg_hands.HELD_BOX); new['models/rsqav/' + o] = open(os.path.join(d, o), 'rb').read()
     for l in 'ABCDEFGHIJKLMNOP': new['sprites/%s%s0.png' % (dg_hands.HELD, l)] = z.read('sprites/RQAVA0.png')
+    return new
+def hung(z):
+    """the guns as they hang in the holsters on the body: avatar/hung, made by avatar/hang.py (light copies, and rows for the real ones)"""
+    top = os.path.join(HERE, 'hung'); new = {}
+    for r, _, fs in sorted(os.walk(top)):
+        for f in fs: new[os.path.relpath(os.path.join(r, f), top).replace(os.sep, '/')] = open(os.path.join(r, f), 'rb').read()
     return new
 def dress(z, say=print):
     names = {i.filename for i in z.infolist()}; new = {}
@@ -43,6 +50,7 @@ def dress(z, say=print):
     kp = dg_hands.kept(md2, 'VDXG'); assert len(kp) == 32, len(kp)
     new['MODELDEF.vdvrav'] = ('// the free hand\'s own pictures on the body\'s hand pieces: the other hand on a steadied gun (avatar/dg_hands.py kept)\n' + '\n'.join(kp)).encode()
     new.update(held(z, new['MODELDEF.vdvrav'].decode()))
+    new.update(hung(z))
     new['zscript/vdvr_avatar_wrists.zs'] = off_wrists.zscript(off_wrists.wrists(z)).encode()       # (reads the models as they came, before any lid)
     # no looking into a wrist. Doomguy's: on the joint (consts_doomguy.zs ArmL2). The gauntlet's cuff is 4.4 cm in radius and sits up to 1.7 cm off that
     # joint, so 3 cm is what stays inside the cuff from every side: at 4.1 it stood out beside the hand as a ball (the rig, 2026-12-23)
