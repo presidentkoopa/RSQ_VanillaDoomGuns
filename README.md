@@ -2,23 +2,24 @@
 
 **The guns of Doom and Doom 2, rebuilt as real 3D VR weapons for stock [QuestZDoom 17.3](https://github.com/emawind84/QuestZDoom).**
 Traced from the game's own sprites, held in your own two hands, reloaded by hand, and worn like they have been through hell.
-Every picture here is QuestZDoom itself, but for the film right below.
+
+![All nine: fist, chainsaw, pistol, shotgun, super shotgun, chaingun, rocket launcher, plasma rifle, BFG 9000](pictures/hero.jpg)
 
 ![The pistol reloaded, finger by finger](pictures/pistol_reload.gif)
 
 **Fingers that move.** A thumb on the release, a hand that wraps the magazine, a palm that slaps it home, a pinch on the slide, and both hands back on the gun.
-(A render of the real models. It is being built into every gun now, for the version after 0.99.8.)
+(It is being built into every gun now, for the version after 0.99.8.)
+
+## The guns, up close
 
 | | |
 |:---:|:---:|
-| ![Plasma rifle](pictures/plasma_rifle.jpg) | ![Chaingun](pictures/chaingun.jpg) |
-| ![Rocket launcher](pictures/rocket_launcher.jpg) | ![BFG 9000](pictures/bfg9000.jpg) |
-| ![Shotgun](pictures/shotgun.jpg) | ![Super shotgun](pictures/super_shotgun.jpg) |
-| ![Chainsaw](pictures/chainsaw.jpg) | ![Pistol](pictures/pistol.jpg) |
+| ![Shotgun](pictures/shotgun.jpg)<br>**Shotgun** | ![Super shotgun](pictures/super_shotgun.jpg)<br>**Super shotgun** |
+| ![Plasma rifle](pictures/plasma_rifle.jpg)<br>**Plasma rifle** | ![BFG 9000](pictures/bfg.jpg)<br>**BFG 9000** |
+| ![Rocket launcher](pictures/rocket_launcher.jpg)<br>**Rocket launcher** | ![Chaingun](pictures/chaingun.jpg)<br>**Chaingun** |
+| ![Chainsaw](pictures/chainsaw.jpg)<br>**Chainsaw** | ![Pistol](pictures/pistol.jpg)<br>**Pistol** |
 
-![From the player's own eyes](pictures/from_your_eyes.jpg)
-
-![Ballistics at Max](pictures/ballistics_max.jpg)
+(Renders of the real models: the pictures are the guns of 0.99.7. The film is a render too. Click a picture to see it full size.)
 
 ## What they do
 
@@ -30,8 +31,6 @@ Every picture here is QuestZDoom itself, but for the film right below.
   Metal showers sparks, brick and stone burst into dust and chips, wood splinters, computers short out, bodies bleed, rockets leave a real explosion
   behind them, and the BFG drags lightning into its mouth before it lets go. None is Doom as it was in 1993.
 - **Shots light the room.** Rockets, plasma and the BFG ball throw their light on the floor as they fly, and the ball lights the walls and licks them with lightning.
-
-  ![The BFG ball, plasma, a rocket and its blast, each lighting the room](pictures/light_on_the_walls.jpg)
 
 - **True Bullets, if you want them.** Your shots fly as real glowing rounds instead of landing at once. Same damage, same spread.
 - **Everything moves.** Barrels spin, the slide cycles, the saw's chain runs, the BFG's lamps come on as it builds up.
@@ -48,11 +47,11 @@ Every picture here is QuestZDoom itself, but for the film right below.
 | Plasma rifle | Swap the cell |
 | BFG 9000 | It drinks straight from your cells: 40 a shot. Or turn its reload on and feed it a plasma cell, two shots each |
 
-![The rocket launcher's drum, full and with two fired, and two shells in the super shotgun](pictures/loading_ends.jpg)
-
 ## Something for your hands
 
 Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** switch in the options turns them off.
+
+<img src="pictures/fist.jpg" alt="The fist: four steel thorns" width="360">
 
 | Gun | Try this |
 |---|---|
@@ -73,8 +72,6 @@ Every gun has one. None of them changes how hard it hits. The **Weapon Tricks** 
 
 **Options > Vanilla Doom VR**: every row says what it does and what it starts on.
 
-![The options page](pictures/options.jpg)
-
 BD22 VR's own names and order: VR Hands, Reloading, Combat, Casings, then **Guns That Reload** (a switch for each gun) and **Test and Debug** (Reload Assist and
 the other sliders).
 
@@ -92,8 +89,6 @@ Every word on it is in [`guns/menu.json`](guns/menu.json).
 | **On its own** | Black fingerless gloves |
 | **With [RSQ Avatar](https://github.com/presidentkoopa/RSQ_UBQSeries) loaded and its body on** | The suit's own gauntlets, fitted to every gun finger by finger. Its forearms run into them, and they turn blue with blue armour |
 
-![Held in the avatar's own gauntlets, in QuestZDoom](pictures/with_rsq_avatar.jpg)
-
 **Hands On Guns** in the options keeps the gloves with the avatar on. Left-handed play works with both.
 
 ## Get it
@@ -105,21 +100,9 @@ A new game starts as Doom's does: a pistol, 50 bullets and your fists.
 
 **Version 0.99.7: every gun forged again from nothing**, the way the Castlevania set was: sculpted, then baked on a real graphics card. It loads and starts; presidentkoopa is playing it now, and it is not cleared yet.
 
-| | | |
-|:---:|:---:|:---:|
-| ![Pistol](pictures/forged/hero_Pistol.jpg) | ![Shotgun](pictures/forged/hero_Shotgun.jpg) | ![Super shotgun](pictures/forged/hero_Super_Shotgun.jpg) |
-| ![Chaingun](pictures/forged/hero_Chaingun.jpg) | ![Rocket launcher](pictures/forged/hero_Rocket_Launcher.jpg) | ![Plasma rifle](pictures/forged/hero_Plasma_Rifle.jpg) |
-| ![BFG 9000](pictures/forged/hero_BFG_9000.jpg) | ![Chainsaw](pictures/forged/hero_Chainsaw.jpg) | ![Fist](pictures/forged/hero_Fists.jpg) |
-
-(These are renders of the models. The pictures higher up are the game, with the guns of 0.99.)
-
 - **Ammo on the gun.** Green, breathing slowly, down through yellow and orange to red. Seven looks, or a mix that suits each gun; any color; three fonts. All in the menu.
 
-  ![Every look on every gun](pictures/forged/ammo_looks.jpg)
-
 - **Nine attachments.** Three sights, two suppressors, a flash hider, a laser box, a foregrip, a folding stock. Free hand at the place, squeeze the trigger.
-
-  ![The nine](pictures/forged/attachments.jpg)
 
 - **The avatar's arms run into the guns**, in his own gauntlets.
 
@@ -128,18 +111,12 @@ A new game starts as Doom's does: a pistol, 50 bullets and your fists.
 Two marines: you start as **Doomguy**, lillwasa's classic marine, in the set's black gloves, and **Marine** in RSQ Avatar's menu turns you into the **Doom Slayer** with his own fitted gauntlets,
 while you play. RSQ Avatar inside is the newest. The guns are 0.99's, cleared by presidentkoopa.
 
-![Every gun in Doomguy's hands, then four in the Slayer's](pictures/both_marines.jpg)
-
-![Doomguy](pictures/doomguy.jpg)
-
 What the last test build changed: the rocket's explosion is cut right down: a white crack, a ball of fire about the size of what it kills, a little smoke. Rockets, plasma and the BFG ball
 light the room. One rocket takes a quarter of the drawing it did; the numbers and what comes next are in [`EFFECTS_COST.md`](forge/docs/EFFECTS_COST.md), and what ten builds taught us is in
 [`LEARNED_IN_HIS_HANDS.md`](forge/docs/LEARNED_IN_HIS_HANDS.md).
 
 Test 9 added: a magazine goes in when it comes near the gun, 8 cm before it gets there and at almost any angle: no pushing it home. Dropped magazines keep their
 ammo and glow by how much is left from the start, with nothing to switch on. The menu's title says which test it is.
-
-![Full, half, one round, empty](pictures/magazine_glow.jpg)
 
 Test 8: the options page is BD22 VR's, 13 lines in place of 31, and *Start With* is gone: you start with the pistol.
 
@@ -160,8 +137,6 @@ Test 6 was for this:
 | The menu read like a manual | Plain words, all in one file |
 
 New: **two pistols**, each with its own trigger, rounds and reload (point one down and pull its trigger).
-
-![A pistol in each hand](pictures/two_pistols.jpg)
 
 Test 5 was for this:
 
