@@ -128,6 +128,27 @@ class VDVR_AvatarHands : RSQAV_WristSource
 	// the finger and the thumb, in his colours (MODELDEF.vdvrav, written by avatar/free/hold.py)
 	// the hand on the ShieldSaw, his too
 	override String HandSkin(PlayerInfo p) { int s = VDVR_At.Suit(p.mo); return s == 4 ? "rsqav_dgh_blue" : s == 3 ? "rsqav_dgh" : s == 2 ? "rsqav_blue" : s == 1 ? "rsqav" : ""; }
+	// HIS OUTFIT ON THIS SET'S HANDS (RSQ Avatar's skins.zs HandNow; 2026-12-24). The boned hands on a gun put it on themselves (VDVR_Hand.Hold); a gun's own hand pictures
+	// have a model slot to themselves (avatar/free/hold.py slots), and the free hand is nothing but a hand
+	const FIT_SLOT = 7;
+	Weapon fitOn[2]; String fitWore[2];
+	override void Dress(PlayerInfo p, String path, String pic)
+	{
+		if (VDVR_At.Suit(p.mo) == 0) { path = ""; pic = ""; }
+		for (int h = 0; h < 2; h++)
+		{
+			class<Inventory> c = h ? "VDVR_HandLeft" : "VDVR_HandRight";
+			let hd = VDVR_Hand(p.mo.FindInventory(c));
+			if (hd) { hd.fitPath = path; hd.fit = pic; }
+			Weapon w = h ? p.OffhandWeapon : p.ReadyWeapon;
+			if (!w || (fitOn[h] == w && fitWore[h] == pic)) continue;
+			bool free = w is "VDVR_FreeHand";
+			if (!free && !(w is "VDVR_Gun")) { fitOn[h] = null; continue; }
+			fitOn[h] = w; fitWore[h] = pic;
+			Name n = 'None'; if (pic != "") n = pic;
+			w.A_ChangeModel('None', 0, "", 'None', free ? 0 : FIT_SLOT, path, n);
+		}
+	}
 	override int SignHand(PlayerInfo p) { return VDVR_At.Suit(p.mo) == 4 ? 18 : 16; }
 	// A hand that holds something for another mod (a paddle, a cue: RSQ Avatar's Hold). Doomguy's own hand has no fingers and is a third the
 	// width of his sleeve; on the guns he wears the first body's gauntlets in his colours, so he wears that body's hand here too, in the same

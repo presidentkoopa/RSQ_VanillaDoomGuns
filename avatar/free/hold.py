@@ -101,6 +101,12 @@ HAND = [
  ("	void Wear(PlayerPawn p)\n", "	bool Clenched() { return clenchAt > 0 && level.maptime + 1 - clenchAt >= 0 && level.maptime + 1 - clenchAt <= 1; }\n	void Wear(PlayerPawn p)\n"),
  ("		int tics = want < RESTS && going < RESTS ? 26 :", "		int tics = want == 4 && Clenched() ? 3 : want < RESTS && going < RESTS ? 26 :"),
  ("looks == LETGO ? 7 : ", "looks == LETGO ? 7 : looks == POINT ? POSES - 1 : looks == PINCH ? 6 : "),
+ # RSQ AVATAR'S OUTFITS (2026-12-24): the avatar's own hand in another picture (vdvr_avatar.zs Dress tells it)
+ ("	Name held; int suitNow;\n", "	Name held; int suitNow;\n	String fit, fitPath, fitNow;                           // RSQ Avatar's outfit for this hand, \"\" none\n"),
+ ("		if (suit != suitNow) { suitNow = suit; Skin(self, suit, self is \"@P@_HandLeft\"); grip = 'None';", "		if (suit != suitNow || !(fit == fitNow)) { suitNow = suit; fitNow = fit; Skin(self, suit, self is \"@P@_HandLeft\", fitPath, fit); grip = 'None';"),
+ ("	static void Skin(Actor a, int suit, bool left)\n", "	static void Skin(Actor a, int suit, bool left, String fPath = \"\", String fPic = \"\")\n"),
+ ("		Name mn = m, pn = pic;\n", "		bool fits = suit && fPic != \"\"; if (fits) pic = fPic;\n		Name mn = m, pn = pic;\n"),
+ (", mn, 0, suit ? \"models/rsqav\" :", ", mn, 0, fits ? fPath : suit ? \"models/rsqav\" :"),
 ]
 MELEE = [
  ("	Vector3 was[2]; int wait[2]; bool had[2]; double apart; int knock;\n",
@@ -160,6 +166,17 @@ def kit(root):
         t = apply(open(at(f)).read(), ed, '@P@', f); open(at(f), 'w').write(t)
     t = open(at('freehand.py')).read(); assert t.count(FREEHAND[0]) == 1; open(at('freehand.py'), 'w').write(t.replace(*FREEHAND))
 
+FIT_SLOT = 7          # (vdvr_avatar.zs Dress has the same number)
+def slots(t, P):
+    """RSQ AVATAR'S OUTFITS: a weapon's picture is swapped by its model slot, and every layer of it shares them. So the avatar's hand on a gun gets a slot of its own, and in
+    the free hand, which is all hand, it is the few things that are no hand that move"""
+    def one(m):
+        free, own = m[1].endswith('_FreeHand'), re.search(r'Skin 0 (?:0 )?"rsqav', m[0]) is not None
+        if re.search(r'(?m)^\s*Model [1-9]', m[0]) or 'Model 0 ' not in m[0] or (own if free else not own) or (free and '_hand.png' in m[0]): return m[0]
+        b = m[0].replace('Model 0 ', 'Model %d ' % FIT_SLOT); b = re.sub(r'SurfaceSkin 0 0 ', 'SurfaceSkin %d 0 ' % FIT_SLOT, b)
+        return re.sub(r'(FrameIndex \w+ \w) 0 ', r'\g<1> %d ' % FIT_SLOT, b)
+    return re.sub(r'(?ms)^Model (%s_\w+)\s*\{.*?^\}' % P, one, t)
+
 def pack(src, out, forge):
     sys.path.insert(0, forge)
     from forge2 import freehand
@@ -189,6 +206,10 @@ def pack(src, out, forge):
     L = T('LANGUAGE.txt').rstrip('\n') + '\n'; key = lambda l: re.sub(r'\W', '', l)
     L += ''.join('RSTIP_VDVR_Menu_%s = "%s";\nRSTIP_VDVR_Menu_%s_D = "On";\nRSTIP_VDVR_Menu_%s_V = "1";\n' % (key(l), t, key(l), key(l)) for l, _, t in ROWS); F['LANGUAGE.txt'] = L.encode()
     F['zscript/vdvr_avatar.zs'] = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bridge/zscript/vdvr_avatar.zs'), 'rb').read()
+    moved = 0
+    for n in [k for k in F if k.upper().startswith('MODELDEF')]:
+        q = slots(T(n), P); moved += q.count('Model %d ' % FIT_SLOT); F[n] = q.encode()
+    print('hands in a slot of their own:', moved)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as o:
         for n in F: o.writestr(n, F[n])
     print(out, len(F), 'files, poses', marks['@POSES@'])
