@@ -86,9 +86,20 @@ class VDVR_AvatarHands : RSQAV_WristSource
 	{
 		let f = VDVR_FreeHand(p.OffhandWeapon);
 		int suit = VDVR_At.Suit(p.mo);
-		if (!f || !suit || f.looks < 0 || f.looks > 1) return 'None', 0;
-		return 'VDXG', f.looks + VDVR_At.SuitFrame(suit);
+		int look = f && (f.looks == VDVR_FreeHand.POINT || f.looks == VDVR_FreeHand.PINCH) ? 1 : f ? f.looks : -1;      // (its two pictures: open, closed)
+		if (!suit || look < 0 || look > 1) return 'None', 0;
+		return 'VDXG', look + VDVR_At.SuitFrame(suit);
 	}
+	// THE FREE HAND FOR RSQ AVATAR'S GESTURES (its gestures.zs, 2026-12-24): empty, up, on no gun and with nothing of one. Not the gloves: those are not the body's hands.
+	VDVR_FreeHand Free(PlayerInfo p, int role)
+	{
+		let f = role == 1 ? VDVR_FreeHand(p.OffhandWeapon) : null;
+		if (!f || !f.up || !VDVR_At.Suit(p.mo) || (p.WeaponState & WF_TWOHANDSTABILIZED)) return null;
+		return f.looks == 0 || f.looks == 1 || f.looks == VDVR_FreeHand.POINT || f.looks == VDVR_FreeHand.PINCH ? f : null;
+	}
+	override bool Bare(PlayerInfo p, int role) { return Free(p, role) != null; }
+	override void Borrow(PlayerInfo p, int role) { let f = Free(p, role); if (f) f.lentAt = level.maptime + 1; }
+	override void Spread(PlayerInfo p, int role) { let f = Free(p, role); if (f) f.spreadAt = level.maptime + 1; }
 	// A hand that holds something for another mod (a paddle, a cue: RSQ Avatar's Hold). Doomguy's own hand has no fingers and is a third the
 	// width of his sleeve; on the guns he wears the first body's gauntlets in his colours, so he wears that body's hand here too, in the same
 	// colours: VDXH, its eight poses in green and then in blue (MODELDEF.vdvrav, written by avatar/dg_hands.py held). The first body shows its own.
