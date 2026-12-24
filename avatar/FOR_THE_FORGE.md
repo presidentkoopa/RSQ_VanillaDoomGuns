@@ -99,3 +99,15 @@ should then also refuse an avatar without `HeldHand`.
 ## 8. When the two lanes need each other
 Through the repos, not through him: this page for what stands, `Avatar/HANDOFF.md` on RSQ_UBQSeries main for what is in flight. If a set needs
 the avatar to ask it something new, write it there; a new question is one more virtual on `RSQAV_WristSource` with a default, so old packs keep working.
+
+## TWO KIT BUGS, FOUND AND FIXED 2026-12-24 (his report 06:56, on 0.99.10). Take these before the next set is stamped
+Source and the reasons: branch `avatar-armlayer-vanilla-not-tested`, `avatar/free/`. `free_hand.py <pack> <out>` patches a finished pack (scripts and two small
+models, no gun is forged). Ran on the rig, not in a headset. The edits fit the `gun.zs` that is IN the 0.99.10 pack; both kit copies in the repos are other versions, so put them in by hand.
+1. **`swap.py`: guns that point down with ammunition in the hand.** Reload with the hands together latches one gun to the other hand until it is full (`Helped`, `BringOne`);
+   change the main gun first and the off-hand gun keeps the latch, so the NEW main gun hangs (`lend`, `hang`) for good. Also: a gun just raised had `wasOff` false, so a trigger still
+   held was a fresh press. Now a gun going down, or finding another gun in the other hand, lets go (`LetAllGo`), and a held trigger must be let go first.
+   Rig, every gun, single and dual, his recipe: 0.99.10 stuck with the Super Shotgun and the Chaingun; patched, 28 of 28 clean, and two runs of 300 random moves clean.
+2. **`VDVR_FreeHand` must not be `+DECOUPLEDANIMATIONS`, nor any weapon in the off hand.** The engine takes a decoupled class's one BaseFrame model for EVERY layer that weapon
+   calls, and only the off-hand weapon can call a layer for the off hand: each piece of Gun Cards' watch card was another whole hand, in that piece's colour. `free_hand.py` makes
+   every pose a sprite frame of the same boned model and lets the engine blend from state to state. (`Ready` needs a sprite with a real picture, or the weapon cannot be picked up.)
+3. The boned hands (`vdvr_bones_*.iqm`) were open at the wrist with a black lid inside: `iqmlid.py`. `VDVR_FistTwin` had no `VD0U` blocks: its gauntlet was not drawn.
