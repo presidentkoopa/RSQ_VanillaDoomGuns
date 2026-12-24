@@ -4,12 +4,15 @@
 //   * a round is a few numbers in a list, not an actor. One loop flies them all, a trace each a tic, and what lands is used again
 //   * its glow is a handful of particles made once, when it is fired: the engine flies them and takes them away by itself
 //   * where it lands the very same shot is fired, from a hand's width off. So its damage, puff, blood, bullet hole, switches and kills are Doom's
+// ENEMY TRUE BULLETS (@p@_foe_bullets): a monster's hitscan flies the same way, in the same list. As RSQ Optimization's Hitscans Become Rounds, after
+// NoMoreHitscans by Agent_Ash and jekyllgrim (MIT):
+// the engine is stopped before it traces, and where the round lands the monster itself fires the very same shot. Step off its line and it misses.
 class @P@_Round
 {
 	Vector3 at, dir;
 	double ang, pit, left, gone, lit;  // which way; how far it may still go, and has been; how far its glow has been made for
 	int dmg, tail; Name kind; class<Actor> puff; int flags;
-	PlayerPawn from;
+	Actor from; bool foe;              // whose it is; a monster's
 }
 // what a landing shot is fired by
 class @P@_Slug : Actor
@@ -28,9 +31,11 @@ extend class @P@_Game
 	Actor slug;
 	Vector3 gunAt; int gunTic; PlayerPawn gunOf; bool gunOk;
 	transient TextureID tracer;
+	const FOE_MOST = 128; int foeAir; // monsters' rounds in the air. Past this many a shot lands at once, as Doom's does
 
 	override bool WorldHitscanPreFired(WorldEvent e)
 	{
+		if (e.Thing && !e.Thing.player) return FoeShot(e);
 		if (!taking || e.Thing != taking || !e.AttackPuffType) return false;
 		let p = taking; bool left = from && from.side;
 		Vector3 eye = p.OverrideAttackPosDir ? (left ? p.OffhandPos : p.AttackPos) : p.pos + (0, 0, p.height * 0.5 - p.floorclip + p.AttackZOffset * p.player.crouchFactor);
@@ -54,8 +59,7 @@ extend class @P@_Game
 		}
 		Vector3 go = end - gunAt;
 		bool barrel = gunOk && go.Length() > CLOSE && (go dot d) > 0;
-		@P@_Round r;
-		if (idle.Size()) { r = idle[idle.Size() - 1]; idle.Pop(); } else r = new("@P@_Round");
+		let r = Fresh();
 		r.at = barrel ? gunAt : eye;
 		if (barrel) { d = go.Unit(); ang = VectorAngle(d.x, d.y); pit = -asin(clamp(d.z, -1, 1)); }
 		r.dir = d; r.ang = ang; r.pit = pit; r.left = e.AttackDistance; r.gone = 0; r.lit = 0;
@@ -65,17 +69,63 @@ extend class @P@_Game
 		air.Push(r);
 		return true;
 	}
+	@P@_Round Fresh()
+	{
+		@P@_Round r;
+		if (idle.Size()) { r = idle[idle.Size() - 1]; idle.Pop(); } else r = new("@P@_Round");
+		r.foe = false;
+		return r;
+	}
+	// a monster is about to shoot: true, and it is a round that flies
+	bool FoeShot(WorldEvent e)
+	{
+		let m = e.Thing;
+		if (@P@_At.F("@p@_foe_bullets", 0) == 0 || !m.bIsMonster || foeAir >= FOE_MOST) return false;
+		if (!e.AttackPuffType || e.Damage <= 0 || e.AttackDistance <= 128) return false;       // a bite, or only a look along the barrel
+		// a shot from a set place is one of these landing, ours or another mod's: let it through
+		if (e.AttackLineFlags & (LAF_ISMELEEATTACK | LAF_NOINTERACT | LAF_ABSPOSITION | LAF_ABSOFFSET)) return false;
+		if (OthersFly()) return false;
+		double ang = e.AttackAngle, pit = e.AttackPitch;         // the monster's own scatter is in these already
+		// where the engine would have started it (P_LineAttack)
+		Vector3 at = m.pos;
+		at.z += (e.AttackLineFlags & LAF_OVERRIDEZ) ? e.AttackZ : m.height * 0.5 - m.floorclip + 8 + e.AttackZ;
+		at.xy += (cos(ang), sin(ang)) * e.AttackOffsetForward + (sin(ang), -cos(ang)) * e.AttackOffsetSide;
+		let r = Fresh();
+		r.at = at; r.dir = Line(ang, pit); r.ang = ang; r.pit = pit; r.left = e.AttackDistance; r.gone = 0; r.lit = 0;
+		r.dmg = e.Damage; r.kind = e.DamageType; r.puff = e.AttackPuffType; r.from = m; r.foe = true;
+		r.flags = e.AttackLineFlags & ~LAF_OVERRIDEZ;
+		r.tail = foeAir < 24 ? 3 : 1;
+		foeAir++;
+		air.Push(r);
+		return true;
+	}
+	// one home for it: a mod of the RSQ series that already flies monsters' shots goes on doing it, and ours stands down
+	bool OthersFly()
+	{
+		Name a = 'RSQGO_Manager', b = 'RSQBL_Handler', c = 'RSQSM_Shots';
+		class<Object> opt = a, bal = b, slow = c;
+		if (opt && @P@_At.F('rsqgo_rounds_hitscans', 0) != 0) return true;
+		bool slows = slow && @P@_At.F('rsqsm_rounds', 0) != 0;
+		if (slows)                                               // RSQ SlowMo does it only while the world is slowed
+		{
+			let s = ServiceIterator.Find("RSQSM_Service").Next();
+			return s && s.GetInt("scale") < 1000;
+		}
+		return bal && @P@_At.F('rsqbl_on', 0) != 0 && @P@_At.F('rsqbl_rounds', 0) != 0;      // (RSQ Ballistics leaves it to SlowMo when that is there)
+	}
 	static Vector3 Line(double ang, double pit) { double c = cos(pit); return (c * cos(ang), c * sin(ang), -sin(pit)); }
 
 	// every round, a tic on
 	void Fly()
 	{
 		if (!air.Size()) return;
-		double go = clamp(@P@_At.F("@p@_bullet_speed", 80), 20, 900);
+		double mine = clamp(@P@_At.F("@p@_bullet_speed", 80), 20, 900), theirs = clamp(@P@_At.F("@p@_foe_speed", 80), 20, 900);
 		int keep = 0, n = air.Size();
 		for (int i = 0; i < n; i++)
 		{
 			let r = air[i];
+			if (r.foe && level.isFrozen()) { air[keep++] = r; continue; }
+			double go = r.foe ? theirs : mine;
 			bool done = !r.from || r.left <= 0;
 			if (!done)
 			{
@@ -89,13 +139,23 @@ extend class @P@_Game
 					r.at += r.dir * step; r.left -= step; r.gone += step; r.lit -= step;
 				}
 			}
-			if (done) { r.from = null; idle.Push(r); }
+			if (done) { if (r.foe) foeAir--; r.from = null; idle.Push(r); }
 			else air[keep++] = r;
 		}
+		for (int i = n; i < air.Size(); i++) air[keep++] = air[i];      // shot while these were landing
 		air.Resize(keep);
 	}
 	void Land(@P@_Round r, double far)
 	{
+		if (r.foe)
+		{
+			// the monster's own shot, from a little way back along the line: far enough that a shield or a fist sees it come, not so far
+			// that it hits who crossed behind it. A monster cannot hit itself, and one that died since still gets its shot in
+			double b = min(r.gone, 64);
+			Vector3 s = r.at - r.dir * b;
+			r.from.LineAttack(r.ang, r.left + b, r.pit, r.dmg, r.kind, r.puff, r.flags | LAF_ABSPOSITION, null, s.z, s.x, s.y);
+			return;
+		}
 		if (!slug)
 		{
 			class<Actor> c = "@P@_Slug";

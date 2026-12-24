@@ -33,6 +33,7 @@ Traced from the game's own sprites, held in your own two hands, reloaded by hand
 - **Shots light the room.** Rockets, plasma and the BFG ball throw their light on the floor as they fly, and the ball lights the walls and licks them with lightning.
 
 - **True Bullets, if you want them.** Your shots fly as real glowing rounds instead of landing at once. Same damage, same spread.
+- **Enemy True Bullets, if you want them.** Zombies, shotgun guys, chaingunners and the spider fire rounds you can see and step away from, for the same damage. Off to start with, and new: not in the 0.99.3 pack.
 - **Everything moves.** Barrels spin, the slide cycles, the saw's chain runs, the BFG's lamps come on as it builds up.
 
 | Gun | In your hands |
@@ -81,6 +82,7 @@ Every word on it is in [`guns/menu.json`](guns/menu.json).
 
 - **Doom 1:** load `doom.wad` instead. There is no super shotgun, as in the game, and the set brings its own reload clicks, because that wad has none.
 - **[RSQ Ballistics](https://github.com/presidentkoopa/RSQ_UBQSeries):** its bullet holes, dust and rubble come from these guns too, True Bullets on or off.
+- **RSQ Optimization:** it already turns enemy hitscans into rounds (its Hitscans Become Rounds). With that on, these guns leave enemy shots to it.
 
 ## Whose hands
 
@@ -190,6 +192,7 @@ $F2PY tests/run_doom.py ../out doom2.wad doom.wad --bullets       # and shoots D
 - **Doom 2** and its guns: id Software. No picture or sound of the game is in this repository.
 - **Reference for the fine details:** MarcelusSK's *Enhanced classic weapons sprites* (ModDB). None of its pictures are in here.
 - **True Bullets:** the idea and its rules are PresidentKoopa's, from BD22 VR Weapons. Written anew here to run light.
+- **Enemy True Bullets:** after [NoMoreHitscans](https://github.com/jekyllgrim/NoMoreHitscans) by Agent_Ash and jekyllgrim (MIT), by way of RSQ Optimization.
 - **Ballistics:** the pictures and most of the sounds come from PresidentKoopa's RS_CombatFX and RS_Ballistics libraries, picked, lined up and evened out by
   `guns/fx_make.py`. The echoes, the hits on wood and half of those on metal were made here. The code is new: RS_Ballistics' own needs his UZDXREMA engine.
 - **Gloved hands:** RS Avatar's FBX hand, posed and painted by Forge². **Forge²:** MIT, see `LICENSE`.

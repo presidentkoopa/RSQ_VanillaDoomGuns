@@ -161,6 +161,12 @@
      "default": 0
     },
     {
+     "id": "foe_bullets",
+     "label": "Enemy True Bullets",
+     "tip": "Enemies fire bullets you can see and dodge. Off, they hit at once. RSQ Optimization does this itself when loaded.",
+     "default": 0
+    },
+    {
      "id": "ballistics",
      "label": "Ballistics",
      "tip": "How shots look and sound.",
@@ -303,6 +309,18 @@
      "slider": [
       20,
       900,
+      10,
+      0
+     ]
+    },
+    {
+     "id": "foe_speed",
+     "label": "Enemy Bullet Speed",
+     "tip": "How fast enemy bullets fly; lower is easier to dodge.",
+     "default": 80,
+     "slider": [
+      20,
+      300,
       10,
       0
      ]
