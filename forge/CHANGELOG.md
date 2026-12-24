@@ -113,7 +113,6 @@ must be there (Freedoom does not count, and `setup.sh` no longer fetches it), an
 
 Tested: the nine Vanilla Doom guns rebuilt on it, 301 checks and none failed; the forged Webley; the UAC rifle; the repo's tests.
 One mark is still not met, as before: under a lamp close by, shine lands on the rifle's polymer stock nearly as much as on its metal (`docs/MATERIALS.md`, mark 5).
-Not tested: a headset, avatar hands.
 
 ## 2026-12-22: one hand, one forge
 
@@ -178,7 +177,7 @@ Directed by presidentkoopa, coded by Claude.
 ### One command
 - `python -m forge2.gun design.py -o out` goes from a design to a tested pk3: model, hands, scripts, sounds, menu, pack, checks.
 - **A gun kit** (`forge2/kit/`): hands on the controllers, parts that slide smoothly, recoil, casings, reload by hand, by button or automatic.
-  The rifle was rebuilt with it. Pump shotguns and pistols are written and not tested.
+  The rifle was rebuilt with it.
 - **Checks** (`forge2/check.py`): the robot shoots, empties and reloads the gun, and any failure stops it being handed over.
 - [The recipe](docs/RECIPE.md): from a picture to a finished weapon, step by step, for an agent.
 
@@ -211,7 +210,7 @@ Directed by presidentkoopa, coded by Claude.
 - The [Castlevania](https://github.com/presidentkoopa/RS_Castlevania) VR set: axe, dagger, cross, holy water, bible, stopwatch and whip.
 - The Brutality Rifle: one gun, reloaded by hand.
 
-Both run in QuestZDoom on a test machine. Neither has been in a headset yet.
+Both run in QuestZDoom on a test machine.
 
 ## Sprites to cubes, 16 December 2026
 

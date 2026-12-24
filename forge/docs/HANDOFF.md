@@ -25,7 +25,7 @@ Forge² builds VR weapons with moving parts and closes hands on them. The code f
 - **The test robot** (`robot.py`): two scripted hands in the real QuestZDoom 17.3 on this machine. They shoot, reload, listen for sounds,
   measure where shots land and take pictures.
 
-Two mods made with it have run in QuestZDoom: the Castlevania VR set and the Brutality rifle. Neither has been in a headset yet.
+Two mods made with it have run in QuestZDoom: the Castlevania VR set and the Brutality rifle.
 
 ## What the owner has said (presidentkoopa)
 

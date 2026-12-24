@@ -1,7 +1,6 @@
 # Attachments
 
-Built 2026-12-22. A gun says where it can take something; an attachment is a small piece of its own; the kit does the rest. In the test robot's game all of this works. **None of it has been
-in a headset yet.**
+Built 2026-12-22. A gun says where it can take something; an attachment is a small piece of its own; the kit does the rest. In the test robot's game all of this works.
 
 ## On a gun
 

@@ -103,7 +103,6 @@ Run them: `$F2PY tests/run_materials.py` (2 minutes) and
 
 ## What is not done, and what is not known
 
-- **Nothing has been seen in a headset.**
 - Hands, gloves and the bracer have no maps. Under a lamp they are lit plainly.
 - Cube weapons (`make.py`) have no maps: only `smooth.py` paints with them.
 - The engine's PBR program was not made to work. It dims metal with no lamp near (it takes the surface's own reflection off the room's
