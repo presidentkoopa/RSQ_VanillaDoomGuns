@@ -14,10 +14,10 @@ Traced from the game's own sprites, held in your own two hands, reloaded by hand
 
 | | |
 |:---:|:---:|
-| ![Shotgun](pictures/shotgun.jpg)<br>**Shotgun** | ![Super shotgun](pictures/super_shotgun.jpg)<br>**Super shotgun** |
-| ![Plasma rifle](pictures/plasma_rifle.jpg)<br>**Plasma rifle** | ![BFG 9000](pictures/bfg.jpg)<br>**BFG 9000** |
-| ![Rocket launcher](pictures/rocket_launcher.jpg)<br>**Rocket launcher** | ![Chaingun](pictures/chaingun.jpg)<br>**Chaingun** |
-| ![Chainsaw](pictures/chainsaw.jpg)<br>**Chainsaw** | ![Pistol](pictures/pistol.jpg)<br>**Pistol** |
+| ![Shotgun](pictures/shotgun.jpg)<br>**Shotgun**<br>![Shotgun: six ammo displays](pictures/ammo/shotgun.jpg) | ![Super shotgun](pictures/super_shotgun.jpg)<br>**Super shotgun**<br>![Super shotgun: six ammo displays](pictures/ammo/super_shotgun.jpg) |
+| ![Plasma rifle](pictures/plasma_rifle.jpg)<br>**Plasma rifle**<br>![Plasma rifle: six ammo displays](pictures/ammo/plasma_rifle.jpg) | ![BFG 9000](pictures/bfg.jpg)<br>**BFG 9000**<br>![BFG 9000: six ammo displays](pictures/ammo/bfg.jpg) |
+| ![Rocket launcher](pictures/rocket_launcher.jpg)<br>**Rocket launcher**<br>![Rocket launcher: six ammo displays](pictures/ammo/rocket_launcher.jpg) | ![Chaingun](pictures/chaingun.jpg)<br>**Chaingun**<br>![Chaingun: six ammo displays](pictures/ammo/chaingun.jpg) |
+| ![Chainsaw](pictures/chainsaw.jpg)<br>**Chainsaw** | ![Pistol](pictures/pistol.jpg)<br>**Pistol**<br>![Pistol: six ammo displays](pictures/ammo/pistol.jpg) |
 
 (Renders of the real models: the pictures are the guns of 0.99.7. The film is a render too. Click a picture to see it full size.)
 
