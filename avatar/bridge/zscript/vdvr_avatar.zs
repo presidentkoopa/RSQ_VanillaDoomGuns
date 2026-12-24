@@ -29,6 +29,7 @@ class VDVR_AvatarHands : RSQAV_WristSource
 		if (mine && mine.lend > 0 && VDVR_At.Suit(p.mo)) { let to = mine.Other(PlayerPawn(p.mo)); if (to) return 1, to.fistAt; }
 		int how; Vector3 w;
 		[how, w] = OnGun(p, role);
+		if (role == 1 && how == 0 && VDVR_At.Suit(p.mo)) { [how, w] = Holding(VDVR_FreeHand(p.OffhandWeapon)); if (how) return how, w; }
 		if (role == 1)
 		{
 			let g = VDVR_Gun(p.ReadyWeapon);
@@ -38,6 +39,25 @@ class VDVR_AvatarHands : RSQAV_WristSource
 			was = w;
 		}
 		return how, w;
+	}
+	// THE FREE HAND WITH SOMETHING IN IT (2026-12-24, the owner: "the hand closes around the shell, ok, but the wrist of the hand detaches and moves outward, as if
+	// the pivot point is in the palm"). It turns about the palm as it closes, 60 degrees on the super shotgun, and its wrist goes 2 to 12 cm; the arm stayed
+	// at the open hand's. Each gun has where that wrist is (fistAt). The arm goes there as the fingers do (VDVR_FreeHand.Wear: 7 tics), round the palm.
+	const HAND_X = -8.21; const HAND_Y = -5.86; const HAND_Z = -2.77;      // the open hand's wrist (RSQAVHND, FreeHand off): the one gauntlet, in every set
+	Vector3 restAt, goAt; int going; VDVR_Gun heldFor;
+	int, Vector3 Holding(VDVR_FreeHand h)
+	{
+		Vector3 open = (HAND_X, HAND_Y, HAND_Z), palm = (-1.5, 0, -4.2);
+		let g = h && h.looks == 2 ? h.gun : null;
+		if (!h || (!g && !heldFor && going <= 0)) { goAt = open; return 0, (0, 0, 0); }
+		if (g != heldFor) { restAt = goAt; heldFor = g; going = VDVR_Hand.REGRIP - 1; }      // (a tic on: the fingers have begun)
+		Vector3 to = g ? g.fistAt : open;
+		if (going > 0) going--;
+		double k = 1.0 - double(going) / VDVR_Hand.REGRIP;
+		Vector3 a = restAt - palm, b = to - palm, c = a + (b - a) * k;
+		double l = c.Length();
+		goAt = l > 0.5 && going > 0 ? palm + c / l * (a.Length() + (b.Length() - a.Length()) * k) : to;
+		return 1, goAt;
 	}
 	int, Vector3 OnGun(PlayerInfo p, int role)
 	{
