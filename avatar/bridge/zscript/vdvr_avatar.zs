@@ -95,10 +95,21 @@ class VDVR_AvatarHands : RSQAV_WristSource
 	{
 		let f = role == 1 ? VDVR_FreeHand(p.OffhandWeapon) : null;
 		if (!f || !f.up || !VDVR_At.Suit(p.mo) || (p.WeaponState & WF_TWOHANDSTABILIZED)) return null;
-		return f.looks == 0 || f.looks == 1 || f.looks == VDVR_FreeHand.POINT || f.looks == VDVR_FreeHand.PINCH ? f : null;
+		return f.looks == 0 || f.looks == 1 || f.looks >= VDVR_FreeHand.NEARBY ? f : null;      // (7 and up: fingers opening, closing, pointing; the hand is empty)
 	}
-	override bool Bare(PlayerInfo p, int role) { return Free(p, role) != null; }
-	override void Borrow(PlayerInfo p, int role) { let f = Free(p, role); if (f) f.lentAt = level.maptime + 1; }
+	// what a holstered gun leaves in the hands: this set's fists, a weapon each. Up, and not hitting anything: as good as an empty hand
+	VDVR_Gun Fist(PlayerInfo p, int role)
+	{
+		let g = VDVR_Gun(role ? p.OffhandWeapon : p.ReadyWeapon);
+		return g && g.bareFist && VDVR_At.Suit(p.mo) && g.low <= 0 && g.kick < 0.05 && !(p.cmd.buttons & g.Fires()) ? g : null;
+	}
+	override bool Bare(PlayerInfo p, int role) { return Free(p, role) != null || Fist(p, role) != null; }
+	override bool Shut(PlayerInfo p, int role) { return Fist(p, role) != null; }
+	override void Borrow(PlayerInfo p, int role)
+	{
+		let f = Free(p, role); if (f) f.lentAt = level.maptime + 1;
+		let g = Fist(p, role); if (g) g.lentAt = level.maptime + 1;
+	}
 	override void Spread(PlayerInfo p, int role) { let f = Free(p, role); if (f) f.spreadAt = level.maptime + 1; }
 	// A hand that holds something for another mod (a paddle, a cue: RSQ Avatar's Hold). Doomguy's own hand has no fingers and is a third the
 	// width of his sleeve; on the guns he wears the first body's gauntlets in his colours, so he wears that body's hand here too, in the same

@@ -12,13 +12,13 @@ WHAT IT PUTS IN
  2. THE STOCK IN THE SHOULDER: a long gun drawn in, looking where you look: half the spread, and less kick, with either grip.
  3. MUZZLE UP BY THE HEAD: the finger comes off the trigger and lies along the gun.
  4. THE FREE HAND'S FINGERS: grip alone points, trigger alone pinches, both close. "Point" is a new pose of the same boned hand: the fist, with the flat hand's first finger.
- 5. What RSQ Avatar asks of the free hand (its gestures.zs): to be put away while the body lays that hand on a wall, and to spread over a full holster.
+ 5. What RSQ Avatar asks of the free hand and of the fists (its gestures.zs): to be put away while the body lays that hand on a wall, and to spread over a full holster.
 Blowing the smoke off the barrel is not here: these guns have had it since their first set (tricks.zs, "a breath to send it off")."""
 import io, os, re, struct, sys, zipfile
 
 GUN = [
  ("	bool racking, pulled, wasOff, wasRel, away, braced,",
-  "	bool cupped, shouldered, upright;                        // how it is held, with no button (HowHeld)\n	bool racking, pulled, wasOff, wasRel, away, braced,"),
+  "	int cupStill; bool cupped, shouldered, upright;                        // how it is held, with no button (HowHeld)\n	bool racking, pulled, wasOff, wasRel, away, braced,"),
  ("	void Tend(PlayerPawn p)\n	{\n",
   """	// HOW IT IS HELD, WITH NO BUTTON (avatar/free/hold.py says where it is from). Never the engine's own steadying: it aims from the gun hand alone
 	const CUP_TAKE = 13.0; const CUP_LEAVE = 18.0;           // cm between the two controllers: BD22 Reloaded's own two numbers
@@ -27,14 +27,16 @@ GUN = [
 	{
 		bool cup = cupped, stock = shouldered;
 		cupped = false; shouldered = false; upright = false;
+		cupStill = (freeGo - mainGo).Length() < 2.5 ? cupStill + 1 : 0;
 		if (bareFist || !@P@_At.Good(p, side)) return;
 		// a pistol: the free hand round the grip. From below or the side: above it is the slide. Not when there is something to load or to rack
 		if (both && Short() && !braced && !trig && !racking && !opened && ghost == 0 && partIn == 'None' && phase == IDLE && cantLeft == 0 && twirl == 0
 			&& (Direct() || works == BREAKS || (magIn && (chamber || rounds == 0))) && @P@_At.Opt(p, "cup", 1))
-			cupped = (Rel(p, 1 - side) - Rel(p, side)).Length() < (cup ? CUP_LEAVE : CUP_TAKE) && (cup || hand.z < 1.5);
+			cupped = (Rel(p, 1 - side) - Rel(p, side)).Length() < (cup ? CUP_LEAVE : CUP_TAKE) && (cup || (hand.z < 1.5 && cupStill > 4));      // (a hand passing by, or rubbing the arm, does not take it)
 		if (cupped && !cup) { @P@_At.Buzz(p, 1 - side, 0.4, 3); @P@_At.Buzz(p, side, 0.2, 2); }
 		// where the gun hand is from the eyes: forward, out to its own side, up. cm
 		Vector3 h = Rel(p, side), at, fw, lf, up;
+		h.z -= (Brow(p) - p.player.viewz) * @P@_At.PS() / max(0.01, @P@_At.CmToMap());      // (Rel is from the game's view height)
 		[at, fw, lf, up] = @P@_At.Axes(p, side);
 		Vector2 f = (cos(p.angle), sin(p.angle));
 		double own = (side == 0) != @P@_At.LeftHanded() ? -1 : 1, ahead = h.xy dot f, aside = (h.xy dot (-f.y, f.x)) * own, more = stock ? 4 : 0;
@@ -43,6 +45,8 @@ GUN = [
 		if (shouldered && !stock) { @P@_At.Buzz(p, side, 0.5, 4); if (braced) @P@_At.Buzz(p, 1 - side, 0.3, 3); }
 		upright = fw.z > 0.8 && h.Length() < 48 && @P@_At.Opt(p, "ready", 1);
 	}
+	// how high his eyes are, in the map: the headset's own height. The game's view height is 15 cm under a man of 1.7 m
+	static double Brow(PlayerPawn p) { Vector3 e = EyeAt(p, 0); return p.player.PlayInVR && p.HmdPosition.y > 0.3 ? e.z : p.player.viewz; }
 	// the free hand's own fingers, when no gun has it: the grip alone points, the trigger alone pinches, both close
 	int Fingers(PlayerPawn p, int look)
 	{
@@ -59,6 +63,22 @@ GUN = [
  ("(w.braced ? w.spreadTwo : w.spreadOne) * w.fSpread;", "(w.braced || w.cupped ? w.spreadTwo : w.spreadOne) * w.fSpread * (w.shouldered ? 0.5 : 1);"),
  ("OptF(p, \"recoil\", 1) * fKick;", "OptF(p, \"recoil\", 1) * fKick * (shouldered ? 0.6 : cupped ? 0.7 : 1);"),
  ("if (w.braced) @P@_At.Buzz", "if (w.braced || w.cupped) @P@_At.Buzz"),
+]
+GUN.append(('\tvoid Layers(PlayerPawn p, int look)\n\t{\n',
+"""	int lentAt;                                              // level.maptime + 1 another mod last drew this fist's hand itself (RSQ Avatar's gestures)
+	void Layers(PlayerPawn p, int look)
+	{
+		if (bareFist && lentAt > 0 && level.maptime + 1 - lentAt >= 0 && level.maptime + 1 - lentAt <= 1)
+		{
+			offLook = look; NoLayers(p);
+			let ps = p.player.FindPSprite(Psp());
+			if (ps) ps.Sprite = GetSpriteIndex("TNT1");
+			return;
+		}
+"""))
+TRICKS = [
+ # the smoke: his lips are under his own eyes, not under the game's view height, 15 cm lower on a man of 1.7 m (rig, 12-24)
+ ("(p.pos.xy, p.player.viewz - 4);", "(p.pos.xy, Brow(p) - 4);"),
 ]
 HAND = [
  ("	const NEARBY = 7; const PALM = 8; const LETGO = 9;\n",
@@ -112,7 +132,7 @@ FREEHAND = ("[(g + '_carry', 0) for g in holds]\n    return",
 
 def kit(root):
     at = lambda f: os.path.join(root, 'forge2', f)
-    for f, ed in (('kit/gun.zs', GUN), ('kit/extras.zs', HAND)):
+    for f, ed in (('kit/gun.zs', GUN), ('kit/extras.zs', HAND), ('kit/tricks.zs', TRICKS)):
         t = apply(open(at(f)).read(), ed, '@P@', f); open(at(f), 'w').write(t)
     t = open(at('freehand.py')).read(); assert t.count(FREEHAND[0]) == 1; open(at('freehand.py'), 'w').write(t.replace(*FREEHAND))
 
@@ -122,6 +142,7 @@ def pack(src, out, forge):
     z = zipfile.ZipFile(src); F = {n: z.read(n) for n in z.namelist() if not n.endswith('/')}; P, p, S = 'VDVR', 'vdvr', 'VD'; T = lambda n: F[n].decode()
     for n in ('models/vdvr/hand_right.iqm', 'models/rsqav/vdvr_bones_right.iqm'): F[n] = point(F[n])
     F['zscript/vdvr_gun.zs'] = apply(T('zscript/vdvr_gun.zs'), GUN, P, 'gun').encode()
+    F['zscript/vdvr_tricks.zs'] = apply(T('zscript/vdvr_tricks.zs'), TRICKS, P, 'tricks').encode()
     e = apply(T('zscript/vdvr_extras.zs'), HAND, P, 'extras')
     marks, made = freehand.write(F.__getitem__, P, p, S, F.__contains__); F.update(made)
     e, n = re.subn(r'const POSES = \d+;', 'const POSES = %s;' % marks['@POSES@'], e); assert n == 1
