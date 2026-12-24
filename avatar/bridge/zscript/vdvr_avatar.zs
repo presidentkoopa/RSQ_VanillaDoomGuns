@@ -111,6 +111,19 @@ class VDVR_AvatarHands : RSQAV_WristSource
 		let g = Fist(p, role); if (g) g.lentAt = level.maptime + 1;
 	}
 	override void Spread(PlayerInfo p, int role) { let f = Free(p, role); if (f) f.spreadAt = level.maptime + 1; }
+	// RSQ MELEE (12-24, his word: baked in with the avatar). What it may punch with: the fists, and the free hand while no gun has anything for it to do
+	override void Clench(PlayerInfo p, int role) { let f = Free(p, role); if (f) f.clenchAt = level.maptime + 1; }
+	override int Punches(PlayerInfo p, int role)
+	{
+		let g = VDVR_Gun(role ? p.OffhandWeapon : p.ReadyWeapon);
+		if (g) return g.bareFist && g.low <= 0 ? 1 : 0;
+		let f = role ? VDVR_FreeHand(p.OffhandWeapon) : null;
+		if (!f) return 0;
+		return f.up && !(p.WeaponState & WF_TWOHANDSTABILIZED) && (f.looks < 2 || f.looks >= VDVR_FreeHand.PALM) ? 2 : -1;
+	}
+	override void Landed(PlayerInfo p, int role, Actor who) { let k = VDVR_FistKind(role ? p.OffhandWeapon : p.ReadyWeapon); if (k) k.Bloody(who); }
+	// the finger and the thumb, in his colours (MODELDEF.vdvrav, written by avatar/free/hold.py)
+	override int SignHand(PlayerInfo p) { return VDVR_At.Suit(p.mo) == 4 ? 18 : 16; }
 	// A hand that holds something for another mod (a paddle, a cue: RSQ Avatar's Hold). Doomguy's own hand has no fingers and is a third the
 	// width of his sleeve; on the guns he wears the first body's gauntlets in his colours, so he wears that body's hand here too, in the same
 	// colours: VDXH, its eight poses in green and then in blue (MODELDEF.vdvrav, written by avatar/dg_hands.py held). The first body shows its own.

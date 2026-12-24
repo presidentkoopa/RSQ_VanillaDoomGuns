@@ -13,6 +13,8 @@ WHAT IT PUTS IN
  3. MUZZLE UP BY THE HEAD: the finger comes off the trigger and lies along the gun.
  4. THE FREE HAND'S FINGERS: grip alone points, trigger alone pinches, both close. "Point" is a new pose of the same boned hand: the fist, with the flat hand's first finger.
  5. What RSQ Avatar asks of the free hand and of the fists (its gestures.zs): to be put away while the body lays that hand on a wall, and to spread over a full holster.
+ 6. RSQ MELEE, where it is baked in beside the avatar (RSQ_UBQSeries Avatar/tools/melee_in.py; his word, 12-24): a swing is Melee's, so the fists' own swing stands down (their
+    trigger punch and the clang stay), its hits still bloody the knuckles, and an empty hand that is swung closes. Two buttons he has in RSQ Controls work here: `brutaltaunt`, `+zoom`.
 Blowing the smoke off the barrel is not here: these guns have had it since their first set (tricks.zs, "a breath to send it off")."""
 import io, os, re, struct, sys, zipfile
 
@@ -89,12 +91,28 @@ TRICKS = [
 HAND = [
  ("	const NEARBY = 7; const PALM = 8; const LETGO = 9;\n",
   "	const NEARBY = 7; const PALM = 8; const LETGO = 9; const POINT = 10; const PINCH = 11;      // 10 the first finger out, 11 thumb and first finger together\n"
+  "	int clenchAt;                                                // and swung, with RSQ Melee there: a fist, and quickly\n"
   "	int lentAt, spreadAt;                                        // level.maptime + 1 another mod last drew this hand itself, or asked for its fingers spread (RSQ Avatar's gestures)\n"),
  ("		if (looks >= 3 && looks < NEARBY) return -1;\n",
   "		if (looks >= 3 && looks < NEARBY) return -1;\n"
   "		if (lentAt > 0 && level.maptime + 1 - lentAt >= 0 && level.maptime + 1 - lentAt <= 1 && looks != 2) return -1;\n"
-  "		if (spreadAt > 0 && level.maptime + 1 - spreadAt >= 0 && level.maptime + 1 - spreadAt <= 1 && looks == 0) return 5;\n"),
+  "		if (spreadAt > 0 && level.maptime + 1 - spreadAt >= 0 && level.maptime + 1 - spreadAt <= 1 && looks == 0) return 5;\n"
+  "		if (Clenched() && (looks == 0 || looks >= PALM)) return 4;\n"),
+ ("	void Wear(PlayerPawn p)\n", "	bool Clenched() { return clenchAt > 0 && level.maptime + 1 - clenchAt >= 0 && level.maptime + 1 - clenchAt <= 1; }\n	void Wear(PlayerPawn p)\n"),
+ ("		int tics = want < RESTS && going < RESTS ? 26 :", "		int tics = want == 4 && Clenched() ? 3 : want < RESTS && going < RESTS ? 26 :"),
  ("looks == LETGO ? 7 : ", "looks == LETGO ? 7 : looks == POINT ? POSES - 1 : looks == PINCH ? 6 : "),
+]
+MELEE = [
+ ("	Vector3 was[2]; int wait[2]; bool had[2]; double apart; int knock;\n",
+  "	Vector3 was[2]; int wait[2]; bool had[2]; double apart; int knock;\n"
+  "	// RSQ MELEE PUNCHES WITH THESE FISTS when it is in the pack with RSQ Avatar, who tells it what they are: a swing is one blow then, and it is Melee's (12-24)\n"
+  "	transient bool asks; transient CVar mlOn; transient Service mlHand;\n"
+  "	bool Theirs()\n"
+  "	{\n"
+  "		if (!asks) { asks = true; mlOn = CVar.FindCVar('rsqml_on'); mlHand = ServiceIterator.Find('RSQAV_RSQ_BareHands').Next(); }\n"
+  "		return mlOn && mlOn.GetBool() && mlHand && mlHand.GetInt(\"hand\", \"\", 0, 0, self) > 0;\n"
+  "	}\n"),
+ ("			if (h == 1 && !side && iron) continue;\n", "			if ((h == 1 && !side && iron) || Theirs()) continue;\n"),
 ]
 CVARS = [('cup', 'the free hand takes a pistol\'s grip when it comes to it: no button'), ('shoulder', 'a long gun drawn in to the shoulder is steadier'),
          ('ready', 'muzzle up by your head: the finger is off the trigger'), ('fingers', 'the free hand points, pinches and closes')]
@@ -138,7 +156,7 @@ FREEHAND = ("[(g + '_carry', 0) for g in holds]\n    return",
 
 def kit(root):
     at = lambda f: os.path.join(root, 'forge2', f)
-    for f, ed in (('kit/gun.zs', GUN), ('kit/extras.zs', HAND), ('kit/tricks.zs', TRICKS)):
+    for f, ed in (('kit/gun.zs', GUN), ('kit/extras.zs', HAND), ('kit/tricks.zs', TRICKS), ('kit/melee.zs', MELEE)):
         t = apply(open(at(f)).read(), ed, '@P@', f); open(at(f), 'w').write(t)
     t = open(at('freehand.py')).read(); assert t.count(FREEHAND[0]) == 1; open(at('freehand.py'), 'w').write(t.replace(*FREEHAND))
 
@@ -149,6 +167,16 @@ def pack(src, out, forge):
     for n in ('models/vdvr/hand_right.iqm', 'models/rsqav/vdvr_bones_right.iqm'): F[n] = point(F[n])
     F['zscript/vdvr_gun.zs'] = apply(T('zscript/vdvr_gun.zs'), GUN, P, 'gun').encode()
     F['zscript/vdvr_tricks.zs'] = apply(T('zscript/vdvr_tricks.zs'), TRICKS, P, 'tricks').encode()
+    F['zscript/vdvr_melee.zs'] = apply(T('zscript/vdvr_melee.zs'), MELEE, P, 'melee').encode()
+    # the buttons RSQ Controls has for Brutal Doom's two: +zoom is the kick by itself (RSQ Avatar's kick.zs)
+    F['KEYCONF.vdvr'] = b'alias brutaltaunt "netevent rsqav_taunt"\n'
+    # the two hand signs in Doomguy's colours: frames Q R in green, S T in blue (RSQ Avatar tools/signs.py made the poses, 8 and 9 of the hand)
+    m = T('MODELDEF.vdvrav')
+    for a, (b, c) in (('H', 'QR'), ('P', 'ST')):
+        l = '	FrameIndex VDXH %s 0 7\n' % a; assert m.count(l) == 2, (a, m.count(l))
+        m = m.replace(l, l + '	FrameIndex VDXH %s 0 8\n	FrameIndex VDXH %s 0 9\n' % (b, c))
+    F['MODELDEF.vdvrav'] = m.encode()
+    for c in 'QRST': F['sprites/VDXH%s0.png' % c] = F['sprites/VDXHA0.png']
     e = apply(T('zscript/vdvr_extras.zs'), HAND, P, 'extras')
     marks, made = freehand.write(F.__getitem__, P, p, S, F.__contains__); F.update(made)
     e, n = re.subn(r'const POSES = \d+;', 'const POSES = %s;' % marks['@POSES@'], e); assert n == 1
