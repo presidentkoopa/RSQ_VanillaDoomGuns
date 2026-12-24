@@ -111,3 +111,6 @@ models, no gun is forged). Ran on the rig, not in a headset. **All three are in 
    calls, and only the off-hand weapon can call a layer for the off hand: each piece of Gun Cards' watch card was another whole hand, in that piece's colour. `free_hand.py` makes
    every pose a sprite frame of the same boned model and lets the engine blend from state to state. (`Ready` needs a sprite with a real picture, or the weapon cannot be picked up.)
 3. The boned hands (`vdvr_bones_*.iqm`) were open at the wrist with a black lid inside: `iqmlid.py`. `VDVR_FistTwin` had no `VD0U` blocks: its gauntlet was not drawn.
+4. **The free hand's wrist moves when it takes something** (his word, 2026-12-24 07:57, the super shotgun: "the wrist of the hand detaches and moves outward, as if the pivot point is in the palm").
+   The held pose is turned about the palm, so its wrist goes 2 to 12 cm; each gun's `fistAt` says where. The bridge follows it (`avatar/bridge`, `Holding`, on the not-tested branch): a set's bridge must.
+5. **Boned hands only bend on the rig with `nestedmap.c` built AS the rig's `libGLESv3.so`** (`robot.py` does it). `LD_PRELOAD` of it does nothing, says nothing, and every hand stands in its stiff first pose.
