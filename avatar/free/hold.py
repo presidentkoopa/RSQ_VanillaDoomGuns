@@ -76,6 +76,12 @@ GUN.append(('\tvoid Layers(PlayerPawn p, int look)\n\t{\n',
 			return;
 		}
 """))
+GUN.append(('\taction void A_GunReady()\n\t{\n',
+"""	action void A_GunReady()
+	{
+		// A SWITCH THAT WAS CALLED OFF HALF WAY: the engine puts the gun straight back to ready, and it hung out of sight for good (rig, 12-24: grabbing with both hands)
+		if (invoker.low > 0) { invoker.going = false; invoker.lowWas = invoker.low; invoker.low = max(0, invoker.low - 0.19); }
+"""))
 TRICKS = [
  # the smoke: his lips are under his own eyes, not under the game's view height, 15 cm lower on a man of 1.7 m (rig, 12-24)
  ("(p.pos.xy, p.player.viewz - 4);", "(p.pos.xy, Brow(p) - 4);"),
