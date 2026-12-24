@@ -721,6 +721,7 @@ def settings(s):
         ('Ballistics', 'ballistics', 'int', 2, 'Fx', 'How big a shot is. Max: big gun sounds, fire, smoke, sparks and echoes, and walls that break up like what they are made of. Low: a little of each. None: as Doom had it.', s.effects),
         ('Bullet Spread', 'spread', 'int', 0, 'Spr', 'Steady: single bullets go where you point, and a second hand on the gun steadies them more. Doom: they scatter as they did in 1993. Shotguns always spread as in Doom.', [g for g in s.guns if g.scatter[0] and g.pellets == 1]),
         ('True Bullets', 'bullets', 'bool', 0, 'OnOff', 'Your shots fly as real bullets with glowing tails, and hit what they meet. Damage and spread stay the same. Off: they land the instant you fire, as in Doom.', [g for g in s.guns if g.flash and not g.missile]),
+        ('Enemy True Bullets', 'foe_bullets', 'server bool', 0, 'OnOff', 'Zombies, chaingunners and the spider fire bullets you can see and step away from, with the same damage. Off: they hit the instant they fire, as in Doom. RSQ Optimization does this itself when it is loaded.', bool(s.guns)),
         ('Recoil', 'recoil', 'float', 1.0, (0, 2, .1, 1), 'How hard a gun kicks up in your hand when it fires. 0 is not at all.', bool(s.guns)),
         ('Instant Switch', 'switch', 'bool', 0, 'OnOff', 'Guns change at once, with no raising or lowering.', bool(s.guns)),
         ('Weapons',),
@@ -734,6 +735,7 @@ def settings(s):
         ('Point Down Angle', 'down', 'float', 60, (40, 85, 1, 0), 'How far down a gun must point for its trigger to reload it instead of fire, in degrees.', loads),
         ('Bullets',),
         ('True Bullet Speed', 'bullet_speed', 'server float', 80, (20, 900, 10, 0), 'How fast your bullets fly. 80 is the standard; higher reaches far targets sooner.', [g for g in s.guns if g.flash and not g.missile]),
+        ('Enemy Bullet Speed', 'foe_speed', 'server float', 80, (20, 300, 10, 0), 'How fast enemy bullets fly. Lower is easier to dodge.', bool(s.guns)),
         ('Casings',),
         ('Casing Size', 'casing_size', 'float', 1.0, (.5, 2.5, .1, 1), 'The size of the empty cases. 1 is their real size.', [g for g in s.guns if g.port]),
         ('Debug',),
@@ -763,7 +765,7 @@ def settings(s):
                     how = 'M' + ''.join(w.capitalize() for w in var.split('_'))
                     VALUES[how] = tuple((c['v'], c['label']) for c in r['choices'])
                 first = r['default']
-                to.append((r['label'].replace('"', "'"), var, kind, int(first) if kind in ('bool', 'int') else float(first), how, r['tip'].replace('"', "'"), on, bool(r.get('hide'))))
+                to.append((r['label'].replace('"', "'"), var, kind, int(first) if kind.split()[-1] in ('bool', 'int') else float(first), how, r['tip'].replace('"', "'"), on, bool(r.get('hide'))))
         MAIN = [(*r, True) for r in known.values()] + MAIN           # one he left out is still a setting, only not on the page
 
     def page(name, rows):
@@ -776,12 +778,12 @@ def settings(s):
             if not on:
                 continue
             if hide and hide[0]:
-                cv.append('%s %s_%s = %s;' % (kind if ' ' in kind else 'user ' + kind, p, var, ('true' if first else 'false') if kind == 'bool' else first))
+                cv.append('%s %s_%s = %s;' % (kind if ' ' in kind else 'user ' + kind, p, var, ('true' if first else 'false') if kind.split()[-1] == 'bool' else first))
                 continue
             if head:
                 out += ['\tStaticText " "'] * bool(out) + ['\tStaticText "%s", 1' % head]
                 head = None
-            cv.append('%s %s_%s = %s;' % (kind if ' ' in kind else 'user ' + kind, p, var, ('true' if first else 'false') if kind == 'bool' else first))
+            cv.append('%s %s_%s = %s;' % (kind if ' ' in kind else 'user ' + kind, p, var, ('true' if first else 'false') if kind.split()[-1] == 'bool' else first))
             if isinstance(how, tuple):
                 out.append('\tSlider "%s", "%s_%s", %g, %g, %g, %d' % (label, p, var, *how))
                 shown = '%.*f' % (how[3], first)

@@ -65,7 +65,7 @@ The second one needs `VPLUS` set to an unpacked [Vanilla+](https://github.com/pr
 | `docs/` | [how it works](docs/HOW_IT_WORKS.md) and [where it stands](docs/HANDOFF.md) |
 | `cubekit/` | [the older cube tool and Blender add-on](cubekit/README.md) this grew out of |
 
-What changed since the start is in the [changelog](CHANGELOG.md). Nothing here has been in the headset yet.
+What changed since the start is in the [changelog](CHANGELOG.md).
 
 ## Credits
 

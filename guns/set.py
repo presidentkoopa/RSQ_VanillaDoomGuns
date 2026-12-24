@@ -38,4 +38,5 @@ SET = Set(
 game is in this file, and it plays the game's own sounds from your doom2.wad.
 The effects (Ballistics): pictures and most of the sounds from PresidentKoopa's RS_CombatFX and RS_Ballistics libraries, chosen, put in register and
 evened out by fx_make.py; the echoes, and the hits on wood and some of those on metal, were made here.
-Fine details were read off MarcelusSK's "Enhanced classic weapons sprites" (ModDB). None of its pictures are in here.''')
+Fine details were read off MarcelusSK's "Enhanced classic weapons sprites" (ModDB). None of its pictures are in here.
+Enemy True Bullets: after NoMoreHitscans by Agent_Ash and jekyllgrim (MIT), by way of RSQ Optimization. Written anew here.''')
