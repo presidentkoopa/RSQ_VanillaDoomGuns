@@ -12,12 +12,51 @@ Traced from the game's own sprites, held in your own two hands, reloaded by hand
 
 ## The guns, up close
 
-| | |
-|:---:|:---:|
-| ![Shotgun](pictures/shotgun.jpg)<br>**Shotgun**<br>![Shotgun: six ammo displays](pictures/ammo/shotgun.jpg) | ![Super shotgun](pictures/super_shotgun.jpg)<br>**Super shotgun**<br>![Super shotgun: six ammo displays](pictures/ammo/super_shotgun.jpg) |
-| ![Plasma rifle](pictures/plasma_rifle.jpg)<br>**Plasma rifle**<br>![Plasma rifle: six ammo displays](pictures/ammo/plasma_rifle.jpg) | ![BFG 9000](pictures/bfg.jpg)<br>**BFG 9000**<br>![BFG 9000: six ammo displays](pictures/ammo/bfg.jpg) |
-| ![Rocket launcher](pictures/rocket_launcher.jpg)<br>**Rocket launcher**<br>![Rocket launcher: six ammo displays](pictures/ammo/rocket_launcher.jpg) | ![Chaingun](pictures/chaingun.jpg)<br>**Chaingun**<br>![Chaingun: six ammo displays](pictures/ammo/chaingun.jpg) |
-| ![Chainsaw](pictures/chainsaw.jpg)<br>**Chainsaw** | ![Pistol](pictures/pistol.jpg)<br>**Pistol**<br>![Pistol: six ammo displays](pictures/ammo/pistol.jpg) |
+### Chainsaw
+
+![Chainsaw](pictures/chainsaw.jpg)
+
+### Pistol
+
+![Pistol](pictures/pistol.jpg)
+
+![Pistol: the seven ammo displays](pictures/ammo/pistol.jpg)
+
+### Shotgun
+
+![Shotgun](pictures/shotgun.jpg)
+
+![Shotgun: the seven ammo displays](pictures/ammo/shotgun.jpg)
+
+### Super shotgun
+
+![Super shotgun](pictures/super_shotgun.jpg)
+
+![Super shotgun: the seven ammo displays](pictures/ammo/super_shotgun.jpg)
+
+### Chaingun
+
+![Chaingun](pictures/chaingun.jpg)
+
+![Chaingun: the seven ammo displays](pictures/ammo/chaingun.jpg)
+
+### Rocket launcher
+
+![Rocket launcher](pictures/rocket_launcher.jpg)
+
+![Rocket launcher: the seven ammo displays](pictures/ammo/rocket_launcher.jpg)
+
+### Plasma rifle
+
+![Plasma rifle](pictures/plasma_rifle.jpg)
+
+![Plasma rifle: the seven ammo displays](pictures/ammo/plasma_rifle.jpg)
+
+### BFG 9000
+
+![BFG 9000](pictures/bfg.jpg)
+
+![BFG 9000: the seven ammo displays](pictures/ammo/bfg.jpg)
 
 (Renders of the real models: the pictures are the guns of 0.99.7. The film is a render too. Click a picture to see it full size.)
 
