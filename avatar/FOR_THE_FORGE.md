@@ -102,7 +102,7 @@ the avatar to ask it something new, write it there; a new question is one more v
 
 ## TWO KIT BUGS, FOUND AND FIXED 2026-12-24 (his report 06:56, on 0.99.10). Take these before the next set is stamped
 Source and the reasons: branch `avatar-armlayer-vanilla-not-tested`, `avatar/free/`. `free_hand.py <pack> <out>` patches a finished pack (scripts and two small
-models, no gun is forged). Ran on the rig, not in a headset. **Number 1 is in RS_Forge2's kit and skill since 07:55 the same day; 2 and 3 are not yet.** The kit copy in this repo is older: use RS_Forge2's.
+models, no gun is forged). Ran on the rig, not in a headset. **All three are in RS_Forge2 since 08:20 the same day (its CHANGELOG).** Its `forge2.patch` would take Enemy True Bullets out of a Vanilla pack: bb1908d is not in its kit. The kit copy in this repo is older: use RS_Forge2's.
 1. **`swap.py`: guns that point down with ammunition in the hand.** Reload with the hands together latches one gun to the other hand until it is full (`Helped`, `BringOne`);
    change the main gun first and the off-hand gun keeps the latch, so the NEW main gun hangs (`lend`, `hang`) for good. Also: a gun just raised had `wasOff` false, so a trigger still
    held was a fresh press. Now a gun going down, or finding another gun in the other hand, lets go (`LetAllGo`), and a held trigger must be let go first.
