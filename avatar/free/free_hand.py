@@ -127,7 +127,7 @@ def fist_twin(md):
     """THE OTHER HAND'S FIST had no gauntlet: its blades hung in the air beside the sleeve. The first one's blocks, under its name."""
     out = []
     for m in re.finditer(r'Model VDVR_Fist\s*\{(.*?)\n\}', md, re.S):
-        if 'FrameIndex VD0U ' in m.group(1): out.append('Model VDVR_FistTwin\n{%s\n}\n' % m.group(1))
+        if 'FrameIndex VD0U ' in m.group(1): out.append('Model VDVR_FistTwin\n{%s\n}\n' % m.group(1).replace('_main_l.md3', '_MAIN.md3').replace('_main.md3', '_main_l.md3').replace('_MAIN.md3', '_main.md3'))      # (faces turned: the engine mirrors the off hand)
     return out
 def new_files(z):
     md = z.read('MODELDEF.txt').decode(); av = z.read('MODELDEF.vdvrav').decode(); hand = z.read('models/rsqav/vdvr_bones_right.iqm'); L = poses(hand); assert poses(z.read('models/vdvr/hand_right.iqm')) == L
