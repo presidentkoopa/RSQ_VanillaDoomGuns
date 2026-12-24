@@ -119,10 +119,15 @@ class VDVR_AvatarHands : RSQAV_WristSource
 		if (g) return g.bareFist && g.low <= 0 ? 1 : 0;
 		let f = role ? VDVR_FreeHand(p.OffhandWeapon) : null;
 		if (!f) return 0;
+		// near the gun it is the gun's: loading, racking, steadying (2026-12-24: with a monster close, Melee's headlock took the grip a reload needed)
+		let m = VDVR_Gun(p.ReadyWeapon);
+		if (m && !m.bareFist && (p.mo.AttackPos - p.mo.OffhandPos).Length() < 45.0 * VDVR_At.CmToMap()) return -1;
 		return f.up && !(p.WeaponState & WF_TWOHANDSTABILIZED) && (f.looks < 2 || f.looks >= VDVR_FreeHand.PALM) ? 2 : -1;
 	}
 	override void Landed(PlayerInfo p, int role, Actor who) { let k = VDVR_FistKind(role ? p.OffhandWeapon : p.ReadyWeapon); if (k) k.Bloody(who); }
 	// the finger and the thumb, in his colours (MODELDEF.vdvrav, written by avatar/free/hold.py)
+	// the hand on the ShieldSaw, his too
+	override String HandSkin(PlayerInfo p) { int s = VDVR_At.Suit(p.mo); return s == 4 ? "rsqav_dgh_blue" : s == 3 ? "rsqav_dgh" : s == 2 ? "rsqav_blue" : s == 1 ? "rsqav" : ""; }
 	override int SignHand(PlayerInfo p) { return VDVR_At.Suit(p.mo) == 4 ? 18 : 16; }
 	// A hand that holds something for another mod (a paddle, a cue: RSQ Avatar's Hold). Doomguy's own hand has no fingers and is a third the
 	// width of his sleeve; on the guns he wears the first body's gauntlets in his colours, so he wears that body's hand here too, in the same
