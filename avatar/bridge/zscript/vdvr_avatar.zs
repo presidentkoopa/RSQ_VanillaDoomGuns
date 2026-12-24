@@ -125,11 +125,11 @@ class VDVR_AvatarHands : RSQAV_WristSource
 		return f.up && !(p.WeaponState & WF_TWOHANDSTABILIZED) && (f.looks < 2 || f.looks >= VDVR_FreeHand.PALM) ? 2 : -1;
 	}
 	override void Landed(PlayerInfo p, int role, Actor who) { let k = VDVR_FistKind(role ? p.OffhandWeapon : p.ReadyWeapon); if (k) k.Bloody(who); }
-	// the finger and the thumb, in his colours (MODELDEF.vdvrav, written by avatar/free/hold.py)
+	// the finger and the thumb, in his colours (MODELDEF.vdvrav, written by avatar/hold.py)
 	// the hand on the ShieldSaw, his too
 	override String HandSkin(PlayerInfo p) { int s = VDVR_At.Suit(p.mo); return s == 4 ? "rsqav_dgh_blue" : s == 3 ? "rsqav_dgh" : s == 2 ? "rsqav_blue" : s == 1 ? "rsqav" : ""; }
 	// HIS OUTFIT ON THIS SET'S HANDS (RSQ Avatar's skins.zs HandNow; 2026-12-24). The boned hands on a gun put it on themselves (VDVR_Hand.Hold); a gun's own hand pictures
-	// have a model slot to themselves (avatar/free/hold.py slots), and the free hand is nothing but a hand
+	// have a model slot to themselves (avatar/hold.py slots), and the free hand is nothing but a hand
 	const FIT_SLOT = 7;
 	Weapon fitOn[2]; String fitWore[2];
 	override void Dress(PlayerInfo p, String path, String pic)
@@ -160,3 +160,6 @@ class VDVR_AvatarHands : RSQAV_WristSource
 		return 'VDXH', suit == 4 ? 8 : 0;
 	}
 }
+
+// (the picture of the hand that holds, named here so the engine knows it before it reads MODELDEF: a set with other letters than the Vanilla one's has no VDXH of its own)
+class VDVR_AvatarHeld : Actor { States { Spawn: TNT1 A -1; Stop; Names: VDXH ABCDEFGHIJKLMNOPQRST 0; Stop; } }

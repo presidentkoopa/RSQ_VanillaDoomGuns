@@ -1,8 +1,8 @@
 """HOW A GUN IS HELD, WITH NO BUTTON (2026-12-24, his words: "bd22 reloaded has a great two handed pistol grip which works by gesnture and controller location, look into
 that"; and the list he said yes to). No gun is built: this patches a pack, or RS Forge's kit.
 
-  python3 avatar/free/hold.py <pack.pk3> <out.pk3> <RS_Forge2>                   the guns and the bridge. The avatar's own files: its tools/into_pack.py, after this
-  python3 avatar/free/hold.py --kit <RS_Forge2>                                            the same edits in the kit, for every set made after this
+  guns/with_avatar.py                                                     does it to every pack it makes (hold(), below). A pack or a kit that has some of it gets the rest
+  python3 avatar/hold.py --kit <RS_Forge2>                                the same edits in the kit, for every set made after this
 
 WHAT IT PUTS IN
  1. THE PISTOL GRIP, from BD22 Reloaded (rsq_bd_vr_reloaded src/zscript/rsq/hands.zs 404-417, SteadyGap in rsvr/vrhand.zs). THE SAME: a short gun only; a free hand within 13 cm of
@@ -16,13 +16,13 @@ WHAT IT PUTS IN
  6. RSQ MELEE, where it is baked in beside the avatar (RSQ_UBQSeries Avatar/tools/melee_in.py; his word, 12-24): a swing is Melee's, so the fists' own swing stands down (their
     trigger punch and the clang stay), its hits still bloody the knuckles, and an empty hand that is swung closes. Two buttons he has in RSQ Controls work here: `brutaltaunt`, `+zoom`.
 Blowing the smoke off the barrel is not here: these guns have had it since their first set (tricks.zs, "a breath to send it off")."""
-import io, os, re, struct, sys, zipfile
+import os, re, struct, sys
 
 GUN = [
  ("	bool racking, pulled, wasOff, wasRel, away, braced,",
   "	int cupStill; bool cupped, shouldered, upright;                        // how it is held, with no button (HowHeld)\n	bool racking, pulled, wasOff, wasRel, away, braced,"),
  ("	void Tend(PlayerPawn p)\n	{\n",
-  """	// HOW IT IS HELD, WITH NO BUTTON (avatar/free/hold.py says where it is from). Never the engine's own steadying: it aims from the gun hand alone
+  """	// HOW IT IS HELD, WITH NO BUTTON (avatar/hold.py says where it is from). Never the engine's own steadying: it aims from the gun hand alone
 	const CUP_TAKE = 13.0; const CUP_LEAVE = 18.0;           // cm between the two controllers: BD22 Reloaded's own two numbers
 	bool Short() { return hasOff && !bareFist && muzzleAt.x < 30; }
 	void HowHeld(PlayerPawn p, bool both, bool trig, Vector3 hand)
@@ -130,6 +130,7 @@ ROWS = [('Two-Hand Pistol Grip', 'cup', 'Bring your empty hand to a pistol from 
 def apply(t, edits, P, name):
     for a, b in edits:
         a, b = a.replace('@P@', P), b.replace('@P@', P)
+        if b in t: continue                                      # (it is there already: a kit or a pack from after 2026-12-24)
         assert t.count(a) == 1, (name, t.count(a), a[:80])
         t = t.replace(a, b)
     return t
@@ -164,7 +165,9 @@ def kit(root):
     at = lambda f: os.path.join(root, 'forge2', f)
     for f, ed in (('kit/gun.zs', GUN), ('kit/extras.zs', HAND), ('kit/tricks.zs', TRICKS), ('kit/melee.zs', MELEE)):
         t = apply(open(at(f)).read(), ed, '@P@', f); open(at(f), 'w').write(t)
-    t = open(at('freehand.py')).read(); assert t.count(FREEHAND[0]) == 1; open(at('freehand.py'), 'w').write(t.replace(*FREEHAND))
+    t = open(at('freehand.py')).read()
+    if FREEHAND[1] in t: return
+    assert t.count(FREEHAND[0]) == 1; open(at('freehand.py'), 'w').write(t.replace(*FREEHAND))
 
 FIT_SLOT = 7          # (vdvr_avatar.zs Dress has the same number)
 def slots(t, P):
@@ -177,43 +180,41 @@ def slots(t, P):
         return re.sub(r'(FrameIndex \w+ \w) 0 ', r'\g<1> %d ' % FIT_SLOT, b)
     return re.sub(r'(?ms)^Model (%s_\w+)\s*\{.*?^\}' % P, one, t)
 
-def pack(src, out, forge):
+def hold(F, forge):
+    """the whole of it on a pack that is dressed (dress.py) and has RSQ Avatar with Melee and ShieldSaw in it. F: {name: bytes}, changed in place. `forge`: RS Forge, for its freehand.py"""
     sys.path.insert(0, forge)
     from forge2 import freehand
-    z = zipfile.ZipFile(src); F = {n: z.read(n) for n in z.namelist() if not n.endswith('/')}; P, p, S = 'VDVR', 'vdvr', 'VD'; T = lambda n: F[n].decode()
+    P, p, S = 'VDVR', 'vdvr', 'VDXG'[:-2]; T = lambda n: F[n].decode()
     for n in ('models/vdvr/hand_right.iqm', 'models/rsqav/vdvr_bones_right.iqm'): F[n] = point(F[n])
-    F['zscript/vdvr_gun.zs'] = apply(T('zscript/vdvr_gun.zs'), GUN, P, 'gun').encode()
-    F['zscript/vdvr_tricks.zs'] = apply(T('zscript/vdvr_tricks.zs'), TRICKS, P, 'tricks').encode()
-    F['zscript/vdvr_melee.zs'] = apply(T('zscript/vdvr_melee.zs'), MELEE, P, 'melee').encode()
+    for f, ed in (('gun', GUN), ('tricks', TRICKS), ('melee', MELEE), ('extras', HAND)): F['zscript/vdvr_%s.zs' % f] = apply(T('zscript/vdvr_%s.zs' % f), ed, P, f).encode()
     # the buttons RSQ Controls has for Brutal Doom's two: +zoom is the kick by itself (RSQ Avatar's kick.zs)
     F['KEYCONF.vdvr'] = b'alias brutaltaunt "netevent rsqav_taunt"\n'
     # the two hand signs in Doomguy's colours: frames Q R in green, S T in blue (RSQ Avatar tools/signs.py made the poses, 8 and 9 of the hand)
     m = T('MODELDEF.vdvrav')
     for a, (b, c) in (('H', 'QR'), ('P', 'ST')):
         l = '	FrameIndex VDXH %s 0 7\n' % a; assert m.count(l) == 2, (a, m.count(l))
-        m = m.replace(l, l + '	FrameIndex VDXH %s 0 8\n	FrameIndex VDXH %s 0 9\n' % (b, c))
+        if 'FrameIndex VDXH %s 0 8' % b not in m: m = m.replace(l, l + '	FrameIndex VDXH %s 0 8\n	FrameIndex VDXH %s 0 9\n' % (b, c))
     F['MODELDEF.vdvrav'] = m.encode()
     for c in 'QRST': F['sprites/VDXH%s0.png' % c] = F['sprites/VDXHA0.png']
-    e = apply(T('zscript/vdvr_extras.zs'), HAND, P, 'extras')
-    marks, made = freehand.write(F.__getitem__, P, p, S, F.__contains__); F.update(made)
+    marks, made = freehand.write(F.__getitem__, P, p, S, F.__contains__); F.update(made); e = T('zscript/vdvr_extras.zs')
     e, n = re.subn(r'const POSES = \d+;', 'const POSES = %s;' % marks['@POSES@'], e); assert n == 1
     e, n = re.subn(r'(	Poses:[^\n]*\n)(?:\t\t\w{4} \w \d+ A_HandReady\(\);[^\n]*\n)+', lambda m: m[1] + marks['@STATES@'] + '\n', e); assert n == 1
     assert 'const CARRY = %s;' % marks['@CARRY@'] in e
     F['zscript/vdvr_extras.zs'] = e.encode()
-    F['CVARINFO.txt'] = (T('CVARINFO.txt').rstrip('\n') + '\n' + ''.join('user bool vdvr_%s = true;\n' % c for c, _ in CVARS)).encode()
-    m = T('MENUDEF.txt'); a = '	Option "Instant Switch", "vdvr_switch", "OnOff"\n'; assert m.count(a) == 1
-    F['MENUDEF.txt'] = m.replace(a, a + ''.join('	Option "%s", "vdvr_%s", "OnOff"\n' % (l, c) for l, c, _ in ROWS)).encode()
-    L = T('LANGUAGE.txt').rstrip('\n') + '\n'; key = lambda l: re.sub(r'\W', '', l)
-    L += ''.join('RSTIP_VDVR_Menu_%s = "%s";\nRSTIP_VDVR_Menu_%s_D = "On";\nRSTIP_VDVR_Menu_%s_V = "1";\n' % (key(l), t, key(l), key(l)) for l, _, t in ROWS); F['LANGUAGE.txt'] = L.encode()
-    F['zscript/vdvr_avatar.zs'] = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bridge/zscript/vdvr_avatar.zs'), 'rb').read()
+    if 'vdvr_cup' not in T('CVARINFO.txt'):
+        F['CVARINFO.txt'] = (T('CVARINFO.txt').rstrip('\n') + '\n' + ''.join('user bool vdvr_%s = true;\n' % c for c, _ in CVARS)).encode()
+        m = T('MENUDEF.txt'); a = [x for x in re.findall(r'(?m)^[ \t]*Option "[^"]*", "vdvr_switch", "[^"]*"\n', m)]; assert len(a) == 1, 'the set\'s menu has no Instant Switch to put the four rows after'
+        F['MENUDEF.txt'] = m.replace(a[0], a[0] + ''.join('	Option "%s", "vdvr_%s", "OnOff"\n' % (l, c) for l, c, _ in ROWS)).encode()
+        L = T('LANGUAGE.txt').rstrip('\n') + '\n'; key = lambda l: re.sub(r'\W', '', l); menu = re.search(r'RSTIP_(\w+?)_InstantSwitch ', L)[1]
+        L += ''.join('RSTIP_%s_%s = "%s";\nRSTIP_%s_%s_D = "On";\nRSTIP_%s_%s_V = "1";\n' % (menu, key(l), t, menu, key(l), menu, key(l)) for l, _, t in ROWS); F['LANGUAGE.txt'] = L.encode()
+    # the guns have a reload flick of their own that works with the other hand full: ShieldSaw's would load them twice (RSQ_UBQSeries Avatar/tools/shield_in.py)
+    if b'DippedDown' in F['zscript/vdvr_gun.zs']: F['MAPINFO.ssq'] = F['MAPINFO.ssq'].replace(b'"SSQ_OffFlick", ', b'')
     moved = 0
     for n in [k for k in F if k.upper().startswith('MODELDEF')]:
         q = slots(T(n), P); moved += q.count('Model %d ' % FIT_SLOT); F[n] = q.encode()
-    print('hands in a slot of their own:', moved)
-    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as o:
-        for n in F: o.writestr(n, F[n])
-    print(out, len(F), 'files, poses', marks['@POSES@'])
+    assert moved, 'no hand has a slot of its own'
+    print('how a gun is held: put in;', moved, 'hands in a slot of their own; poses', marks['@POSES@'])
 
 if __name__ == '__main__':
-    if sys.argv[1] == '--kit': kit(sys.argv[2])
-    else: pack(*sys.argv[1:4])
+    assert sys.argv[1] == '--kit', __doc__
+    kit(sys.argv[2])

@@ -44,6 +44,7 @@ def wrists(z, say=None):
         for p in POSES:
             n = 'models/rsqav/vdvr_%s_%s.md3' % (g, p)
             if n in names: job.append((cls, p, a, _md3(z, n) * M))
+    few = min(len(x) for j in job for x in j[2:]); job = [(c, p, a[:few], b[:few]) for c, p, a, b in job]      # (a lid that was put on already is behind the mesh's own points)
     k = stiff([(a, b) for _, _, a, b in job])
     for cls, p, a, b in job:
         R, t = _fit(a[k], b[k]); e = np.linalg.norm(a[k] @ R.T + t - b[k], axis=1); off = float(np.sqrt((e ** 2).mean()))

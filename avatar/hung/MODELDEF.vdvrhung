@@ -262,3 +262,40 @@ Model RSQTR_Hung
 	FrameIndex RQHH H 2 0
 	FrameIndex RQHH H 3 0
 }
+Model RSQTR_Hung
+{
+	Path "models/vdvr/hung"
+	Model 0 "hung_uacpistol.md3"
+	Skin 0 "hung_uacpistol.png"
+	Scale 1.0 1.0 1.0
+	UseActorPitch
+	UseActorRoll
+	CorrectPixelStretch
+	FrameIndex RQHG I 0 0
+}
+Model RSQTR_Hung
+{
+	Path "models/vdvr"
+	Model 0 "uacpistol_body.md3"
+	SurfaceSkin 0 0 "uacpistol.png"
+	Model 1 "uacpistol_mag.md3"
+	SurfaceSkin 1 0 "uacpistol.png"
+	Model 2 "uacpistol_charge.md3"
+	SurfaceSkin 2 0 "uacpistol.png"
+	Model 3 "uacpistol_trigger.md3"
+	SurfaceSkin 3 0 "uacpistol.png"
+	Model 4 "uacpistol_tube.md3"
+	SurfaceSkin 4 0 "uacpistol.png"
+	Model 5 "uacpistol_lever.md3"
+	SurfaceSkin 5 0 "uacpistol.png"
+	Scale 0.34 0.34 0.34
+	UseActorPitch
+	UseActorRoll
+	CorrectPixelStretch
+	FrameIndex RQHH I 0 0
+	FrameIndex RQHH I 1 0
+	FrameIndex RQHH I 2 0
+	FrameIndex RQHH I 3 0
+	FrameIndex RQHH I 4 0
+	FrameIndex RQHH I 5 0
+}

@@ -3,6 +3,17 @@
 Written by the Avatar lane, 2026-12-24, at the owner's word ("a report for the Forge2 lane so that it understands how to process avatars").
 Read against RSQ_VanillaDoomGuns main f50da46 and RSQ_UBQSeries main 5c6a4b38c. The code wins over this page.
 
+## 0. NEW, 2026-12-24 13:30: one file, one command. This replaces what section 2 says about packing
+His word: "i thought we baked all that into avatar? skins can stay separate".
+- **Take `pk3/RSQ_Avatar_For_Sets.pk3`** from RSQ_UBQSeries main: the avatar with RSQ Melee and RSQ ShieldSaw baked in. `RSQ_Avatar.pk3` is for a load order; the script refuses it and says so.
+- `python3 guns/with_avatar.py <set> <RSQ_Avatar_For_Sets.pk3> <out> [--doomguy] --forge <RS_Forge2>`. Your `examples/vanilla/pack.py` and `examples/brutality_pack.py` call it so.
+- **The set may be new or finished.** One that has an avatar already gets everything of the avatar's put in new, and no gun is built. Doing it twice changes nothing.
+- It also puts in how a gun is held with no button (`avatar/hold.py`; the same is in the kit now), and gives the avatar's hands a model slot of their own, for outfits.
+- **Never beside such a set:** RSQ_Avatar, RSQ_TacticalRig, RSQ_Melee, RSQ_ShieldSaw. The game stops at the second one. **Beside it, if he wants outfits:** RSQ_Avatar_Skins.pk3.
+- Packed and run on the rig, not in a headset: Vanilla 0.99.14 (the full list, 68 of 68) and Brutality DMR 0.1 (loaded, rifle drawn and fired, an outfit put on).
+- Mended on the way in your `forge2/freehand.py`: it looked for `held = "..."`, which the kit calls `ownMag` now, so the second pistol's magazine would have dropped out of the free hand at the next build or patch.
+- Keep a finished pack under 400 MiB or the bridge to his PC will not carry it. Vanilla is at 391.
+
 ## 1. Why this page
 He is getting avatars from two lanes: your releases (0.99.x) and my test packs (Body Test 1 to 3). He wants one. What he was told, and what
 this page assumes until he says otherwise:

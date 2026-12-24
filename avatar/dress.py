@@ -31,6 +31,25 @@ def hung(z):
     for r, _, fs in sorted(os.walk(top)):
         for f in fs: new[os.path.relpath(os.path.join(r, f), top).replace(os.sep, '/')] = open(os.path.join(r, f), 'rb').read()
     return new
+def lids(z, only=None):
+    """every open end closed -> ({name: bytes}, how many). `only`: these models"""
+    new = {}
+    # no looking into a wrist. Doomguy's: on the joint (consts_doomguy.zs ArmL2). The gauntlet's cuff is 4.4 cm in radius and sits up to 1.7 cm off that
+    # joint, so 3 cm is what stays inside the cuff from every side: at 4.1 it stood out beside the hand as a ball (the rig, 2026-12-23)
+    cz = z.read('zscript/rsqav/consts_doomguy.zs').decode()
+    l2 = float(re.search(r'return ([\d.]+);', cz[cz.index('double ArmL2('):])[1]); eye = float(re.search(r'EYEHEIGHT = ([\d.]+)', cz)[1])
+    DG_CM = 165.0 / eye; LEN_LO = 0.90                                       # RSQ Avatar's tools/armlayer.py: EYE, LO (armlayer.zs has the same)
+    with tempfile.TemporaryDirectory() as d:
+        sk = {}; closed = 0
+        for k, n in solid.SKIN.items(): sk[k] = os.path.join(d, k + '.png'); open(sk[k], 'wb').write(z.read(n))
+        for i in z.infolist():
+            if not solid.WHICH(i.filename) or (only and i.filename not in only): continue
+            data = z.read(i); body = i.filename.split('/')[1]; base = i.filename.split('/')[-1].split('.')[0]
+            if body == 'rsqavdg' and base in ('farm_l', 'farm_r', 'arm_fore'):
+                u = DG_CM if base == 'arm_fore' else 1.0                     # arm_fore is in centimetres (tools/armlayer.py), the pieces in the body's measure
+                data = solid.wrist(data, sk[body], l2 * u * (LEN_LO if base == 'arm_fore' else 1.0), 3.0 / DG_CM * u)
+            new[i.filename], n = solid.close(data, sk[body]); closed += n
+    return new, closed
 def dress(z, say=print):
     names = {i.filename for i in z.infolist()}; new = {}
     assert 'MODELDEF.vdvrav' not in names, 'this pack is dressed already'
@@ -52,21 +71,7 @@ def dress(z, say=print):
     new.update(held(z, new['MODELDEF.vdvrav'].decode()))
     new.update(hung(z))
     new['zscript/vdvr_avatar_wrists.zs'] = off_wrists.zscript(off_wrists.wrists(z)).encode()       # (reads the models as they came, before any lid)
-    # no looking into a wrist. Doomguy's: on the joint (consts_doomguy.zs ArmL2). The gauntlet's cuff is 4.4 cm in radius and sits up to 1.7 cm off that
-    # joint, so 3 cm is what stays inside the cuff from every side: at 4.1 it stood out beside the hand as a ball (the rig, 2026-12-23)
-    cz = z.read('zscript/rsqav/consts_doomguy.zs').decode()
-    l2 = float(re.search(r'return ([\d.]+);', cz[cz.index('double ArmL2('):])[1]); eye = float(re.search(r'EYEHEIGHT = ([\d.]+)', cz)[1])
-    DG_CM = 165.0 / eye; LEN_LO = 0.90                                       # RSQ Avatar's tools/armlayer.py: EYE, LO (armlayer.zs has the same)
-    with tempfile.TemporaryDirectory() as d:
-        sk = {}; closed = 0
-        for k, n in solid.SKIN.items(): sk[k] = os.path.join(d, k + '.png'); open(sk[k], 'wb').write(z.read(n))
-        for i in z.infolist():
-            if not solid.WHICH(i.filename): continue
-            data = z.read(i); body = i.filename.split('/')[1]; base = i.filename.split('/')[-1].split('.')[0]
-            if body == 'rsqavdg' and base in ('farm_l', 'farm_r', 'arm_fore'):
-                u = DG_CM if base == 'arm_fore' else 1.0                     # arm_fore is in centimetres (tools/armlayer.py), the pieces in the body's measure
-                data = solid.wrist(data, sk[body], l2 * u * (LEN_LO if base == 'arm_fore' else 1.0), 3.0 / DG_CM * u)
-            new[i.filename], n = solid.close(data, sk[body]); closed += n
+    lid, closed = lids(z); new.update(lid)
     say('dressed: %d blocks for Doomguy\'s hands, %d open ends closed' % (len(dg), closed))
     return new
 def rewrite(src, out, new):

@@ -91,6 +91,7 @@ def held(avatar_text):
         for k, skin in enumerate(HELD_SKINS):
             b = m[0].group(1); assert b.count('Skin 0 "rsqav.png"') == 1
             b = b.replace('Skin 0 "rsqav.png"', 'Skin 0 "%s"' % skin)
+            b = re.sub(r'\n[^\n]*FrameIndex RQAV [^A-H] [^\n]*', '', b)                # (the hand signs, I and J since 2026-12-24: hold.py puts them on, Q to T)
             b = re.sub(r'FrameIndex RQAV (\S)(?= )', lambda f: 'FrameIndex %s %s' % (HELD, 'ABCDEFGHIJKLMNOP'[ord(f.group(1)) - 65 + k * ON]), b); assert b.count(HELD) == 8
             out.append('Model %s\n{%s\n}\n' % (c, b))
     return out
